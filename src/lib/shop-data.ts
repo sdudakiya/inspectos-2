@@ -186,7 +186,7 @@ export const fetchBoardPage = async (
     query = query.eq("wait_type", filters.wait);
   }
 
-  if (term.length >= 2) {
+  if (term.length > 0) {
     const safe = term.replace(/[%,()]/g, "");
     const digits = safe.replace(/\D/g, "");
     const ors = [

@@ -111,10 +111,11 @@ export function OrderCard({
           variant="ghost"
           size="icon"
           onClick={() => onMove(order)}
-          className="absolute bottom-2 right-2 h-6 w-6 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-foreground group-hover:opacity-100 focus:opacity-100"
+          className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded p-1 text-muted-foreground opacity-100 transition-opacity hover:bg-accent hover:text-foreground md:absolute md:bottom-2 md:right-2 md:mt-0 md:h-6 md:min-h-0 md:w-6 md:opacity-0 md:group-hover:opacity-100 md:focus:opacity-100"
           aria-label={`Move RO ${order.ro_number}`}
         >
           <ArrowRight className="h-4 w-4" />
+          <span className="text-sm md:hidden">Move</span>
         </Button>
       )}
     </div>

@@ -119,32 +119,33 @@ function OrderPage() {
   const techs = staff.filter((s) => s.is_active && (s.role === "technician" || s.role === "owner"));
 
   return (
-    <div className="mx-auto max-w-5xl p-6">
+    <div className="mx-auto max-w-5xl p-3 sm:p-6">
       <Link
         to="/board"
-        className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+        className="mb-4 inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="h-4 w-4" /> Board
       </Link>
       <div className="flex flex-wrap items-start gap-4">
         <div className="flex-1">
           <div className="font-mono text-sm font-bold text-primary">RO #{order.ro_number}</div>
-          <h1 className="text-4xl font-bold">{customerLabel(order)}</h1>
-          <p className="text-muted-foreground">
+          <h1 className="break-words text-2xl font-bold sm:text-4xl">{customerLabel(order)}</h1>
+          <p className="break-words text-sm text-muted-foreground sm:text-base">
             {vehicleLabel(order)} {order.license_plate && `· ${order.license_plate}`}{" "}
             {order.vin && `· VIN ${order.vin}`} · {formatPhone(order.customer_phone)}
           </p>
-          {order.concern && <p className="mt-2 max-w-2xl">{order.concern}</p>}
+          {order.concern && <p className="mt-2 max-w-2xl text-sm sm:text-base">{order.concern}</p>}
         </div>
-        <div className="flex gap-2">
+        <div className="flex w-full gap-2 sm:w-auto">
           {can("ro.transition") && (
-            <Button onClick={() => setMoving(true)}>
+            <Button className="min-h-11 flex-1 sm:flex-none" onClick={() => setMoving(true)}>
               <ArrowRight /> Move
             </Button>
           )}
           {can("ro.archive") && (
             <Button
               variant="secondary"
+              className="min-h-11 flex-1 sm:flex-none"
               onClick={async () => {
                 if (!confirm(`Archive RO #${order.ro_number}? It will leave the board.`)) return;
                 const { error } = await supabase.rpc("archive_order", { p_order: order.id! });
@@ -159,7 +160,7 @@ function OrderPage() {
         </div>
       </div>
 
-      <div className="mt-6 grid gap-3 sm:grid-cols-4">
+      <div className="mt-4 grid grid-cols-2 gap-2 sm:mt-6 sm:grid-cols-2 sm:gap-3 lg:grid-cols-4">
         <Stat label="Status">
           <span className="inline-flex items-center gap-2">
             <span
@@ -188,7 +189,7 @@ function OrderPage() {
               qc.invalidateQueries({ queryKey: ["order", orderId] });
             }}
           >
-            <SelectTrigger className="h-8">
+            <SelectTrigger className="min-h-11 md:h-8 md:min-h-0">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -214,7 +215,7 @@ function OrderPage() {
               qc.invalidateQueries({ queryKey: ["order", orderId] });
             }}
           >
-            <SelectTrigger className="h-8">
+            <SelectTrigger className="min-h-11 md:h-8 md:min-h-0">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -231,11 +232,11 @@ function OrderPage() {
         <Stat label="Key tag">{order.keytag ?? "—"}</Stat>
       </div>
 
-      <Tabs defaultValue="inspection" className="mt-8">
-        <TabsList>
-          <TabsTrigger value="inspection">Inspection</TabsTrigger>
-          <TabsTrigger value="messages">Messages</TabsTrigger>
-          <TabsTrigger value="history">History</TabsTrigger>
+      <Tabs defaultValue="inspection" className="mt-6 sm:mt-8">
+        <TabsList className="flex h-auto w-full justify-start gap-1 overflow-x-auto rounded-none bg-transparent p-0 pb-1 md:inline-flex md:w-auto md:rounded-lg md:bg-muted md:p-1">
+          <TabsTrigger className="min-h-11 shrink-0 px-3 md:min-h-9" value="inspection">Inspection</TabsTrigger>
+          <TabsTrigger className="min-h-11 shrink-0 px-3 md:min-h-9" value="messages">Messages</TabsTrigger>
+          <TabsTrigger className="min-h-11 shrink-0 px-3 md:min-h-9" value="history">History</TabsTrigger>
         </TabsList>
         <TabsContent value="inspection" className="mt-4">
           <InspectionPanel order={order} />
@@ -259,8 +260,8 @@ function OrderPage() {
             {history.map((h) => {
               const p = h.payload as Record<string, unknown>;
               return (
-                <li key={h.id} className="flex gap-3 rounded-md border bg-card px-3 py-2 text-sm">
-                  <span className="w-40 shrink-0 font-mono text-xs text-muted-foreground">
+                <li key={h.id} className="flex flex-col gap-1 rounded-md border bg-card px-3 py-3 text-sm sm:flex-row sm:gap-3 sm:py-2">
+                  <span className="shrink-0 font-mono text-[11px] text-muted-foreground sm:w-40 sm:text-xs">
                     {new Date(h.created_at).toLocaleString()}
                   </span>
                   <span className="flex-1">

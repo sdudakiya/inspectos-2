@@ -56,16 +56,16 @@ function AppShell() {
           </Link>
           <nav className="hidden items-center gap-1 md:flex">
             {visibleNav.map((n) => (
-                <Link
-                  key={n.to}
-                  to={n.to}
-                  className="flex items-center gap-2 rounded-md px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
-                  activeProps={{ className: "bg-sidebar-accent text-foreground" }}
-                >
-                  <n.icon className="h-4 w-4" />
-                  {n.label}
-                </Link>
-              ))}
+              <Link
+                key={n.to}
+                to={n.to}
+                className="flex items-center gap-2 rounded-md px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
+                activeProps={{ className: "bg-sidebar-accent text-foreground" }}
+              >
+                <n.icon className="h-4 w-4" />
+                {n.label}
+              </Link>
+            ))}
           </nav>
           <div className="ml-auto hidden items-center gap-3 md:flex">
             <div className="text-right leading-tight">
@@ -88,7 +88,7 @@ function AppShell() {
             type="button"
             variant="ghost"
             size="icon"
-            className="ml-auto md:hidden"
+            className="ml-auto min-h-11 min-w-11 md:hidden"
             onClick={() => setMobileNavOpen(true)}
             aria-label="Open navigation"
           >
@@ -109,7 +109,7 @@ function AppShell() {
                 key={n.to}
                 to={n.to}
                 onClick={() => setMobileNavOpen(false)}
-                className="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
+                className="flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
                 activeProps={{ className: "bg-sidebar-accent text-foreground" }}
               >
                 <n.icon className="h-4 w-4" />
@@ -122,15 +122,32 @@ function AppShell() {
               {[me?.firstName, me?.lastName].filter(Boolean).join(" ") || me?.email}
             </p>
             <p className="text-xs text-muted-foreground">{me?.role ? ROLE_LABELS[me.role] : ""}</p>
-            <Button variant="outline" className="mt-3 w-full justify-start" onClick={handleSignOut}>
+            <Button variant="outline" className="mt-3 min-h-11 w-full justify-start" onClick={handleSignOut}>
               <LogOut className="mr-2 h-4 w-4" /> Sign out
             </Button>
           </div>
         </SheetContent>
       </Sheet>
-      <main className="flex-1">
+      <main className="flex-1 pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
         <Outlet />
       </main>
+      <nav
+        aria-label="Primary navigation"
+        className="fixed inset-x-0 bottom-0 z-30 grid min-h-16 border-t bg-sidebar/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+        style={{ gridTemplateColumns: `repeat(${visibleNav.length}, minmax(0, 1fr))` }}
+      >
+        {visibleNav.map((n) => (
+          <Link
+            key={n.to}
+            to={n.to}
+            className="flex min-h-16 flex-col items-center justify-center gap-1 px-2 text-muted-foreground transition-colors hover:text-foreground"
+            activeProps={{ className: "text-primary" }}
+          >
+            <n.icon className="h-5 w-5" />
+            <span className="text-[11px] font-medium">{n.label}</span>
+          </Link>
+        ))}
+      </nav>
     </div>
   );
 }

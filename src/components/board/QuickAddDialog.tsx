@@ -196,7 +196,10 @@ export function QuickAddDialog({ open, onClose }: { open: boolean; onClose: () =
     onBlur: () => setTouched((t) => ({ ...t, [k]: true })),
     "aria-invalid": !!show(k),
     "aria-describedby": show(k) ? `qa-${k}-err` : undefined,
-    className: cn(show(k) && "border-destructive focus-visible:ring-destructive"),
+    className: cn(
+      "min-h-11 md:min-h-9",
+      show(k) && "border-destructive focus-visible:ring-destructive",
+    ),
   });
 
   function reset() {
@@ -257,15 +260,23 @@ export function QuickAddDialog({ open, onClose }: { open: boolean; onClose: () =
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[92vh] max-w-2xl overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="font-display text-2xl">Check in a vehicle</DialogTitle>
+      <DialogContent
+        className="flex max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-2xl flex-col gap-0 overflow-hidden p-0 sm:max-h-[92dvh] sm:gap-4 sm:p-6"
+      >
+        <DialogHeader className="shrink-0 border-b px-4 py-4 pr-12 text-left sm:border-0 sm:px-0 sm:py-0">
+          <DialogTitle className="font-display text-xl sm:text-2xl">
+            Check in a vehicle
+          </DialogTitle>
         </DialogHeader>
-        <form onSubmit={submit} noValidate className="space-y-5">
+        <form
+          onSubmit={submit}
+          noValidate
+          className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-4 py-4 sm:px-0 sm:py-0"
+        >
           <fieldset className="space-y-3">
             <legend className="label-caps mb-2">Customer</legend>
             {customer ? (
-              <div className="flex items-center gap-3 rounded-md border border-primary/40 bg-primary/5 px-3 py-2">
+              <div className="flex items-start gap-3 rounded-md border border-primary/40 bg-primary/5 px-3 py-3 sm:items-center">
                 <UserRound className="h-4 w-4 text-primary" />
                 <div className="flex-1">
                   <div className="font-medium">
@@ -280,6 +291,7 @@ export function QuickAddDialog({ open, onClose }: { open: boolean; onClose: () =
                   type="button"
                   size="sm"
                   variant="ghost"
+                  className="min-h-10 shrink-0"
                   onClick={() => {
                     setCustomer(null);
                     setVehicleId("new");
@@ -295,7 +307,7 @@ export function QuickAddDialog({ open, onClose }: { open: boolean; onClose: () =
                   <Input
                     aria-label="Find returning customer"
                     placeholder="Returning customer? Search name or phone"
-                    className="pl-8"
+                    className="min-h-11 pl-8 md:min-h-9"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                   />
@@ -314,7 +326,7 @@ export function QuickAddDialog({ open, onClose }: { open: boolean; onClose: () =
                             setCustomer(c);
                             setSearch("");
                           }}
-                          className="flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-accent"
+                          className="flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-accent"
                         >
                           <span className="font-medium">
                             {c.first_name} {c.last_name}
@@ -327,7 +339,7 @@ export function QuickAddDialog({ open, onClose }: { open: boolean; onClose: () =
                     </div>
                   )}
                 </div>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <Field id="qa-firstName" label="First name" error={show("firstName")}>
                     <Input {...inp("firstName")} />
                   </Field>
@@ -340,7 +352,7 @@ export function QuickAddDialog({ open, onClose }: { open: boolean; onClose: () =
                   <Field id="qa-email" label="Email (optional)" error={show("email")}>
                     <Input {...inp("email")} type="email" />
                   </Field>
-                  <label className="col-span-2 flex items-center gap-2 text-sm">
+                  <label className="flex min-h-11 items-center gap-2 text-sm sm:col-span-2">
                     <Checkbox
                       checked={f.optIn}
                       onCheckedChange={(v) => setF({ ...f, optIn: v === true })}
@@ -362,7 +374,7 @@ export function QuickAddDialog({ open, onClose }: { open: boolean; onClose: () =
                     key={v.id}
                     onClick={() => setVehicleId(v.id)}
                     className={cn(
-                      "flex items-center gap-2 rounded-md border px-3 py-2 text-left text-sm",
+                      "flex min-h-12 items-center gap-2 rounded-md border px-3 py-2 text-left text-sm",
                       vehicleId === v.id ? "border-primary bg-primary/10" : "hover:bg-accent",
                     )}
                   >
@@ -381,7 +393,7 @@ export function QuickAddDialog({ open, onClose }: { open: boolean; onClose: () =
                   type="button"
                   onClick={() => setVehicleId("new")}
                   className={cn(
-                    "rounded-md border border-dashed px-3 py-2 text-left text-sm",
+                    "min-h-12 rounded-md border border-dashed px-3 py-2 text-left text-sm",
                     vehicleId === "new" ? "border-primary bg-primary/10" : "hover:bg-accent",
                   )}
                 >
@@ -405,6 +417,7 @@ export function QuickAddDialog({ open, onClose }: { open: boolean; onClose: () =
                   <Button
                     type="button"
                     size="sm"
+                    className="min-h-11"
                     onClick={() => {
                       reset();
                       onClose();
@@ -413,7 +426,7 @@ export function QuickAddDialog({ open, onClose }: { open: boolean; onClose: () =
                   >
                     Open RO #{activeRo.roNumber}
                   </Button>
-                  <label className="flex items-center gap-2">
+                  <label className="flex min-h-11 items-center gap-2">
                     <Checkbox
                       checked={proceedAnyway}
                       onCheckedChange={(v) => setProceedAnyway(v === true)}
@@ -424,7 +437,7 @@ export function QuickAddDialog({ open, onClose }: { open: boolean; onClose: () =
                 </div>
               </div>
             )}
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {vehicleId === "new" && (
                 <>
                   <Field id="qa-year" label="Year" error={show("year")}>
@@ -443,7 +456,10 @@ export function QuickAddDialog({ open, onClose }: { open: boolean; onClose: () =
                     <Input
                       {...inp("vin")}
                       maxLength={17}
-                      className={cn("uppercase", show("vin") && "border-destructive")}
+                      className={cn(
+                        "min-h-11 uppercase md:min-h-9",
+                        show("vin") && "border-destructive",
+                      )}
                     />
                   </Field>
                 </>
@@ -454,16 +470,16 @@ export function QuickAddDialog({ open, onClose }: { open: boolean; onClose: () =
             </div>
           </fieldset>
 
-          <fieldset className="grid grid-cols-3 gap-3">
+          <fieldset className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <legend className="label-caps mb-2">Visit</legend>
-            <div className="col-span-3">
+            <div className="sm:col-span-3">
               <Label htmlFor="qa-c">Concern</Label>
               <Textarea id="qa-c" rows={2} value={f.concern} onChange={set("concern")} />
             </div>
             <div>
               <Label>Wait type</Label>
               <Select value={f.waitType} onValueChange={(v) => setF({ ...f, waitType: v })}>
-                <SelectTrigger>
+                <SelectTrigger className="min-h-11 md:h-9 md:min-h-0">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -477,7 +493,12 @@ export function QuickAddDialog({ open, onClose }: { open: boolean; onClose: () =
             </div>
             <div>
               <Label htmlFor="qa-k">Key tag</Label>
-              <Input id="qa-k" value={f.keytag} onChange={set("keytag")} />
+              <Input
+                id="qa-k"
+                className="min-h-11 md:min-h-9"
+                value={f.keytag}
+                onChange={set("keytag")}
+              />
             </div>
             <Field id="qa-eta" label="Promised in (min)" error={show("eta")}>
               <Input {...inp("eta")} inputMode="numeric" />
@@ -488,11 +509,22 @@ export function QuickAddDialog({ open, onClose }: { open: boolean; onClose: () =
               Fix the highlighted fields to check in.
             </p>
           )}
-          <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose}>
+          <DialogFooter
+            className="sticky bottom-0 z-10 -mx-4 shrink-0 gap-2 border-t bg-background px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:static md:mx-0 md:space-x-0 md:border-0 md:bg-transparent md:px-0 md:pb-0 md:pt-4"
+          >
+            <Button
+              type="button"
+              variant="ghost"
+              className="min-h-11 w-full md:min-h-9 md:w-auto"
+              onClick={onClose}
+            >
               Cancel
             </Button>
-            <Button type="submit" disabled={busy || blockedByActive}>
+            <Button
+              type="submit"
+              className="min-h-11 w-full md:min-h-9 md:w-auto"
+              disabled={busy || blockedByActive}
+            >
               {busy ? "Checking in…" : "Check in"}
             </Button>
           </DialogFooter>

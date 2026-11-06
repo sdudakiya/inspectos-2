@@ -356,7 +356,7 @@ function ItemRow({
               disabled={locked}
               onClick={() => save({ condition: c })}
               className={cn(
-                "rounded px-2.5 py-1 text-xs font-semibold transition-opacity",
+                "min-h-11 rounded px-3 text-xs font-semibold transition-opacity md:min-h-8 md:px-2.5",
                 cond === c
                   ? COND[c].cls
                   : "bg-secondary text-secondary-foreground opacity-70 hover:opacity-100",
@@ -370,6 +370,7 @@ function ItemRow({
       {item && (
         <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_8rem_auto]">
           <Textarea
+            className="min-h-11 md:min-h-9"
             rows={1}
             placeholder="Notes for the customer"
             value={notes}
@@ -378,6 +379,7 @@ function ItemRow({
             onBlur={() => notes !== (item.technician_notes ?? "") && save({ notes })}
           />
           <Input
+            className="min-h-11 md:min-h-9"
             inputMode="decimal"
             placeholder="Est. $"
             value={cost}
@@ -390,7 +392,7 @@ function ItemRow({
           />
           <label
             className={cn(
-              "inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-secondary px-3 text-sm",
+              "inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-md bg-secondary px-3 text-sm",
               locked && "pointer-events-none opacity-50",
             )}
           >
@@ -423,7 +425,7 @@ function ItemRow({
                 />
                 {!locked && (
                   <button
-                    className="absolute right-1 top-1 rounded bg-background/80 p-1 opacity-0 group-hover:opacity-100"
+                    className="absolute right-1 top-1 grid h-10 w-10 place-items-center rounded bg-background/90 opacity-100 md:h-8 md:w-8 md:opacity-0 md:group-hover:opacity-100"
                     aria-label="Remove photo"
                     onClick={async () => {
                       await supabase.storage.from("dvi-media").remove([m.storage_key]);

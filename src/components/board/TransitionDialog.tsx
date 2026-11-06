@@ -168,14 +168,14 @@ export function TransitionDialog({
 
   return (
     <Dialog open={!!order} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="flex max-h-[85dvh] w-[calc(100%-2rem)] max-w-lg flex-col gap-0 overflow-hidden p-0">
-        <DialogHeader className="shrink-0 border-b px-5 py-4 pr-12">
-          <DialogTitle className="font-display text-2xl">
+      <DialogContent className="flex max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-lg flex-col gap-0 overflow-hidden p-0 sm:max-h-[85dvh]">
+        <DialogHeader className="shrink-0 border-b px-4 py-4 pr-12 text-left sm:px-5">
+          <DialogTitle className="font-display text-xl sm:text-2xl">
             Move RO #{order?.ro_number}{" "}
             <span className="text-muted-foreground">· {order && customerLabel(order)}</span>
           </DialogTitle>
         </DialogHeader>
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-3">
               <p className="label-caps">
@@ -186,6 +186,7 @@ export function TransitionDialog({
                   type="button"
                   variant="ghost"
                   size="sm"
+                  className="min-h-10 shrink-0"
                   onClick={() => setShowAllStatuses((v) => !v)}
                 >
                   {showAllStatuses ? "Show only recommended" : "More status options"}
@@ -203,7 +204,7 @@ export function TransitionDialog({
                   disabled={current}
                   onClick={() => setTarget(s.id)}
                   className={cn(
-                    "h-auto w-full items-center justify-start gap-3 whitespace-normal rounded-md border px-3 py-2 text-left text-sm transition-colors",
+                    "min-h-11 h-auto w-full items-center justify-start gap-3 whitespace-normal rounded-md border px-3 py-2 text-left text-sm transition-colors",
                     target === s.id ? "border-primary bg-primary/10" : "hover:bg-accent",
                     current && "cursor-default opacity-50",
                   )}
@@ -236,7 +237,7 @@ export function TransitionDialog({
             <div>
               <Label>Parts vendor</Label>
               <Select value={vendor} onValueChange={setVendor}>
-                <SelectTrigger>
+                <SelectTrigger className="min-h-11">
                   <SelectValue placeholder="Choose vendor" />
                 </SelectTrigger>
                 <SelectContent>
@@ -261,12 +262,15 @@ export function TransitionDialog({
             </p>
           )}
           {startsLabor && (
-            <div className="grid grid-cols-2 gap-3 rounded-md border border-primary/40 bg-primary/5 p-3">
+            <div className="grid grid-cols-1 gap-3 rounded-md border border-primary/40 bg-primary/5 p-3 sm:grid-cols-2">
               <p className="label-caps col-span-2">Assign work</p>
               <div>
                 <Label>Technician *</Label>
                 <Select value={tech} onValueChange={setTech}>
-                  <SelectTrigger aria-invalid={!tech} className={cn(!tech && "border-destructive")}>
+                  <SelectTrigger
+                    aria-invalid={!tech}
+                    className={cn("min-h-11", !tech && "border-destructive")}
+                  >
                     <SelectValue placeholder="Choose technician" />
                   </SelectTrigger>
                   <SelectContent>
@@ -282,7 +286,7 @@ export function TransitionDialog({
               <div>
                 <Label>Bay</Label>
                 <Select value={bay} onValueChange={setBay}>
-                  <SelectTrigger>
+                  <SelectTrigger className="min-h-11">
                     <SelectValue placeholder="Choose bay" />
                   </SelectTrigger>
                   <SelectContent>
@@ -298,7 +302,7 @@ export function TransitionDialog({
             </div>
           )}
           {needsQc && (
-            <label className="flex items-center gap-2 text-sm">
+            <label className="flex min-h-11 items-center gap-2 text-sm">
               <Checkbox
                 checked={qc_}
                 onCheckedChange={(v) => setQc(v === true)}
@@ -312,6 +316,7 @@ export function TransitionDialog({
               <Label htmlFor="eta">Time estimate (minutes)</Label>
               <Input
                 id="eta"
+                className="min-h-11"
                 type="number"
                 min={0}
                 placeholder={
@@ -326,6 +331,7 @@ export function TransitionDialog({
             <Label htmlFor="notes">Notes</Label>
             <Textarea
               id="notes"
+              className="min-h-11"
               rows={2}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
@@ -337,12 +343,12 @@ export function TransitionDialog({
             </p>
           )}
         </div>
-        <DialogFooter className="shrink-0 gap-2 border-t bg-background px-5 py-4 sm:space-x-0">
-          <Button variant="ghost" onClick={onClose}>
+        <DialogFooter className="shrink-0 gap-2 border-t bg-background px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:space-x-0 sm:px-5 sm:py-4 sm:pb-4">
+          <Button className="min-h-11 w-full md:min-h-9 sm:w-auto" variant="ghost" onClick={onClose}>
             Cancel
           </Button>
           <Button
-            className="h-auto min-h-9 whitespace-normal"
+            className="h-auto min-h-11 w-full whitespace-normal md:min-h-9 sm:w-auto"
             onClick={submit}
             disabled={
               !tgt ||

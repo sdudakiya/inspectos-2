@@ -103,7 +103,7 @@ export function MessagesPanel({ order }: { order: BoardOrder }) {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between rounded-lg border bg-surface p-4">
+      <div className="flex items-center justify-between gap-3 rounded-lg border bg-surface p-3 sm:p-4">
         <div>
           <div className="font-medium">WhatsApp updates</div>
           <div className="text-xs text-muted-foreground">
@@ -123,13 +123,18 @@ export function MessagesPanel({ order }: { order: BoardOrder }) {
         <div className="space-y-2 rounded-lg border p-4">
           <div className="label-caps">Send a status update</div>
           <Input
+            className="min-h-11 md:min-h-9"
             maxLength={300}
             placeholder="e.g. brakes are done, starting the alignment now"
             value={update}
             onChange={(e) => setUpdate(e.target.value)}
           />
           <p className="rounded bg-muted p-3 text-sm text-muted-foreground">{preview}</p>
-          <Button onClick={send} disabled={busy || !update.trim() || !order.whatsapp_opt_in}>
+          <Button
+            className="min-h-11 w-full md:min-h-9 sm:w-auto"
+            onClick={send}
+            disabled={busy || !update.trim() || !order.whatsapp_opt_in}
+          >
             Send on WhatsApp
           </Button>
         </div>
@@ -140,7 +145,7 @@ export function MessagesPanel({ order }: { order: BoardOrder }) {
           const Icon = STATUS_ICON[m.delivery_status as keyof typeof STATUS_ICON] ?? Clock;
           return (
             <div key={m.id} className="rounded-md border bg-card p-3">
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <div className="flex flex-col gap-1 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
                 <span className="label-caps">{m.template_key.replace("_", " ")}</span>
                 <span className="inline-flex items-center gap-1">
                   <Icon
@@ -169,6 +174,7 @@ export function MessagesPanel({ order }: { order: BoardOrder }) {
           <Button
             size="sm"
             variant="secondary"
+            className="min-h-11 w-full md:min-h-9 sm:w-auto"
             disabled={messagesResult.isFetchingNextPage}
             onClick={() => void messagesResult.fetchNextPage()}
           >
