@@ -1,6 +1,6 @@
 # inspectos
 
-This project was built with [Lovable](https://lovable.dev).
+This project was built with [Lovable](https://lovable.dev) by Sourabh Dudakiya
 
 This project was built with [Lovable](https://lovable.dev).
 
