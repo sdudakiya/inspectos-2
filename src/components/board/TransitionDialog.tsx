@@ -53,6 +53,7 @@ export function TransitionDialog({
   const [tech, setTech] = useState("");
   const [bay, setBay] = useState("");
   const [target, setTarget] = useState<string | null>(null);
+  const [showAllStatuses, setShowAllStatuses] = useState(false);
   const [vendor, setVendor] = useState<string>("");
   const [qc_, setQc] = useState(false);
   const [eta, setEta] = useState("");
@@ -64,6 +65,7 @@ export function TransitionDialog({
     const cur = statuses.find((s) => s.id === order.current_status_id);
     const next = statuses.find((s) => cur && s.step_order > cur.step_order);
     setTarget(next?.id ?? null);
+    setShowAllStatuses(false);
     setVendor(order.parts_vendor_id ?? "");
     setQc(order.qc_status === "passed");
     setEta("");
@@ -77,6 +79,21 @@ export function TransitionDialog({
     () => statuses.find((s) => s.id === order?.current_status_id),
     [statuses, order],
   );
+  const recommendedTarget = useMemo(
+    () => statuses.find((s) => cur && s.step_order > cur.step_order),
+    [statuses, cur],
+  );
+  const availableStatuses = useMemo(
+    () => statuses.filter((s) => s.id !== order?.current_status_id),
+    [statuses, order],
+  );
+  const canUseRecommended =
+    !!recommendedTarget && availableStatuses.some((s) => s.id === recommendedTarget.id);
+  const orderedTargets = showAllStatuses
+    ? availableStatuses
+    : canUseRecommended
+      ? [recommendedTarget]
+      : availableStatuses;
   const startsLabor = tgt?.status_code === "IN_LABOR";
   const dviBlocked =
     cur?.status_code === "DVI_INSPECTION" &&
@@ -92,6 +109,19 @@ export function TransitionDialog({
   const needsVendor = !!tgt?.requires_parts_vendor;
   const needsQc = !!tgt?.requires_qc_signoff && !!tgt?.is_terminal && order?.qc_status !== "passed";
   const askEta = tgt?.time_select_mode === 2 || tgt?.time_select_mode === 4;
+  const isRecommended = !!recommendedTarget && tgt?.id === recommendedTarget.id;
+
+  const submitHint = useMemo(() => {
+    if (!tgt) return "Choose a status to continue.";
+    if (!isRecommended && recommendedTarget) {
+      return `Heads up: this skips ${recommendedTarget.label}, so use it only when needed.`;
+    }
+    if (dviBlocked) return "Send the DVI to the customer before moving forward.";
+    if (startsLabor && !tech) return "Assign a technician before starting labor.";
+    if (needsVendor && !vendor) return "Select a parts vendor to continue.";
+    if (needsQc && !qc_) return "QC signoff is required for this terminal status.";
+    return null;
+  }, [tgt, isRecommended, recommendedTarget, dviBlocked, startsLabor, tech, needsVendor, vendor, needsQc, qc_]);
 
   async function submit() {
     if (!order?.id || !tgt) return;
@@ -146,9 +176,26 @@ export function TransitionDialog({
           </DialogTitle>
         </DialogHeader>
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4">
-          <div className="grid grid-cols-1 gap-1.5">
-            {statuses.map((s) => {
-              const current = s.id === order?.current_status_id;
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-3">
+              <p className="label-caps">
+                {canUseRecommended && !showAllStatuses ? "Recommended next step" : "Choose status"}
+              </p>
+              {availableStatuses.length > 1 && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setShowAllStatuses((v) => !v)}
+                >
+                  {showAllStatuses ? "Show only recommended" : "More status options"}
+                </Button>
+              )}
+            </div>
+            <div className="grid grid-cols-1 gap-1.5">
+              {orderedTargets.map((s) => {
+                const current = s.id === order?.current_status_id;
+                const isNext = recommendedTarget?.id === s.id;
               return (
                 <Button
                   variant="ghost"
@@ -167,6 +214,7 @@ export function TransitionDialog({
                   />
                   <span className="flex-1">{s.label}</span>
                   {current && <span className="label-caps">Current</span>}
+                  {isNext && <span className="text-[10px] text-primary">next</span>}
                   {s.requires_parts_vendor && (
                     <span className="text-[10px] text-muted-foreground">vendor</span>
                   )}
@@ -175,7 +223,13 @@ export function TransitionDialog({
                   )}
                 </Button>
               );
-            })}
+              })}
+            </div>
+            {canUseRecommended && !showAllStatuses && recommendedTarget && (
+              <p className="text-xs text-muted-foreground">
+                Need to jump ahead? Use <span className="font-medium">More status options</span>.
+              </p>
+            )}
           </div>
 
           {needsVendor && (
@@ -277,6 +331,11 @@ export function TransitionDialog({
               onChange={(e) => setNotes(e.target.value)}
             />
           </div>
+          {submitHint && (
+            <p className="rounded-md border border-border bg-muted/50 p-2 text-xs text-muted-foreground">
+              {submitHint}
+            </p>
+          )}
         </div>
         <DialogFooter className="shrink-0 gap-2 border-t bg-background px-5 py-4 sm:space-x-0">
           <Button variant="ghost" onClick={onClose}>

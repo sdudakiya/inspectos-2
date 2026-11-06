@@ -166,15 +166,43 @@ export const boardQuery = queryOptions({
   },
 });
 export const BOARD_PAGE_SIZE = 100;
-export const fetchBoardPage = async (page: number) => {
+export type BoardWaitFilter = "all" | "waiting" | "dropoff" | "shuttle" | "loaner" | "tow";
+
+export const fetchBoardPage = async (
+  page: number,
+  filters?: { search?: string; wait?: BoardWaitFilter },
+) => {
   const shopId = await currentShopId();
   const start = page * BOARD_PAGE_SIZE;
+  const term = (filters?.search ?? "").trim();
+
+  let query = supabase
+    .from("board_orders")
+    .select("*")
+    .eq("shop_id", shopId)
+    .eq("is_archived", false);
+
+  if (filters?.wait && filters.wait !== "all") {
+    query = query.eq("wait_type", filters.wait);
+  }
+
+  if (term.length >= 2) {
+    const safe = term.replace(/[%,()]/g, "");
+    const digits = safe.replace(/\D/g, "");
+    const ors = [
+      `ro_number.ilike.%${safe}%`,
+      `customer_first_name.ilike.%${safe}%`,
+      `customer_last_name.ilike.%${safe}%`,
+      `vehicle_make.ilike.%${safe}%`,
+      `vehicle_model.ilike.%${safe}%`,
+      `license_plate.ilike.%${safe}%`,
+    ];
+    if (digits.length >= 3) ors.push(`customer_phone.ilike.%${digits}%`);
+    query = query.or(ors.join(","));
+  }
+
   return must(
-    supabase
-      .from("board_orders")
-      .select("*")
-      .eq("shop_id", shopId)
-      .eq("is_archived", false)
+    query
       .order("status_updated_at", { ascending: true })
       .order("id", { ascending: true })
       .range(start, start + BOARD_PAGE_SIZE - 1),

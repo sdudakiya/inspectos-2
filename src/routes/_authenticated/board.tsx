@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,8 +15,7 @@ import {
   fetchBoardPage,
   BOARD_PAGE_SIZE,
   statusesQuery,
-  customerLabel,
-  vehicleLabel,
+  type BoardWaitFilter,
   type BoardOrder,
 } from "@/lib/shop-data";
 
@@ -42,13 +41,26 @@ export const Route = createFileRoute("/_authenticated/board")({
 
 const WAITS = ["all", "waiting", "dropoff", "shuttle", "loaner", "tow"] as const;
 
+function useDebounced<T>(value: T, ms = 250) {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(value), ms);
+    return () => clearTimeout(timer);
+  }, [value, ms]);
+  return debounced;
+}
+
 function Board() {
   const { can } = useAuth();
+  const [q, setQ] = useState("");
+  const [wait, setWait] = useState<BoardWaitFilter>("all");
+  const term = useDebounced(q.trim());
+
   const statusesResult = useQuery(statusesQuery);
   const ordersResult = useInfiniteQuery({
-    queryKey: ["board", "pages"],
+    queryKey: ["board", "pages", wait, term],
     initialPageParam: 0,
-    queryFn: ({ pageParam }) => fetchBoardPage(pageParam),
+    queryFn: ({ pageParam }) => fetchBoardPage(pageParam, { search: term, wait }),
     getNextPageParam: (lastPage, pages) =>
       lastPage.length === BOARD_PAGE_SIZE ? pages.length : undefined,
   });
@@ -58,28 +70,15 @@ function Board() {
   const lo = ordersResult.isLoading;
   const { data: bays = [] } = baysResult;
   const loadError = statusesResult.isError || ordersResult.isError || baysResult.isError;
-  const [q, setQ] = useState("");
-  const [wait, setWait] = useState<(typeof WAITS)[number]>("all");
   const [moving, setMoving] = useState<BoardOrder | null>(null);
   const [adding, setAdding] = useState(false);
 
-  const filtered = useMemo(() => {
-    const term = q.trim().toLowerCase();
-    return orders.filter((o) => {
-      if (wait !== "all" && o.wait_type !== wait) return false;
-      if (!term) return true;
-      return [o.ro_number, customerLabel(o), vehicleLabel(o), o.license_plate, o.customer_phone]
-        .filter(Boolean)
-        .some((s) => String(s).toLowerCase().includes(term));
-    });
-  }, [orders, q, wait]);
-
   const byStatus = useMemo(() => {
     const m = new Map<string, BoardOrder[]>();
-    for (const o of filtered)
+    for (const o of orders)
       m.set(o.current_status_id!, [...(m.get(o.current_status_id!) ?? []), o]);
     return m;
-  }, [filtered]);
+  }, [orders]);
   const bayById = useMemo(() => new Map(bays.map((b) => [b.id, b])), [bays]);
 
   return (
@@ -180,7 +179,7 @@ function Board() {
                   ))}
                   {!list.length && (
                     <p className="px-1 py-6 text-center text-xs text-muted-foreground">
-                      No vehicles
+                      {term || wait !== "all" ? "No matches" : "No vehicles"}
                     </p>
                   )}
                 </div>
