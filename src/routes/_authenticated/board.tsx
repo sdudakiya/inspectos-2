@@ -54,7 +54,6 @@ function Board() {
   const { can } = useAuth();
   const [q, setQ] = useState("");
   const [wait, setWait] = useState<BoardWaitFilter>("all");
-  const [mobileStatusId, setMobileStatusId] = useState("");
   const term = useDebounced(q.trim());
 
   const statusesResult = useQuery(statusesQuery);
@@ -74,13 +73,6 @@ function Board() {
   const [moving, setMoving] = useState<BoardOrder | null>(null);
   const [adding, setAdding] = useState(false);
 
-  useEffect(() => {
-    if (!statuses.length) return;
-    if (!statuses.some((status) => status.id === mobileStatusId)) {
-      setMobileStatusId(statuses[0].id);
-    }
-  }, [statuses, mobileStatusId]);
-
   const byStatus = useMemo(() => {
     const m = new Map<string, BoardOrder[]>();
     for (const o of orders)
@@ -88,8 +80,6 @@ function Board() {
     return m;
   }, [orders]);
   const bayById = useMemo(() => new Map(bays.map((b) => [b.id, b])), [bays]);
-  const mobileStatus = statuses.find((status) => status.id === mobileStatusId) ?? statuses[0];
-  const mobileOrders = mobileStatus ? (byStatus.get(mobileStatus.id) ?? []) : [];
 
   return (
     <div className="flex h-[calc(100dvh-7.5rem-env(safe-area-inset-bottom))] flex-col md:h-[calc(100vh-3.5rem)]">
@@ -161,93 +151,65 @@ function Board() {
       <div className="flex min-h-0 flex-1 flex-col p-3 md:hidden">
         {ls || lo ? (
           <div className="flex min-h-0 flex-1 flex-col gap-3">
-            <Skeleton className="h-11 w-full shrink-0" />
-            <Skeleton className="min-h-48 w-full flex-1" />
+            {Array.from({ length: 3 }, (_, i) => (
+              <div key={i} className="space-y-3 rounded-lg border bg-card p-3">
+                <Skeleton className="h-4 w-40" />
+                <Skeleton className="h-3 w-56" />
+                <Skeleton className="h-12 w-full" />
+              </div>
+            ))}
           </div>
         ) : loadError && !statuses.length ? (
           <p role="alert" className="text-sm text-destructive">
             Status columns could not be loaded.
           </p>
-        ) : mobileStatus ? (
+        ) : (
           <>
-            <div className="-mx-3 mb-3 flex shrink-0 gap-2 overflow-x-auto px-3 pb-1">
-              {statuses.map((status) => {
-                const active = status.id === mobileStatus.id;
-                const count = byStatus.get(status.id)?.length ?? 0;
-                return (
-                  <button
-                    key={status.id}
-                    type="button"
-                    onClick={() => setMobileStatusId(status.id)}
-                    aria-pressed={active}
-                    className={cn(
-                      "flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-3 text-sm transition-colors",
-                      active
-                        ? "border-primary bg-primary text-primary-foreground"
-                        : "bg-card text-muted-foreground hover:bg-accent",
-                    )}
-                  >
-                    <span
-                      className="h-2.5 w-2.5 rounded-full"
-                      style={{ backgroundColor: status.color_hex }}
-                    />
-                    {status.label}
-                    <span className="font-mono text-xs opacity-80">{count}</span>
-                  </button>
-                );
-              })}
+            <div className="mb-2 flex shrink-0 items-center justify-between gap-2 px-1 text-xs text-muted-foreground">
+              <span>
+                {orders.length}
+                {ordersResult.hasNextPage ? "+ orders loaded" : " repair orders"}
+              </span>
+              <span className="whitespace-nowrap">Swipe strips to see all stages →</span>
             </div>
-            <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg bg-surface">
-              <header className="flex min-h-12 shrink-0 items-center gap-2 border-b px-3">
-                <span
-                  className="h-2.5 w-2.5 rounded-full"
-                  style={{ backgroundColor: mobileStatus.color_hex }}
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain pb-3">
+              {orders.map((order) => (
+                <OrderCard
+                  key={order.id}
+                  order={order}
+                  bay={order.bay_id ? bayById.get(order.bay_id) : undefined}
+                  statuses={statuses}
+                  onMove={setMoving}
+                  canMove={can("ro.transition")}
                 />
-                <h2 className="flex-1 truncate font-semibold uppercase tracking-wide">
-                  {mobileStatus.label}
-                </h2>
-                <span className="font-mono text-sm text-muted-foreground">
-                  {mobileOrders.length}
-                </span>
-              </header>
-              <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain p-2 pb-3">
-                {mobileOrders.map((order) => (
-                  <OrderCard
-                    key={order.id}
-                    order={order}
-                    bay={order.bay_id ? bayById.get(order.bay_id) : undefined}
-                    onMove={setMoving}
-                    canMove={can("ro.transition")}
-                  />
-                ))}
-                {!mobileOrders.length && (
-                  <p className="px-1 py-10 text-center text-sm text-muted-foreground">
-                    {term || wait !== "all" ? "No matching vehicles in this status." : "No vehicles in this status."}
-                  </p>
-                )}
-                {ordersResult.isFetchNextPageError && (
-                  <p role="alert" className="text-sm text-destructive">
-                    Could not load more orders.
-                  </p>
-                )}
-                {ordersResult.hasNextPage && (
-                  <Button
-                    className="min-h-11 w-full"
-                    variant="secondary"
-                    disabled={ordersResult.isFetchingNextPage}
-                    onClick={() => void ordersResult.fetchNextPage()}
-                  >
-                    {ordersResult.isFetchingNextPage
-                      ? "Loading…"
-                      : ordersResult.isFetchNextPageError
-                        ? "Retry loading more"
-                        : "Load more orders"}
-                  </Button>
-                )}
-              </div>
-            </section>
+              ))}
+              {!orders.length && (
+                <p className="rounded-lg border bg-card px-3 py-10 text-center text-sm text-muted-foreground">
+                  {term || wait !== "all" ? "No matching repair orders." : "No open repair orders."}
+                </p>
+              )}
+              {ordersResult.isFetchNextPageError && (
+                <p role="alert" className="text-sm text-destructive">
+                  Could not load more orders.
+                </p>
+              )}
+              {ordersResult.hasNextPage && (
+                <Button
+                  className="min-h-11 w-full"
+                  variant="secondary"
+                  disabled={ordersResult.isFetchingNextPage}
+                  onClick={() => void ordersResult.fetchNextPage()}
+                >
+                  {ordersResult.isFetchingNextPage
+                    ? "Loading…"
+                    : ordersResult.isFetchNextPageError
+                      ? "Retry loading more"
+                      : "Load more orders"}
+                </Button>
+              )}
+            </div>
           </>
-        ) : null}
+        )}
       </div>
 
       <div className="hidden min-h-0 flex-1 gap-3 overflow-x-auto p-4 md:flex">

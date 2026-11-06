@@ -1,9 +1,23 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Car, ClipboardCheck, MessageCircle, Timer, Warehouse } from "lucide-react";
+import {
+  ArrowRight,
+  Car,
+  Check,
+  ClipboardCheck,
+  MessageCircle,
+  Timer,
+  Warehouse,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { etaState, formatDuration, useNow } from "@/lib/time";
-import { customerLabel, vehicleLabel, type Bay, type BoardOrder } from "@/lib/shop-data";
+import {
+  customerLabel,
+  vehicleLabel,
+  type Bay,
+  type BoardOrder,
+  type Status,
+} from "@/lib/shop-data";
 
 const WAIT_LABEL: Record<string, string> = {
   waiting: "Waiting",
@@ -22,11 +36,13 @@ const DVI_LABEL: Record<string, string> = {
 export function OrderCard({
   order,
   bay,
+  statuses,
   onMove,
   canMove,
 }: {
   order: BoardOrder;
   bay?: Bay | undefined;
+  statuses?: Status[];
   onMove: (o: BoardOrder) => void;
   canMove: boolean;
 }) {
@@ -36,6 +52,9 @@ export function OrderCard({
     : 0;
   const eta = etaState(order.eta_due_at, now);
   const dviStatus = order.dvi_status ?? "not_started";
+  const currentStageIndex =
+    statuses?.findIndex((status) => status.id === order.current_status_id) ?? -1;
+  const currentStage = currentStageIndex >= 0 ? statuses?.[currentStageIndex] : undefined;
   if (!order.id) return null;
 
   return (
@@ -105,6 +124,77 @@ export function OrderCard({
             <MessageCircle className="h-3 w-3 text-success" aria-label="WhatsApp opted in" />
           )}
         </div>
+        {statuses && statuses.length > 0 && (
+          <div className="mt-3 border-t pt-3 md:hidden">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="label-caps">Stage progress</span>
+              {currentStage && (
+                <span
+                  className="truncate text-xs font-medium"
+                  style={{ color: currentStage.color_hex }}
+                >
+                  Current: {currentStage.label}
+                </span>
+              )}
+            </div>
+            <div
+              role="group"
+              className="-mx-1 overflow-x-auto overscroll-x-contain px-1 pb-1"
+              aria-label={
+                currentStage ? `Current stage: ${currentStage.label}` : "Repair order stages"
+              }
+            >
+              <ol className="flex min-w-max items-start">
+                {statuses.map((status, index) => {
+                  const isCurrent = index === currentStageIndex;
+                  const isComplete = currentStageIndex >= 0 && index < currentStageIndex;
+                  return (
+                    <li
+                      key={status.id}
+                      aria-current={isCurrent ? "step" : undefined}
+                      className="relative flex w-[4.75rem] shrink-0 flex-col items-center px-1 text-center"
+                    >
+                      {index > 0 && (
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            "absolute left-0 top-[7px] h-0.5 w-full -translate-x-1/2",
+                            currentStageIndex >= index ? "bg-primary" : "bg-border",
+                          )}
+                        />
+                      )}
+                      <span
+                        className={cn(
+                          "relative z-10 grid h-4 w-4 place-items-center rounded-full border-2",
+                          isComplete && "border-primary bg-primary text-primary-foreground",
+                          !isComplete && !isCurrent && "border-muted-foreground/50 bg-card",
+                        )}
+                        style={
+                          isCurrent
+                            ? { borderColor: status.color_hex, backgroundColor: status.color_hex }
+                            : undefined
+                        }
+                      >
+                        {isComplete && <Check className="h-2.5 w-2.5" />}
+                        {isCurrent && <span className="h-1 w-1 rounded-full bg-background" />}
+                      </span>
+                      <span
+                        className={cn(
+                          "mt-1 whitespace-normal text-[10px] leading-tight",
+                          isCurrent && "font-semibold text-foreground",
+                          isComplete && "text-muted-foreground",
+                          !isCurrent && !isComplete && "text-muted-foreground/70",
+                        )}
+                      >
+                        {status.label}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          </div>
+        )}
       </Link>
       {canMove && (
         <Button
