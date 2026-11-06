@@ -37,9 +37,11 @@ import { transitionOrder } from "@/api/shop.functions";
 
 export function TransitionDialog({
   order,
+  initialStatusId,
   onClose,
 }: {
   order: BoardOrder | null;
+  initialStatusId?: string | null;
   onClose: () => void;
 }) {
   const { data: statuses = [] } = useQuery(statusesQuery);
@@ -64,15 +66,16 @@ export function TransitionDialog({
     if (!order) return;
     const cur = statuses.find((s) => s.id === order.current_status_id);
     const next = statuses.find((s) => cur && s.step_order > cur.step_order);
-    setTarget(next?.id ?? null);
-    setShowAllStatuses(false);
+    const initialTarget = statuses.find((s) => s.id === initialStatusId);
+    setTarget(initialTarget?.id ?? next?.id ?? null);
+    setShowAllStatuses(!!initialTarget && initialTarget.id !== next?.id);
     setVendor(order.parts_vendor_id ?? "");
     setQc(order.qc_status === "passed");
     setEta("");
     setNotes("");
     setTech(order.assigned_technician_id ?? "");
     setBay(order.bay_id ?? "");
-  }, [order, statuses]);
+  }, [order, statuses, initialStatusId]);
 
   const tgt = useMemo(() => statuses.find((s) => s.id === target), [statuses, target]);
   const cur = useMemo(

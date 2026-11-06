@@ -37,12 +37,16 @@ export function OrderCard({
   order,
   bay,
   statuses,
+  isMoving = false,
+  onSelectStage,
   onMove,
   canMove,
 }: {
   order: BoardOrder;
   bay?: Bay | undefined;
   statuses?: Status[];
+  isMoving?: boolean;
+  onSelectStage: (order: BoardOrder, status: Status) => void;
   onMove: (o: BoardOrder) => void;
   canMove: boolean;
 }) {
@@ -124,48 +128,69 @@ export function OrderCard({
             <MessageCircle className="h-3 w-3 text-success" aria-label="WhatsApp opted in" />
           )}
         </div>
-        {statuses && statuses.length > 0 && (
-          <div className="mt-3 border-t pt-3 md:hidden">
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <span className="label-caps">Stage progress</span>
-              {currentStage && (
-                <span
-                  className="truncate text-xs font-medium"
-                  style={{ color: currentStage.color_hex }}
-                >
-                  Current: {currentStage.label}
-                </span>
-              )}
-            </div>
-            <div
-              role="group"
-              className="-mx-1 overflow-x-auto overscroll-x-contain px-1 pb-1"
-              aria-label={
-                currentStage ? `Current stage: ${currentStage.label}` : "Repair order stages"
-              }
-            >
-              <ol className="flex min-w-max items-start">
-                {statuses.map((status, index) => {
-                  const isCurrent = index === currentStageIndex;
-                  const isComplete = currentStageIndex >= 0 && index < currentStageIndex;
-                  return (
-                    <li
-                      key={status.id}
-                      aria-current={isCurrent ? "step" : undefined}
-                      className="relative flex w-[4.75rem] shrink-0 flex-col items-center px-1 text-center"
-                    >
-                      {index > 0 && (
-                        <span
-                          aria-hidden="true"
-                          className={cn(
-                            "absolute left-0 top-[7px] h-0.5 w-full -translate-x-1/2",
-                            currentStageIndex >= index ? "bg-primary" : "bg-border",
-                          )}
-                        />
+      </Link>
+      {statuses && statuses.length > 0 && (
+        <div className="mt-3 border-t pt-3 md:hidden">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <span className="label-caps">
+              {canMove ? "Stage progress · tap a stage to move" : "Stage progress"}
+            </span>
+            {currentStage && (
+              <span
+                className="truncate text-xs font-medium"
+                style={{ color: currentStage.color_hex }}
+              >
+                {isMoving ? "Moving…" : `Current: ${currentStage.label}`}
+              </span>
+            )}
+          </div>
+          <div
+            role="group"
+            className="-mx-1 overflow-x-auto overscroll-x-contain px-1 pb-1"
+            aria-label={
+              currentStage ? `Current stage: ${currentStage.label}` : "Repair order stages"
+            }
+          >
+            <ol className="flex min-w-max items-start">
+              {statuses.map((status, index) => {
+                const isCurrent = index === currentStageIndex;
+                const isComplete = currentStageIndex >= 0 && index < currentStageIndex;
+                return (
+                  <li
+                    key={status.id}
+                    aria-current={isCurrent ? "step" : undefined}
+                    className="relative flex w-[4.75rem] shrink-0 flex-col items-center px-1 text-center"
+                  >
+                    {index > 0 && (
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "absolute left-0 top-[7px] h-0.5 w-full -translate-x-1/2",
+                          currentStageIndex >= index ? "bg-primary" : "bg-border",
+                        )}
+                      />
+                    )}
+                    <button
+                      type="button"
+                      disabled={isCurrent || isMoving || !canMove}
+                      aria-label={
+                        isCurrent
+                          ? `${status.label}, current stage`
+                          : `Move RO ${order.ro_number} to ${status.label}`
+                      }
+                      title={
+                        isCurrent ? `${status.label} — current stage` : `Move to ${status.label}`
+                      }
+                      onClick={() => onSelectStage(order, status)}
+                      className={cn(
+                        "relative z-10 grid min-h-11 h-auto w-full place-items-center gap-1 rounded-md py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        !isCurrent && canMove && "hover:bg-accent/70",
+                        (isCurrent || isMoving || !canMove) && "cursor-default",
                       )}
+                    >
                       <span
                         className={cn(
-                          "relative z-10 grid h-4 w-4 place-items-center rounded-full border-2",
+                          "grid h-4 w-4 place-items-center rounded-full border-2",
                           isComplete && "border-primary bg-primary text-primary-foreground",
                           !isComplete && !isCurrent && "border-muted-foreground/50 bg-card",
                         )}
@@ -188,24 +213,23 @@ export function OrderCard({
                       >
                         {status.label}
                       </span>
-                    </li>
-                  );
-                })}
-              </ol>
-            </div>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
           </div>
-        )}
-      </Link>
+        </div>
+      )}
       {canMove && (
         <Button
           variant="ghost"
           size="icon"
           onClick={() => onMove(order)}
-          className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded p-1 text-muted-foreground opacity-100 transition-opacity hover:bg-accent hover:text-foreground md:absolute md:bottom-2 md:right-2 md:mt-0 md:h-6 md:min-h-0 md:w-6 md:opacity-0 md:group-hover:opacity-100 md:focus:opacity-100"
+          className="hidden min-h-11 w-full items-center justify-center gap-2 rounded p-1 text-muted-foreground transition-opacity hover:bg-accent hover:text-foreground md:absolute md:bottom-2 md:right-2 md:flex md:h-6 md:min-h-0 md:w-6 md:opacity-0 md:group-hover:opacity-100 md:focus:opacity-100"
           aria-label={`Move RO ${order.ro_number}`}
         >
           <ArrowRight className="h-4 w-4" />
-          <span className="text-sm md:hidden">Move</span>
         </Button>
       )}
     </div>

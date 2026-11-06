@@ -1,7 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { Plus, Search } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -9,6 +10,7 @@ import { OrderCard } from "@/components/board/OrderCard";
 import { TransitionDialog } from "@/components/board/TransitionDialog";
 import { QuickAddDialog } from "@/components/board/QuickAddDialog";
 import { useAuth } from "@/lib/auth-context";
+import { parseAppError } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 import {
   baysQuery,
@@ -17,7 +19,9 @@ import {
   statusesQuery,
   type BoardWaitFilter,
   type BoardOrder,
+  type Status,
 } from "@/lib/shop-data";
+import { transitionOrder } from "@/api/shop.functions";
 
 export const Route = createFileRoute("/_authenticated/board")({
   head: () => ({
@@ -52,6 +56,8 @@ function useDebounced<T>(value: T, ms = 250) {
 
 function Board() {
   const { can } = useAuth();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [q, setQ] = useState("");
   const [wait, setWait] = useState<BoardWaitFilter>("all");
   const term = useDebounced(q.trim());
@@ -71,7 +77,74 @@ function Board() {
   const { data: bays = [] } = baysResult;
   const loadError = statusesResult.isError || ordersResult.isError || baysResult.isError;
   const [moving, setMoving] = useState<BoardOrder | null>(null);
+  const [movingTargetId, setMovingTargetId] = useState<string | null>(null);
+  const [pendingMoveOrderId, setPendingMoveOrderId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+
+  function openMoveDialog(order: BoardOrder, statusId: string | null = null) {
+    setMoving(order);
+    setMovingTargetId(statusId);
+  }
+
+  async function selectStage(order: BoardOrder, target: Status) {
+    if (!order.id || pendingMoveOrderId) return;
+    const current = statuses.find((status) => status.id === order.current_status_id);
+    const next = statuses.find((status) => current && status.step_order > current.step_order);
+    const needsDialog =
+      !next ||
+      target.id !== next.id ||
+      target.status_code === "IN_LABOR" ||
+      target.requires_parts_vendor ||
+      (target.requires_qc_signoff && target.is_terminal && order.qc_status !== "passed") ||
+      (target.requires_dvi_complete && order.dvi_status !== "approved") ||
+      target.time_select_mode === 2 ||
+      target.time_select_mode === 4 ||
+      (current?.status_code === "DVI_INSPECTION" &&
+        target.step_order > current.step_order &&
+        order.dvi_status !== "sent" &&
+        order.dvi_status !== "approved");
+
+    if (needsDialog) {
+      openMoveDialog(order, target.id);
+      return;
+    }
+
+    setPendingMoveOrderId(order.id);
+    try {
+      const result = await transitionOrder({
+        data: {
+          orderId: order.id,
+          statusId: target.id,
+          expectedVersion: order.row_version ?? undefined,
+        },
+      });
+      if (!result.ok) {
+        const error = parseAppError(result.error);
+        toast.error(error.retryAfterSeconds ? `${error.message} (${error.retryAfterSeconds}s)` : error.message);
+        if (error.code === "STALE_VERSION") {
+          queryClient.invalidateQueries({ queryKey: ["board"] });
+        }
+        return;
+      }
+      toast.success(`RO #${order.ro_number} → ${target.label}`, {
+        description: result.data.notified ?? undefined,
+      });
+      queryClient.invalidateQueries({ queryKey: ["board"] });
+      queryClient.invalidateQueries({ queryKey: ["order", order.id] });
+      if (target.status_code === "DVI_INSPECTION") {
+        navigate({ to: "/ro/$orderId", params: { orderId: order.id } });
+      }
+    } catch (error) {
+      toast.error(parseAppError(error).message);
+    } finally {
+      setPendingMoveOrderId(null);
+    }
+  }
+
+  function closeMoveDialog() {
+    setMoving(null);
+    setMovingTargetId(null);
+  }
 
   const byStatus = useMemo(() => {
     const m = new Map<string, BoardOrder[]>();
@@ -179,7 +252,9 @@ function Board() {
                   order={order}
                   bay={order.bay_id ? bayById.get(order.bay_id) : undefined}
                   statuses={statuses}
-                  onMove={setMoving}
+                  isMoving={pendingMoveOrderId === order.id}
+                  onSelectStage={selectStage}
+                  onMove={(selectedOrder) => openMoveDialog(selectedOrder)}
                   canMove={can("ro.transition")}
                 />
               ))}
@@ -242,7 +317,8 @@ function Board() {
                       key={o.id}
                       order={o}
                       bay={o.bay_id ? bayById.get(o.bay_id) : undefined}
-                      onMove={setMoving}
+                      onSelectStage={selectStage}
+                      onMove={(selectedOrder) => openMoveDialog(selectedOrder)}
                       canMove={can("ro.transition")}
                     />
                   ))}
@@ -277,7 +353,11 @@ function Board() {
         )}
       </div>
 
-      <TransitionDialog order={moving} onClose={() => setMoving(null)} />
+      <TransitionDialog
+        order={moving}
+        initialStatusId={movingTargetId}
+        onClose={closeMoveDialog}
+      />
       <QuickAddDialog open={adding} onClose={() => setAdding(false)} />
     </div>
   );
