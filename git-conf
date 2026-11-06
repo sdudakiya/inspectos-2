@@ -1,0 +1,11 @@
+cd C:\Users\dudakiya\Downloads\inspectos-2
+
+# Make sure remote URL has no embedded token
+git remote set-url origin https://github.com/sdudakiya/inspectos-2.git
+
+# Repo-local credential behavior
+git config --local credential.helper manager
+git config --local credential.useHttpPath true
+
+# Trigger auth prompt once
+git fetch origin
