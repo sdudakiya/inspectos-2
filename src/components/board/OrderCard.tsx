@@ -59,7 +59,6 @@ export function OrderCard({
   const currentStageIndex =
     statuses?.findIndex((status) => status.id === order.current_status_id) ?? -1;
   const currentStage = currentStageIndex >= 0 ? statuses?.[currentStageIndex] : undefined;
-  const nextStage = currentStageIndex >= 0 ? statuses?.[currentStageIndex + 1] : undefined;
   if (!order.id) return null;
 
   return (
@@ -211,16 +210,6 @@ export function OrderCard({
               })}
             </ol>
           </div>
-          {canMove && nextStage && (
-            <Button
-              type="button"
-              className="min-h-11 w-full"
-              disabled={isMoving}
-              onClick={() => onSelectStage(order, nextStage)}
-            >
-              {isMoving ? "Updating…" : "Mark Status as Complete"}
-            </Button>
-          )}
         </div>
       )}
       {canMove && (
