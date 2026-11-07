@@ -133,86 +133,77 @@ export function OrderCard({
         <div className="mt-3 border-t pt-3 md:hidden">
           <div className="mb-2 flex items-center justify-between gap-2">
             <span className="label-caps">
-              {canMove ? "Stage progress · tap a stage to move" : "Stage progress"}
+              {isMoving ? "Updating status…" : "Repair progress"}
             </span>
             {currentStage && (
               <span
                 className="truncate text-xs font-medium"
                 style={{ color: currentStage.color_hex }}
               >
-                {isMoving ? "Moving…" : `Current: ${currentStage.label}`}
+                {currentStage.label}
               </span>
             )}
           </div>
           <div
             role="group"
-            className="-mx-1 overflow-x-auto overscroll-x-contain px-1 pb-1"
+            className="-mx-3 overflow-x-auto overscroll-x-contain px-3 pb-2"
             aria-label={
               currentStage ? `Current stage: ${currentStage.label}` : "Repair order stages"
             }
           >
-            <ol className="flex min-w-max items-start">
+            <ol className="flex min-w-max items-stretch py-1">
               {statuses.map((status, index) => {
                 const isCurrent = index === currentStageIndex;
                 const isComplete = currentStageIndex >= 0 && index < currentStageIndex;
                 return (
                   <li
                     key={status.id}
-                    aria-current={isCurrent ? "step" : undefined}
-                    className="relative flex w-[4.75rem] shrink-0 flex-col items-center px-1 text-center"
+                    className={cn("relative w-24 shrink-0", index > 0 && "-ml-3")}
+                    style={{ zIndex: isCurrent ? statuses.length + 1 : index }}
                   >
-                    {index > 0 && (
-                      <span
-                        aria-hidden="true"
-                        className={cn(
-                          "absolute left-0 top-[7px] h-0.5 w-full -translate-x-1/2",
-                          currentStageIndex >= index ? "bg-primary" : "bg-border",
-                        )}
-                      />
-                    )}
                     <button
                       type="button"
                       disabled={isCurrent || isMoving || !canMove}
-                      aria-label={
+                      aria-current={isCurrent ? "step" : undefined}
+                      aria-label={`${status.label}, ${
                         isCurrent
-                          ? `${status.label}, current stage`
-                          : `Move RO ${order.ro_number} to ${status.label}`
-                      }
+                          ? "current stage"
+                          : isComplete
+                            ? "previous stage"
+                            : "move to this stage"
+                      }`}
                       title={
                         isCurrent ? `${status.label} — current stage` : `Move to ${status.label}`
                       }
                       onClick={() => onSelectStage(order, status)}
                       className={cn(
-                        "relative z-10 grid min-h-11 h-auto w-full place-items-center gap-1 rounded-md py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                        !isCurrent && canMove && "hover:bg-accent/70",
+                        "flex min-h-12 w-full items-center justify-center px-4 text-center text-[10px] font-semibold leading-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        isComplete && "bg-success text-success-foreground",
+                        !isComplete &&
+                          !isCurrent &&
+                          status.is_terminal &&
+                          "bg-muted text-muted-foreground",
+                        !isComplete &&
+                          !isCurrent &&
+                          !status.is_terminal &&
+                          "bg-sidebar-accent text-sidebar-foreground",
+                        isCurrent && "text-white",
+                        !isCurrent && canMove && "hover:brightness-110",
                         (isCurrent || isMoving || !canMove) && "cursor-default",
                       )}
+                      style={{
+                        clipPath:
+                          index === 0
+                            ? "polygon(0 0, calc(100% - 0.75rem) 0, 100% 50%, calc(100% - 0.75rem) 100%, 0 100%)"
+                            : "polygon(0 0, calc(100% - 0.75rem) 0, 100% 50%, calc(100% - 0.75rem) 100%, 0 100%, 0.75rem 50%)",
+                        backgroundColor: isCurrent ? status.color_hex : undefined,
+                      }}
                     >
-                      <span
-                        className={cn(
-                          "grid h-4 w-4 place-items-center rounded-full border-2",
-                          isComplete && "border-primary bg-primary text-primary-foreground",
-                          !isComplete && !isCurrent && "border-muted-foreground/50 bg-card",
-                        )}
-                        style={
-                          isCurrent
-                            ? { borderColor: status.color_hex, backgroundColor: status.color_hex }
-                            : undefined
-                        }
-                      >
-                        {isComplete && <Check className="h-2.5 w-2.5" />}
-                        {isCurrent && <span className="h-1 w-1 rounded-full bg-background" />}
-                      </span>
-                      <span
-                        className={cn(
-                          "mt-1 whitespace-normal text-[10px] leading-tight",
-                          isCurrent && "font-semibold text-foreground",
-                          isComplete && "text-muted-foreground",
-                          !isCurrent && !isComplete && "text-muted-foreground/70",
-                        )}
-                      >
-                        {status.label}
-                      </span>
+                      {isComplete ? (
+                        <Check aria-hidden="true" className="h-4 w-4" />
+                      ) : (
+                        status.label
+                      )}
                     </button>
                   </li>
                 );
