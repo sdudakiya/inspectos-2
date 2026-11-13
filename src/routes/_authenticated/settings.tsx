@@ -34,12 +34,12 @@ import { inviteStaff } from "@/api/shop.functions";
 export const Route = createFileRoute("/_authenticated/settings")({
   head: () => ({
     meta: [
-      { title: "Shop settings — ShopOS" },
+      { title: "Shop settings — ClaritAuto" },
       {
         name: "description",
         content: "Configure your shop, status pipeline, bays, parts vendors and staff.",
       },
-      { property: "og:title", content: "Shop settings — ShopOS" },
+      { property: "og:title", content: "Shop settings — ClaritAuto" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       {

@@ -16,12 +16,12 @@ export const Route = createFileRoute("/portal/$token")({
   },
   head: () => ({
     meta: [
-      { title: "Your vehicle inspection — ShopOS" },
+      { title: "Your vehicle inspection — ClaritAuto" },
       {
         name: "description",
         content: "Review your vehicle inspection and approve recommended work.",
       },
-      { property: "og:title", content: "Your vehicle inspection — ShopOS" },
+      { property: "og:title", content: "Your vehicle inspection — ClaritAuto" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       {

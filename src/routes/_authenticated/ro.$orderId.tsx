@@ -34,12 +34,12 @@ import {
 export const Route = createFileRoute("/_authenticated/ro/$orderId")({
   head: () => ({
     meta: [
-      { title: "Repair order — ShopOS" },
+      { title: "Repair order — ClaritAuto" },
       {
         name: "description",
         content: "Repair order details, inspection, customer messages and history.",
       },
-      { property: "og:title", content: "Repair order — ShopOS" },
+      { property: "og:title", content: "Repair order — ClaritAuto" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       {

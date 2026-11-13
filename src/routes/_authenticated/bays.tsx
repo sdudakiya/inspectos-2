@@ -24,9 +24,9 @@ import {
 export const Route = createFileRoute("/_authenticated/bays")({
   head: () => ({
     meta: [
-      { title: "BayWatch — ShopOS" },
+      { title: "BayWatch — ClaritAuto" },
       { name: "description", content: "See which bays are busy and assign vehicles to open bays." },
-      { property: "og:title", content: "BayWatch — ShopOS" },
+      { property: "og:title", content: "BayWatch — ClaritAuto" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       {

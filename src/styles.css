@@ -5,7 +5,7 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * ShopOS design system — "shop floor at night".
+ * ClaritAuto design system — "shop floor at night".
  * Graphite surfaces, signal-amber primary, condensed industrial type.
  * All colors are oklch tokens; components use semantic classes only.
  */

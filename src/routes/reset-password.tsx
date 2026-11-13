@@ -9,12 +9,12 @@ import { Label } from "@/components/ui/label";
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
     meta: [
-      { title: "Choose a new password — ShopOS" },
-      { name: "description", content: "Set a new password for your ShopOS account." },
-      { property: "og:title", content: "Choose a new password — ShopOS" },
+      { title: "Choose a new password — ClaritAuto" },
+      { name: "description", content: "Set a new password for your ClaritAuto account." },
+      { property: "og:title", content: "Choose a new password — ClaritAuto" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { property: "og:description", content: "Set a new password for your ShopOS account." },
+      { property: "og:description", content: "Set a new password for your ClaritAuto account." },
     ],
   }),
   component: ResetPassword,

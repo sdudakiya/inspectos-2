@@ -1,4 +1,6 @@
-# inspectos
+# ClaritAuto
+
+ClaritAuto helps repair shops document every detail and share every step with their customers.
 
 This project was built with [Lovable](https://lovable.dev) by Sourabh Dudakiya
 

@@ -23,12 +23,12 @@ import {
 export const Route = createFileRoute("/_authenticated/board")({
   head: () => ({
     meta: [
-      { title: "Live board — ShopOS" },
+      { title: "Live board — ClaritAuto" },
       {
         name: "description",
         content: "Every repair order on the floor, by status, updating live.",
       },
-      { property: "og:title", content: "Live board — ShopOS" },
+      { property: "og:title", content: "Live board — ClaritAuto" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       {

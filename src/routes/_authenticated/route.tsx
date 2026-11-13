@@ -36,10 +36,10 @@ function AppShell() {
         <div className="flex h-14 items-center gap-6 px-4">
           <Link to="/board" className="flex items-center gap-2">
             <div className="grid h-8 w-8 place-items-center rounded bg-primary font-display text-base font-bold text-primary-foreground">
-              S
+              C
             </div>
             <div className="leading-tight">
-              <div className="font-display text-lg font-bold tracking-wide">ShopOS</div>
+              <div className="font-display text-lg font-bold tracking-wide">ClaritAuto</div>
               <div className="-mt-1 text-[11px] text-muted-foreground">{me?.shop?.name ?? "…"}</div>
             </div>
           </Link>
