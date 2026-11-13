@@ -71,7 +71,12 @@ function SignIn() {
         });
         if (error) throw error;
       } else if (mode === "signup") {
-        const { error } = await supabase.auth.signUp({
+        const shopName = form.shopName.trim();
+        if (!shopName) {
+          toast.error("Enter your shop name to create your workspace.");
+          return;
+        }
+        const { data, error } = await supabase.auth.signUp({
           email: form.email,
           password: form.password,
           options: {
@@ -79,11 +84,16 @@ function SignIn() {
             data: {
               first_name: form.firstName,
               last_name: form.lastName,
-              shop_name: form.shopName,
+              shop_name: shopName,
             },
           },
         });
         if (error) throw error;
+        if (data.session) {
+          toast.success("Your shop is ready.");
+          navigate({ to: "/board" });
+          return;
+        }
         toast.success("Check your email to confirm your account.");
         setMode("signin");
       } else {
@@ -192,10 +202,15 @@ function SignIn() {
                   <Label htmlFor="shop">Shop name</Label>
                   <Input
                     id="shop"
-                    placeholder="Ignored if you were invited"
+                    required
+                    placeholder="e.g. Northside Auto Care"
                     value={form.shopName}
                     onChange={set("shopName")}
                   />
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Invited staff can enter their shop name; your invitation determines where you
+                    join.
+                  </p>
                 </div>
               </>
             )}
