@@ -2,18 +2,6 @@
 
 ClaritAuto helps repair shops document every detail and share every step with their customers.
 
-This project was built with [Lovable](https://lovable.dev) by Sourabh Dudakiya
-
-This project was built with [Lovable](https://lovable.dev).
-
-## Build with Lovable
-
-Open your project in the [Lovable editor](https://lovable.dev) and keep building.
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: connect the project to GitHub and every change made in Lovable is committed straight to your repository.
-- **Full ownership**: this code is yours. Push to your repository and your changes sync back into Lovable, ready for your next prompt.
-
 ## Development
 
 Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
@@ -21,7 +9,7 @@ Prefer working locally? You need Node.js and npm — [install with nvm](https://
 ```sh
 git clone <this-repository-url>
 cd <repository-name>
-npm i
+npm install
 npm run dev
 ```
 
@@ -45,7 +33,7 @@ Use this project as a Node.js application (not static hosting).
 
 Recommended commands:
 
-- Install: npm ci
+- Install: npm install
 - Build: npm run build:node
 - Start: npm run start:node
 
@@ -54,6 +42,10 @@ Required environment variables in Hostinger:
 - SUPABASE_URL
 - VITE_SUPABASE_URL
 - VITE_SUPABASE_PUBLISHABLE_KEY
+
+Authentication is provided directly by Supabase. Enable the email provider and, if you offer it,
+the Google provider in Supabase Auth. Add your production domain to the Supabase Auth redirect
+URLs so Google sign-in can return to `https://your-domain/board`.
 
 If you run server-admin paths (staff invite, service-role operations), also set one of:
 

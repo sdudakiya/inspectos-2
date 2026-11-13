@@ -9,9 +9,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
-import "@lovable.dev/cloud-auth-js/styles.css";
 import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable/index";
 import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -103,11 +101,14 @@ function SignIn() {
     }
   }
 
-  async function oauth(provider: "google" | "lovable") {
-    const result = await lovable.auth.signInWithOAuth(provider, {
-      redirect_uri: window.location.origin,
+  async function oauth(provider: "google") {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider,
+      options: {
+        redirectTo: `${window.location.origin}/board`,
+      },
     });
-    if (result.error) toast.error(result.error.message ?? "Sign-in failed");
+    if (error) toast.error(error.message);
   }
 
   if (!authOpen) {
@@ -253,13 +254,6 @@ function SignIn() {
                 <Button variant="secondary" className="w-full" onClick={() => oauth("google")}>
                   Continue with Google
                 </Button>
-                <button
-                  type="button"
-                  className="lovable-auth-button w-full"
-                  onClick={() => oauth("lovable")}
-                >
-                  Continue with Lovable
-                </button>
               </div>
             </>
           )}
