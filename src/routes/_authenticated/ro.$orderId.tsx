@@ -238,10 +238,10 @@ function OrderPage() {
           <TabsTrigger value="history">History</TabsTrigger>
         </TabsList>
         <TabsContent value="inspection" className="mt-4">
-          <InspectionPanel order={order} />
+          <InspectionPanel key={order.id} order={order} />
         </TabsContent>
         <TabsContent value="messages" className="mt-4">
-          <MessagesPanel order={order} />
+          <MessagesPanel key={order.id} order={order} />
         </TabsContent>
         <TabsContent value="history" className="mt-4">
           {historyResult.isError && !historyResult.data && (

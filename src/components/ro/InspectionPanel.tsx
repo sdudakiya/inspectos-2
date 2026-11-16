@@ -21,8 +21,10 @@ import {
   dviQuery,
   dviTemplatesQuery,
   normalizeDviCategories,
+  vehicleLabel,
   type BoardOrder,
 } from "@/lib/shop-data";
+import { WhatsAppLinkButton } from "@/components/ro/WhatsAppLinkButton";
 import { sendInspection } from "@/api/shop.functions";
 
 type Condition = "green" | "yellow" | "red";
@@ -136,15 +138,13 @@ export function InspectionPanel({ order }: { order: BoardOrder }) {
 
   async function send() {
     setBusy(true);
+    setPortalUrl(null);
     try {
       const res = await sendInspection({ data: { dviId: dvi.id } });
       if (!res.ok) return toast.error(parseAppError(res.error).message);
       setPortalUrl(res.data.portalUrl);
-      toast.success("Inspection sent", {
-        description:
-          res.data.whatsapp === "sent"
-            ? "Customer notified on WhatsApp"
-            : (res.data.reason ?? "Share the link with the customer"),
+      toast.success("Inspection link ready", {
+        description: "Open WhatsApp below or copy the link to share it with the customer.",
       });
       refresh();
       qc.invalidateQueries({ queryKey: ["board"] });
@@ -163,7 +163,7 @@ export function InspectionPanel({ order }: { order: BoardOrder }) {
           <div className="font-medium">{template?.title}</div>
           <div className="text-xs text-muted-foreground">
             {items.length} findings · estimate ${(totalCents / 100).toFixed(2)}
-            {dvi.sent_at && ` · sent ${new Date(dvi.sent_at).toLocaleString()}`}
+            {dvi.sent_at && ` · link created ${new Date(dvi.sent_at).toLocaleString()}`}
             {dvi.customer_viewed_at && ` · viewed by customer`}
           </div>
         </div>
@@ -175,24 +175,42 @@ export function InspectionPanel({ order }: { order: BoardOrder }) {
         ) : (
           can("dvi.send") && (
             <Button onClick={send} disabled={busy || !items.length}>
-              <Send /> {dvi.sent_at ? "Resend to customer" : "Send to customer"}
+              <Send /> {dvi.sent_at ? "Create new approval link" : "Create approval link"}
             </Button>
           )
         )}
       </div>
       {portalUrl && (
-        <div className="flex items-center gap-2 rounded-md border border-primary/40 bg-primary/10 p-3 text-sm">
-          <span className="flex-1 truncate font-mono">{portalUrl}</span>
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => {
-              navigator.clipboard.writeText(portalUrl);
-              toast.success("Link copied");
-            }}
-          >
-            <Copy /> Copy
-          </Button>
+        <div className="space-y-3 rounded-md border border-primary/40 bg-primary/10 p-3 text-sm">
+          <div className="flex items-center gap-2">
+            <span className="flex-1 truncate font-mono">{portalUrl}</span>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                navigator.clipboard.writeText(portalUrl);
+                toast.success("Link copied");
+              }}
+            >
+              <Copy /> Copy
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Creating a new approval link replaces the previous one.
+          </p>
+          {can("messages.send") && (
+            <WhatsAppLinkButton
+              order={order}
+              template="dvi_ready"
+              portalUrl={portalUrl}
+              vars={{
+                customer_name: order.customer_first_name ?? "",
+                shop_name: me?.shop?.name ?? "",
+                vehicle: vehicleLabel(order),
+                shop_phone: me?.shop?.phone_number || "the shop",
+              }}
+            />
+          )}
         </div>
       )}
 

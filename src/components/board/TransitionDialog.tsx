@@ -118,7 +118,9 @@ export function TransitionDialog({
         return;
       }
       toast.success(`RO #${order.ro_number} → ${tgt.label}`, {
-        description: res.data.notified ?? undefined,
+        description: can("messages.send")
+          ? "Open the order’s Messages tab to share a WhatsApp update."
+          : undefined,
       });
       qc.invalidateQueries({ queryKey: ["board"] });
       qc.invalidateQueries({ queryKey: ["order", order.id] });

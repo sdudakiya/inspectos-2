@@ -243,7 +243,9 @@ export function QuickAddDialog({ open, onClose }: { open: boolean; onClose: () =
         },
       });
       if (!res.ok) return toast.error(parseAppError(res.error).message);
-      toast.success("Vehicle checked in", { description: res.data.notified ?? undefined });
+      toast.success("Vehicle checked in", {
+        description: "Open the order’s Messages tab to share a WhatsApp check-in update.",
+      });
       qc.invalidateQueries({ queryKey: ["board"] });
       reset();
       onClose();

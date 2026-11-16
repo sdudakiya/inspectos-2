@@ -133,13 +133,10 @@ function ShopTab() {
           onCheckedChange={(v) => setFlags({ ...flags, require_dvi: v })}
         />
       </label>
-      <label className="flex items-center justify-between rounded-md border p-3 text-sm">
-        <span>Send automatic WhatsApp messages at check-in and when the vehicle is ready</span>
-        <Switch
-          checked={flags.whatsapp_milestones !== false}
-          onCheckedChange={(v) => setFlags({ ...flags, whatsapp_milestones: v })}
-        />
-      </label>
+      <p className="rounded-md border p-3 text-sm text-muted-foreground">
+        WhatsApp updates open from an order’s Messages tab. Staff review and send each message using
+        their active WhatsApp account. Delivery and read receipts are not tracked.
+      </p>
       <Button onClick={save}>Save</Button>
     </div>
   );

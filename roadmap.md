@@ -13,5 +13,6 @@
 - [x] WhatsApp messages (templates, consent, milestones, receipts webhook)
 - [x] Settings (shop, pipeline, bays, vendors, staff)
 - [ ] Photo markup (draw on inspection photos) and offline tablet queue — not yet rebuilt
-- [ ] Real WhatsApp sending — waits on Meta credentials from the user
+- [x] WhatsApp click-to-chat — manual check-in, progress, inspection-link, and vehicle-ready messages; staff press Send in WhatsApp; link openings recorded without delivery claims
+- [ ] Automatic WhatsApp API sending — optional future integration; requires Meta credentials and approved templates
 - [x] Import existing data — user chose to enter customers, orders and staff themselves (4 Nov 2026)
