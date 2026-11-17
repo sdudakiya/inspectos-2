@@ -1,0 +1,84 @@
+          observation          | result
+-------------------------------+--------
+ cross_shop_order_rows_visible |      0
+(1 row)
+
+                observation                 | result
+--------------------------------------------+--------
+ anon_can_read_inspection_using_valid_token | t
+(1 row)
+
+                observation                 | result
+--------------------------------------------+--------
+ customer_photo_count_with_one_stored_photo |      0
+(1 row)
+
+             observation             | result
+-------------------------------------+--------
+ invalid_token_returns_no_inspection | t
+(1 row)
+
+         observation          | result
+------------------------------+--------
+ rate_limit_allows_first_five | t
+(1 row)
+
+       observation       | result
+-------------------------+--------
+ rate_limit_denies_sixth | f
+(1 row)
+
+            observation            | result
+-----------------------------------+--------
+ public_caller_changes_rate_window | t
+(1 row)
+
+                     observation                      | result
+------------------------------------------------------+--------
+ normal_limit_allows_again_after_public_window_change | t
+(1 row)
+
+                 observation                  |                    result
+----------------------------------------------+-----------------------------------------------
+ empty_decisions_and_blank_signature_accepted | {"declinedCount": 0, "approvedTotalCents": 0}
+(1 row)
+
+                 observation                 |  result
+---------------------------------------------+----------
+ order_marked_approved_after_empty_decisions | approved
+(1 row)
+
+                   observation                    |                      result
+--------------------------------------------------+---------------------------------------------------
+ duplicate_item_accepted_and_total_double_counted | {"declinedCount": 0, "approvedTotalCents": 20000}
+(1 row)
+
+              observation              |                      result
+---------------------------------------+---------------------------------------------------
+ one_of_two_recommended_items_accepted | {"declinedCount": 0, "approvedTotalCents": 10000}
+(1 row)
+
+              portal_authorize_public
+---------------------------------------------------
+ {"declinedCount": 0, "approvedTotalCents": 10000}
+(1 row)
+
+                      observation                      | result
+-------------------------------------------------------+--------
+ authorized_inspection_media_metadata_deleted_by_staff |      1
+(1 row)
+
+                      observation                      | result
+-------------------------------------------------------+--------
+ authorized_inspection_storage_object_deleted_by_staff |      1
+(1 row)
+
+                 observation                  | result
+----------------------------------------------+--------
+ sent_unapproved_quote_price_changed_by_staff | 999.00
+(1 row)
+
+                observation                 | result
+--------------------------------------------+--------
+ existing_customer_link_shows_changed_quote | 99900
+(1 row)

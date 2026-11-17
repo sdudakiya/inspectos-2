@@ -151,35 +151,41 @@ export const staffQuery = queryOptions({
     return profiles.map((p) => ({ ...p, role: byUser.get(p.id) ?? null }));
   },
 });
+export const BOARD_PAGE_SIZE = 100;
+export type OrderSearch = {
+  query?: string;
+  scope?: "active" | "archived" | "all";
+  wait?: string;
+  vehicleId?: string;
+  customerId?: string;
+};
+export const fetchBoardPage = async (page: number, filters: OrderSearch = {}) => {
+  const result = await must(
+    supabase.rpc("search_orders", {
+      p_query: filters.query ?? "",
+      p_scope: filters.scope ?? "active",
+      p_wait: filters.wait ?? "all",
+      p_page: page,
+      p_page_size: BOARD_PAGE_SIZE,
+      p_vehicle: filters.vehicleId,
+      p_customer: filters.customerId,
+    }),
+  );
+  return result as unknown as { items: BoardOrder[]; total: number };
+};
+// Bay occupancy must account for every active order, including beyond API row caps.
 export const boardQuery = queryOptions({
-  queryKey: ["board"],
+  queryKey: ["board", "occupancy"],
   queryFn: async () => {
-    const shopId = await currentShopId();
-    return must(
-      supabase
-        .from("board_orders")
-        .select("*")
-        .eq("shop_id", shopId)
-        .eq("is_archived", false)
-        .order("status_updated_at", { ascending: true }),
-    );
+    const orders: BoardOrder[] = [];
+    let page = 0;
+    for (;;) {
+      const result = await fetchBoardPage(page++);
+      orders.push(...result.items);
+      if (orders.length >= result.total || result.items.length < BOARD_PAGE_SIZE) return orders;
+    }
   },
 });
-export const BOARD_PAGE_SIZE = 100;
-export const fetchBoardPage = async (page: number) => {
-  const shopId = await currentShopId();
-  const start = page * BOARD_PAGE_SIZE;
-  return must(
-    supabase
-      .from("board_orders")
-      .select("*")
-      .eq("shop_id", shopId)
-      .eq("is_archived", false)
-      .order("status_updated_at", { ascending: true })
-      .order("id", { ascending: true })
-      .range(start, start + BOARD_PAGE_SIZE - 1),
-  );
-};
 export const orderQuery = (id: string) =>
   queryOptions({
     queryKey: ["order", id],
@@ -190,9 +196,9 @@ export const orderQuery = (id: string) =>
       );
     },
   });
-export const dviQuery = (orderId: string) =>
+export const dviQuery = (orderId: string, inspectionId?: string) =>
   queryOptions({
-    queryKey: ["dvi", orderId],
+    queryKey: ["dvi", orderId, inspectionId ?? "latest"],
     queryFn: async () => {
       const shopId = await currentShopId();
       const dvi = await must(
@@ -201,7 +207,8 @@ export const dviQuery = (orderId: string) =>
           .select("*")
           .eq("shop_id", shopId)
           .eq("repair_order_id", orderId)
-          .order("created_at")
+          .match(inspectionId ? { id: inspectionId } : {})
+          .order("version", { ascending: false })
           .limit(1)
           .maybeSingle(),
       );
@@ -306,6 +313,22 @@ export function useBoardRealtime(shopId: string | null | undefined) {
         (payload) => {
           const rid = (payload.new as { repair_order_id?: string })?.repair_order_id;
           if (rid) qc.invalidateQueries({ queryKey: ["dvi", rid] });
+          qc.invalidateQueries({ queryKey: ["approval-inbox"] });
+          qc.invalidateQueries({ queryKey: ["dvi-versions"] });
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "dvi_items", filter: `shop_id=eq.${shopId}` },
+        () => {
+          qc.invalidateQueries({ queryKey: ["dvi"] });
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "dvi_media", filter: `shop_id=eq.${shopId}` },
+        () => {
+          qc.invalidateQueries({ queryKey: ["dvi"] });
         },
       )
       .subscribe();
@@ -320,3 +343,21 @@ export const vehicleLabel = (
 ) => [o.vehicle_year, o.vehicle_make, o.vehicle_model].filter(Boolean).join(" ");
 export const customerLabel = (o: Pick<BoardOrder, "customer_first_name" | "customer_last_name">) =>
   [o.customer_first_name, o.customer_last_name].filter(Boolean).join(" ");
+
+export const approvalInboxQuery = queryOptions({
+  queryKey: ["approval-inbox"],
+  queryFn: async () => {
+    const shopId = await currentShopId();
+    const { data, count, error } = await supabase
+      .from("dvi_inspections")
+      .select("id,repair_order_id,version,customer_authorized_at", { count: "exact" })
+      .eq("shop_id", shopId)
+      .not("customer_authorized_at", "is", null)
+      .is("advisor_acknowledged_at", null)
+      .order("customer_authorized_at")
+      .limit(50);
+    if (error) throw error;
+    return { items: data ?? [], count: count ?? 0 };
+  },
+  refetchInterval: 30_000,
+});

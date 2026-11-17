@@ -309,7 +309,7 @@ function LandingPage({ onStart, onSignIn }: { onStart: () => void; onSignIn: () 
           <div className="flex items-center gap-3">
             <button
               onClick={onSignIn}
-              className="hidden rounded-full px-4 py-2 text-sm font-medium text-white/75 transition hover:text-white sm:block"
+              className="rounded-full px-3 py-2 text-sm font-medium text-white/75 transition hover:text-white"
             >
               Sign in
             </button>

@@ -1,3 +1,5 @@
+> Deployment release: see [deployment instructions](docs/implementation/DEPLOYMENT.md) and [findings/evidence](docs/implementation/findings-progress.md). Use Node 22 and Bun 1.3.11 with the frozen lockfile. Server-only Supabase credentials are required for customer portal and documents. New service links are stable for 90 days unless revoked.
+
 # ClaritAuto
 
 ClaritAuto helps repair shops document every detail and share every step with their customers.
@@ -9,7 +11,7 @@ Prefer working locally? You need Node.js and npm — [install with nvm](https://
 ```sh
 git clone <this-repository-url>
 cd <repository-name>
-npm install
+bun install --frozen-lockfile --ignore-scripts
 npm run dev
 ```
 
@@ -25,7 +27,7 @@ npm run dev
 Use this project as a Node.js application (not static hosting).
 
 1. In Hostinger hPanel, create or open your Node.js app.
-2. Set Node.js version to 20+.
+2. Set Node.js version to 22.
 3. Upload or pull this repository in the app directory.
 4. Install dependencies.
 5. Build with Node preset.
@@ -33,7 +35,7 @@ Use this project as a Node.js application (not static hosting).
 
 Recommended commands:
 
-- Install: npm install
+- Install: bun install --frozen-lockfile --ignore-scripts
 - Build: npm run build:node
 - Start: npm run start:node
 
@@ -47,7 +49,7 @@ Authentication is provided directly by Supabase. Enable the email provider and, 
 the Google provider in Supabase Auth. Add your production domain to the Supabase Auth redirect
 URLs so Google sign-in can return to `https://your-domain/board`.
 
-If you run server-admin paths (staff invite, service-role operations), also set one of:
+Customer portal, document upload and staff-admin paths require one of these server-only credentials:
 
 - SUPABASE_SERVICE_ROLE_KEY
 - SUPABASE_SECRET_KEY
@@ -65,9 +67,10 @@ numbers must include their country code. The link opens the active WhatsApp/Web
 account with a prefilled message; staff must review it and press Send there.
 
 For inspections, select **Create approval link**, then **Open in WhatsApp** to include
-the approval URL. Creating a new approval link replaces the previous token, so share
-the latest link. Links are kept only in the current page session; they are not saved
-in message history.
+the service URL. New service links last 90 days and preserve previously issued links
+until expiry or explicit revocation. Reissue a link from the Service panel if needed.
+Raw tokens are not saved in message history. Published estimates are immutable;
+use a new version for additional work.
 
 History labels link clicks **Opened in WhatsApp**. It cannot confirm sending,
 delivery, or reading. Internally these entries use the existing `simulated` status

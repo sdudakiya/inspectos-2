@@ -1,0 +1,54 @@
+# ClaritAuto release deployment
+
+This is a source release for the owner to deploy. No hosted database, storage, environment, or application was changed by this work. Local PostgreSQL tests use Supabase API stubs; hosted Storage, PostgREST, Realtime and authentication still require the acceptance checks below.
+
+## Before deployment
+
+Use Node 22 and Bun 1.3.11. Back up the database and storage objects separately and confirm your restore procedure. Keep the previous application build available. Arrange a maintenance window: the new database boundary intentionally removes public access to legacy approval RPCs, so the old portal cannot remain in service during the database/application switch.
+
+Set real public Supabase values from `.env.example` before building. `VITE_` values are embedded in browser files; never put a service or secret key there. Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` only on the server. The portal and document endpoints require that server credential. Set the direct database connection as `LOVABLE_DB_MIGRATION_URL` for migrations.
+
+The local verification build uses public placeholders. Rebuild the source with your actual public project settings; do not deploy the workspace `.output` directory.
+
+## Database reconciliation
+
+Run `DEPLOY_DATABASE_URL=... npm run audit:deployment` with a read-only-capable database connection. The report contains migration hashes, grants, RLS, private buckets and function hashes without printing credentials. Exit 2 indicates missing migrations or drift; exit 1 means the audit could not finish. Before upgrade, missing new migrations are expected.
+
+The journal contains 16 migrations, 0000 through 0015. Entries 0007 and 0008 were absent from the previous journal. Compare the live ledger and actual schema before applying: if SQL was applied manually, reconcile that history only after verifying its contents. Do not blindly bootstrap existing tables, insert guessed ledger entries, or ignore unknown hashes. Resolve differences against a database copy first.
+
+After reconciliation, run `npm run db:migrate` using the direct migration connection. Then run the read-only audit again; require exit 0. It verifies exact recorded hashes and timestamps, restricted portal/rate-limit functions, RLS, private bucket presence and critical function bodies. It complements the hosted workflow checks; it is not a complete hosted security scan.
+
+## Build and launch
+
+1. Run `bun install --frozen-lockfile --ignore-scripts`.
+2. Run `npm run check:migrations`, `npm run typecheck`, `npm run lint -- --max-warnings 0`, and `npm test`.
+3. With local PostgreSQL tools installed, run `npm run test:db` against its disposable database (never production).
+4. With real public project values set, run `npm run build:node`.
+5. Launch with `npm run start:node` and the server-only environment settings. Configure HTTPS and authentication redirect URLs for `https://inspectos.kalindimarketing.com`.
+
+The reverse proxy must overwrite forwarded client-IP headers and prevent direct access to the application port. The current rate limiter reads Cloudflare, real-IP, then forwarded-for headers; configure the proxy to remove untrusted incoming alternatives and supply the correct client address. Token limits also apply independently.
+
+The verification workflow is included in `.github/workflows/verify.yml`. Configure the repository to require its verification job before merging; branch protection has not been configured remotely.
+
+## Hosted acceptance checklist
+
+Use synthetic customers and two separate shops:
+
+- Complete shop setup with explicitly chosen country, currency, locale, timezone and distance unit; new shops have no preset market. Existing shop settings remain compatible.
+- Check in a vehicle, save findings, upload and annotate a photo, reopen the order, publish an estimate and copy/share its link. Verify original and marked photos on mobile.
+- Open the customer link, make every decision explicitly, enter a name and consent, submit, reload and verify the durable receipt. Try a duplicate submission and simultaneous submissions; only one receipt should exist.
+- Verify staff acknowledgment and the pending inbox. Create a supplement, confirm old decisions remain readable, and approve the new version separately.
+- Post customer progress and delay updates. Verify the customer sees only the intended timeline and latest status.
+- Upload a private PDF/image document, download through the customer page, revoke it and verify new access is denied. Export Print / Save PDF and inspect the output.
+- Record completed-work and invoice totals; verify they remain separate from approved estimates.
+- Search beyond the first page, inspect archived and vehicle history, and confirm another shop cannot access these records or objects.
+- Verify stable links survive a second share; revoke links and check fresh requests fail. Test signed-out, expired-link and interrupted-upload behavior.
+- Verify actual Realtime refresh, proxy rate limits, server logs and health monitoring. Confirm database and storage restoration using your hosting procedures.
+
+## Release behavior and recovery
+
+Service links last 90 days; issuing another link preserves earlier links until revoked or expired. Signed media/document URLs last 15 minutes, so already issued URLs can remain usable until their expiry after revocation. Published evidence and registered documents are retained, including revoked documents. Define business retention and deletion procedures before operating them; this release does not automatically erase audit evidence.
+
+PDF export uses the browser's Print / Save PDF dialog. Actual totals are manually recorded; this is not a payment processor or invoice calculation engine. WhatsApp click-to-chat opens a prefilled message and requires the staff member to send it; a share action is not proof of delivery.
+
+If deployment fails, stop traffic and repair forward or restore a known compatible database/application pair using your verified backups. Do not restore permissive legacy grants as a workaround or delete protected evidence to make an older app work. Preserve Lovable history: do not force-push or rewrite published commits.

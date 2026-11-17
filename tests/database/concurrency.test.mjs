@@ -1,0 +1,103 @@
+import assert from "node:assert/strict";
+import postgres from "postgres";
+const config = {
+  host: process.env.PGHOST,
+  port: Number(process.env.PGPORT),
+  database: "postgres",
+  username: process.env.PGUSER,
+  max: 1,
+};
+const db = postgres(config),
+  writer = postgres(config),
+  publisher = postgres(config);
+try {
+  const user = "30000000-0000-4000-8000-000000000003";
+  await db`INSERT INTO auth.users(id,email,raw_user_meta_data) VALUES(${user},'concurrency@example.invalid','{"shop_name":"Concurrency Test"}')`;
+  const [{ shop_id: shop }] = await db`SELECT shop_id FROM profiles WHERE id=${user}`;
+  await db`UPDATE shops SET country_code='US',currency_code='USD',locale='en-US',distance_unit='mi' WHERE id=${shop}`;
+  async function auth(tx) {
+    await tx`SELECT set_config('request.jwt.claim.sub',${user},true)`;
+    await tx.unsafe("SET LOCAL ROLE authenticated");
+  }
+  const fixture = await db.begin(async (tx) => {
+    await auth(tx);
+    const [{ id: order }] =
+      await tx`SELECT quick_add_order('{"customer":{"firstName":"Concurrency","lastName":"Test","phoneMobile":"+14155552671"},"vehicle":{"year":2020,"make":"Toyota","model":"Camry"}}') AS id`;
+    const [{ id: dvi }] = await tx`SELECT dvi_start(${order},NULL) AS id`;
+    const [{ id: item }] =
+      await tx`SELECT save_dvi_item(${dvi},'Brakes','Pads','red','Original',100) AS id`;
+    const [{ updated_at: version }] =
+      await tx`SELECT updated_at::text AS updated_at FROM dvi_items WHERE id=${item}`;
+    return { order, dvi, item, version };
+  });
+  let signalReady, failReady, releaseWriter;
+  const ready = new Promise((resolve, reject) => {
+    signalReady = resolve;
+    failReady = reject;
+  });
+  const release = new Promise((resolve) => {
+    releaseWriter = resolve;
+  });
+  const edit = writer.begin(async (tx) => {
+    await auth(tx);
+    await tx`SELECT save_dvi_item(${fixture.dvi},'Brakes','Pads','red','Final checked price',125,${fixture.item},${fixture.version})`;
+    signalReady();
+    await release;
+  });
+  edit.catch((error) => failReady(error));
+  await ready;
+  const publish = publisher.begin(async (tx) => {
+    await auth(tx);
+    await tx.unsafe("SET LOCAL application_name='claritauto_publish_test'");
+    const [{ result }] = await tx`SELECT dvi_send(${fixture.dvi}) AS result`;
+    return result;
+  });
+  let observedWaiting = false;
+  for (let i = 0; i < 50; i++) {
+    const [{ waiting }] =
+      await db`SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE application_name='claritauto_publish_test' AND wait_event_type='Lock') AS waiting`;
+    if (waiting) {
+      observedWaiting = true;
+      break;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  // Always release the transaction before asserting, including a diagnostic failure.
+  releaseWriter();
+  await edit;
+  const published = await publish;
+  assert.equal(observedWaiting, true, "publication must wait for the in-flight finding save");
+  const [{ payload }] = await db`SELECT portal_get(${published.token}) AS payload`;
+  assert.equal(payload.items[0].estimatedCostCents, 12500);
+  console.log(
+    "PASS: publication serializes with an in-flight finding save and captures its exact price",
+  );
+  const consent =
+    "I authorize the shop to perform the work I approved above at the estimated prices, and I understand that additional work requires my further approval.";
+  const decisions = [{ itemId: fixture.item, approved: true }];
+  const approve = (client) =>
+    client.begin(async (tx) => {
+      await tx.unsafe("SET LOCAL ROLE service_role");
+      const [{ result }] =
+        await tx`SELECT authorize_estimate(${published.token},${fixture.dvi},${tx.json(decisions)}::jsonb,'typed:Concurrency Test','','',${consent}) AS result`;
+      return result;
+    });
+  const results = await Promise.allSettled([approve(writer), approve(publisher)]);
+  assert.equal(
+    results.filter((r) => r.status === "fulfilled").length,
+    1,
+    JSON.stringify(
+      results.map((r) =>
+        r.status === "rejected" ? { message: r.reason.message, detail: r.reason.detail } : r.status,
+      ),
+    ),
+  );
+  const failure = results.find((r) => r.status === "rejected");
+  assert.equal(failure.reason.message, "PORTAL_ALREADY_AUTHORIZED");
+  const [{ count }] =
+    await db`SELECT count(*)::int AS count FROM audit_events WHERE repair_order_id=${fixture.order} AND event_type='DVI_APPROVED'`;
+  assert.equal(count, 1);
+  console.log("PASS: concurrent approvals yield exactly one receipt and one audit event");
+} finally {
+  await Promise.all([db.end(), writer.end(), publisher.end()]);
+}

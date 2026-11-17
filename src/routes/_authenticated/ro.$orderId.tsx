@@ -1,5 +1,6 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useBlocker } from "@tanstack/react-router";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { z } from "zod";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Archive, ArrowLeft, ArrowRight } from "lucide-react";
@@ -15,6 +16,8 @@ import {
 } from "@/components/ui/select";
 import { TransitionDialog } from "@/components/board/TransitionDialog";
 import { InspectionPanel } from "@/components/ro/InspectionPanel";
+import { DocumentsPanel } from "@/components/ro/DocumentsPanel";
+import { ServicePanel } from "@/components/ro/ServicePanel";
 import { MessagesPanel } from "@/components/ro/MessagesPanel";
 import { useAuth } from "@/lib/auth-context";
 import { parseAppError } from "@/lib/errors";
@@ -32,6 +35,8 @@ import {
 } from "@/lib/shop-data";
 
 export const Route = createFileRoute("/_authenticated/ro/$orderId")({
+  validateSearch: (search) =>
+    z.object({ inspectionId: z.string().uuid().optional() }).parse(search),
   head: () => ({
     meta: [
       { title: "Repair order — ClaritAuto" },
@@ -53,6 +58,14 @@ export const Route = createFileRoute("/_authenticated/ro/$orderId")({
 
 function OrderPage() {
   const { orderId } = Route.useParams();
+  const { inspectionId } = Route.useSearch();
+  const [pendingEdits, setPendingEdits] = useState(false);
+  const [tab, setTab] = useState("inspection");
+  useBlocker({
+    shouldBlockFn: () =>
+      pendingEdits && !confirm("Leave this order and discard unsaved changes or pending uploads?"),
+    enableBeforeUnload: pendingEdits,
+  });
   const { can } = useAuth();
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -134,6 +147,14 @@ function OrderPage() {
             {vehicleLabel(order)} {order.license_plate && `· ${order.license_plate}`}{" "}
             {order.vin && `· VIN ${order.vin}`} · {formatPhone(order.customer_phone)}
           </p>
+          <div className="mt-2 flex gap-4 text-sm text-primary">
+            <Link to="/history" search={{ vehicleId: order.vehicle_id! }} className="underline">
+              Vehicle history
+            </Link>
+            <Link to="/history" search={{ customerId: order.customer_id! }} className="underline">
+              Customer history
+            </Link>
+          </div>
           {order.concern && <p className="mt-2 max-w-2xl">{order.concern}</p>}
         </div>
         <div className="flex gap-2">
@@ -231,14 +252,38 @@ function OrderPage() {
         <Stat label="Key tag">{order.keytag ?? "—"}</Stat>
       </div>
 
-      <Tabs defaultValue="inspection" className="mt-8">
+      <Tabs
+        value={tab}
+        onValueChange={(value) => {
+          if (
+            pendingEdits &&
+            !confirm("Discard unsaved inspection changes or pending uploads and switch tabs?")
+          )
+            return;
+          setTab(value);
+        }}
+        className="mt-8"
+      >
         <TabsList>
           <TabsTrigger value="inspection">Inspection</TabsTrigger>
+          <TabsTrigger value="documents">Documents</TabsTrigger>
+          <TabsTrigger value="service">Customer page</TabsTrigger>
           <TabsTrigger value="messages">Messages</TabsTrigger>
           <TabsTrigger value="history">History</TabsTrigger>
         </TabsList>
         <TabsContent value="inspection" className="mt-4">
-          <InspectionPanel key={order.id} order={order} />
+          <InspectionPanel
+            key={`${order.id}:${inspectionId ?? "latest"}`}
+            order={order}
+            initialInspectionId={inspectionId}
+            onPendingChange={setPendingEdits}
+          />
+        </TabsContent>
+        <TabsContent value="documents" className="mt-4">
+          <DocumentsPanel key={order.id} order={order} />
+        </TabsContent>
+        <TabsContent value="service" className="mt-4">
+          <ServicePanel key={order.id} order={order} />
         </TabsContent>
         <TabsContent value="messages" className="mt-4">
           <MessagesPanel key={order.id} order={order} />

@@ -111,6 +111,7 @@ const openingInput = z
     repairOrderId: z.string().uuid(),
     template: z.enum(["status_update", "checked_in", "vehicle_ready", "dvi_ready"]),
     update: z.string().trim().max(300).optional(),
+    inspectionId: z.string().uuid().optional(),
   })
   .refine((d) => d.template !== "status_update" || !!d.update, "Enter a status update");
 
@@ -172,6 +173,21 @@ export const recordWhatsAppOpening = createServerFn({ method: "POST" })
       // The action metadata distinguishes actual link clicks in the history UI.
       delivery_status: "simulated",
     });
+    if (!error && data.inspectionId) {
+      const { data: inspection, error: readError } = await context.supabase
+        .from("dvi_inspections")
+        .select("id")
+        .eq("id", data.inspectionId)
+        .eq("repair_order_id", data.repairOrderId)
+        .eq("shop_id", shopId)
+        .maybeSingle();
+      if (readError) return fail(readError);
+      if (!inspection) return fail({ message: "NOT_FOUND" });
+      const { error: shareError } = await context.supabase.rpc("record_inspection_share", {
+        p_dvi: inspection.id,
+      });
+      if (shareError) return fail(shareError);
+    }
     // Portal tokens/URLs are deliberately excluded from persisted history.
     return error ? fail(error) : { ok: true, data: null };
   });
@@ -219,4 +235,16 @@ export const inviteStaff = createServerFn({ method: "POST" })
     });
     if (invErr) console.error("Invite email failed", invErr.message);
     return { ok: true, data: { emailed: !invErr } };
+  });
+
+export const createServiceLink = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: { orderId: string }) => z.object({ orderId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }): Promise<FnResult<{ portalUrl: string }>> => {
+    const { data: result, error } = await context.supabase.rpc("create_service_link", {
+      p_order: data.orderId,
+    });
+    if (error) return fail(error);
+    const { token } = result as { token: string };
+    return { ok: true, data: { portalUrl: `${new URL(getRequest().url).origin}/portal/${token}` } };
   });

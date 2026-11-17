@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/select";
 import { useAuth } from "@/lib/auth-context";
 import { parseAppError } from "@/lib/errors";
+import { getCountries, type CountryCode } from "libphonenumber-js";
 import { toE164 } from "@/lib/phone";
 import { ROLE_LABELS, type Role } from "@/lib/permissions";
 import {
@@ -91,21 +92,64 @@ function ShopTab() {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [tz, setTz] = useState("");
+  const [country, setCountry] = useState("");
+  const [currency, setCurrency] = useState("");
+  const [locale, setLocale] = useState("");
+  const [distance, setDistance] = useState("");
+  const currencies = Intl.supportedValuesOf("currency");
+  const countryNames = new Intl.DisplayNames(undefined, { type: "region" });
   const [flags, setFlags] = useState<Record<string, unknown>>({});
   useEffect(() => {
     if (!me?.shop) return;
     setName(me.shop.name);
     setPhone(me.shop.phone_number ?? "");
-    setTz(me.shop.timezone);
+    setTz(me.shop.country_code ? me.shop.timezone : "");
+    setCountry(me.shop.country_code ?? "");
+    setCurrency(me.shop.currency_code ?? "");
+    setLocale(me.shop.locale ?? "");
+    setDistance(me.shop.distance_unit ?? "");
     setFlags(me.shop.feature_flags);
   }, [me?.shop]);
 
   async function save() {
-    const e164 = phone ? toE164(phone) : null;
+    if (!name.trim() || name.trim() === "My Repair Shop")
+      return toast.error("Enter your shop's name");
+    if (
+      !getCountries().includes(country as CountryCode) ||
+      !currencies.includes(currency) ||
+      !["km", "mi"].includes(distance) ||
+      !locale.trim() ||
+      !tz.trim()
+    )
+      return toast.error("Choose your country, currency, locale, time zone and distance unit");
+    try {
+      new Intl.DateTimeFormat(locale, { timeZone: tz }).format();
+    } catch {
+      return toast.error("Enter a valid locale and time zone");
+    }
+    if (
+      me?.shop?.currency_code &&
+      currency !== me.shop.currency_code &&
+      !confirm(
+        "Changing currency applies to draft and future estimates without converting their prices. Published versions keep their original currency. Continue?",
+      )
+    )
+      return;
+    const e164 = phone ? toE164(phone, country as CountryCode) : null;
     if (phone && !e164) return toast.error("Enter a valid shop phone number");
     const { error } = await supabase
       .from("shops")
-      .update({ name, phone_number: e164, timezone: tz, feature_flags: flags as never })
+      .update({
+        name: name.trim(),
+        phone_number: e164,
+        timezone: tz,
+        feature_flags: flags as never,
+        country_code: country,
+        currency_code: currency,
+        locale,
+        distance_unit: distance,
+        setup_completed_at: new Date().toISOString(),
+      })
       .eq("id", me!.shop!.id);
     if (error) return err(error);
     toast.success("Shop saved");
@@ -114,6 +158,72 @@ function ShopTab() {
 
   return (
     <div className="max-w-lg space-y-4">
+      {!me?.shop?.setup_completed_at && (
+        <div className="space-y-2 rounded-lg border bg-primary/5 p-4">
+          <h2 className="font-bold">Set up your shop</h2>
+          <ol className="list-decimal space-y-1 pl-5 text-sm">
+            <li>Choose your shop name, contact details and regional settings below.</li>
+            <li>Review your inspection checklist in DVI templates.</li>
+            <li>Invite your team from Staff, if you work with others.</li>
+            <li>
+              Share a service link from an order. WhatsApp opens a draft; review it and press Send.
+            </li>
+          </ol>
+        </div>
+      )}
+      <label className="block space-y-1 text-sm">
+        <span>Country</span>
+        <select
+          aria-label="Shop country"
+          className="block w-full rounded border bg-background p-2"
+          value={country}
+          onChange={(e) => setCountry(e.target.value)}
+        >
+          <option value="">Choose your country</option>
+          {getCountries().map((code) => (
+            <option key={code} value={code}>
+              {countryNames.of(code)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="block space-y-1 text-sm">
+        <span>Currency</span>
+        <select
+          aria-label="Shop currency"
+          className="block w-full rounded border bg-background p-2"
+          value={currency}
+          onChange={(e) => setCurrency(e.target.value)}
+        >
+          <option value="">Choose your currency</option>
+          {currencies.map((code) => (
+            <option key={code} value={code}>
+              {code}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="block space-y-1 text-sm">
+        <span>Number and date locale</span>
+        <Input
+          value={locale}
+          onChange={(e) => setLocale(e.target.value)}
+          placeholder="For example, en-IN or en-GB"
+        />
+      </label>
+      <label className="block space-y-1 text-sm">
+        <span>Distance unit</span>
+        <select
+          aria-label="Shop distance unit"
+          className="block w-full rounded border bg-background p-2"
+          value={distance}
+          onChange={(e) => setDistance(e.target.value)}
+        >
+          <option value="">Choose distance unit</option>
+          <option value="km">Kilometres</option>
+          <option value="mi">Miles</option>
+        </select>
+      </label>
       <div>
         <Label htmlFor="sn">Shop name</Label>
         <Input id="sn" value={name} onChange={(e) => setName(e.target.value)} />
@@ -267,7 +377,7 @@ function DviTemplatesTab() {
     }
     if (!selectedId || !templates.some((tpl) => tpl.id === selectedId)) {
       const preferred = templates.find((tpl) => tpl.is_default) ?? templates[0];
-      setSelectedId(preferred.id);
+      setSelectedId(preferred!.id);
     }
   }, [selectedId, templates]);
 

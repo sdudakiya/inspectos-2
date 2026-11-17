@@ -12,12 +12,14 @@ export function WhatsAppLinkButton({
   template,
   vars,
   portalUrl,
+  inspectionId,
   disabled = false,
 }: {
   order: BoardOrder;
   template: TemplateKey;
   vars: Record<string, string>;
   portalUrl?: string;
+  inspectionId?: string;
   disabled?: boolean;
 }) {
   const qc = useQueryClient();
@@ -31,11 +33,14 @@ export function WhatsAppLinkButton({
           customerId: order.customer_id!,
           repairOrderId: order.id!,
           template,
+          inspectionId,
           update: vars.update,
         },
       });
       if (!result.ok) throw new Error("Could not record link opening");
       void qc.invalidateQueries({ queryKey: ["messages", order.customer_id] });
+      void qc.invalidateQueries({ queryKey: ["dvi", order.id] });
+      void qc.invalidateQueries({ queryKey: ["board"] });
     } catch {
       toast.error("WhatsApp link opened, but the action could not be saved to history.");
     }

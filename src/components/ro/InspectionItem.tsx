@@ -1,0 +1,421 @@
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import { Camera, Trash2 } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { PhotoMarkupDialog } from "./PhotoMarkupDialog";
+import { dviQuery } from "@/lib/shop-data";
+import { parseAppError } from "@/lib/errors";
+import { cn } from "@/lib/utils";
+type Condition = "green" | "yellow" | "red";
+const COND = {
+  green: { label: "Good", cls: "bg-success text-success-foreground" },
+  yellow: { label: "Soon", cls: "bg-warning text-warning-foreground" },
+  red: { label: "Now", cls: "bg-destructive text-destructive-foreground" },
+};
+async function compressImage(file: Blob, maxSide = 1600, quality = 0.8): Promise<Blob> {
+  const bmp = await createImageBitmap(file);
+  const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bmp.width * scale);
+  canvas.height = Math.round(bmp.height * scale);
+  canvas.getContext("2d")!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  bmp.close();
+  return await new Promise((res, rej) =>
+    canvas.toBlob(
+      (b) => (b ? res(b) : rej(new Error("Compression failed"))),
+      "image/jpeg",
+      quality,
+    ),
+  );
+}
+
+type Item = NonNullable<
+  Awaited<ReturnType<NonNullable<ReturnType<typeof dviQuery>["queryFn"]>>>
+>["items"][number];
+
+export function InspectionItem({
+  dviId,
+  shopId,
+  category,
+  title,
+  item,
+  locked,
+  onSaved,
+  onPendingChange,
+}: {
+  dviId: string;
+  shopId: string;
+  category: string;
+  title: string;
+  item?: Item;
+  locked: boolean;
+  onSaved: () => void;
+  onPendingChange: (key: string, pending: boolean) => void;
+}) {
+  const [notes, setNotes] = useState(item?.technician_notes ?? "");
+  const [cost, setCost] = useState(item?.estimated_cost != null ? String(item.estimated_cost) : "");
+  const [saveState, setSaveState] = useState<"saved" | "saving" | "error" | "conflict">("saved");
+  const [dirty, setDirty] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [retryPhoto, setRetryPhoto] = useState<{ image: Blob; original: File } | null>(null);
+  const dirtyRef = useRef(false);
+  const editVersion = useRef(item?.updated_at);
+  dirtyRef.current = dirty;
+  const pendingKey = `${dviId}:${category}:${title}`;
+  useEffect(() => {
+    onPendingChange(pendingKey, dirty || uploading || saveState === "saving" || !!retryPhoto);
+    return () => onPendingChange(pendingKey, false);
+  }, [pendingKey, dirty, uploading, saveState, retryPhoto, onPendingChange]);
+  const [photos, setPhotos] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (dirtyRef.current) return;
+    editVersion.current = item?.updated_at;
+    setNotes(item?.technician_notes ?? "");
+    setCost(item?.estimated_cost != null ? String(item.estimated_cost) : "");
+  }, [item?.id, item?.technician_notes, item?.estimated_cost, item?.updated_at]);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  useEffect(() => {
+    let active = true;
+    const media = item?.dvi_media ?? [];
+    async function sign() {
+      if (!media.length) {
+        setPhotos({});
+        return;
+      }
+      const { data, error } = await supabase.storage.from("dvi-media").createSignedUrls(
+        media.map((m) => m.storage_key),
+        3600,
+      );
+      if (!active) return;
+      if (error) {
+        toast.error("Photos could not be loaded. Try refreshing.");
+        return;
+      }
+      const out: Record<string, string> = {};
+      data?.forEach((entry, index) => {
+        const m = media[index];
+        if (m && entry.signedUrl) out[m.id] = entry.signedUrl;
+      });
+      setPhotos(out);
+    }
+    void sign();
+    const timer = window.setInterval(() => void sign(), 45 * 60 * 1000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [item?.dvi_media]);
+
+  async function save(patch: { condition?: Condition }) {
+    const condition = patch.condition ?? (item?.condition as Condition | undefined);
+    if (!condition) return toast.message("Pick a condition first");
+    if (cost && (!/^\d+(\.\d{1,2})?$/.test(cost) || Number(cost) > 99999999.99))
+      return toast.error("Enter a valid non-negative price with up to two decimal places");
+    setSaveState("saving");
+    const { error } = await supabase.rpc("save_dvi_item", {
+      p_dvi: dviId,
+      p_item: item?.id,
+      p_category: category,
+      p_title: title,
+      p_condition: condition,
+      p_notes: notes,
+      p_cost: cost ? Number(cost) : (null as unknown as number),
+      p_expected_updated_at: editVersion.current,
+    });
+    if (error) {
+      setSaveState(error.message === "STALE_VERSION" ? "conflict" : "error");
+      toast.error(error.details ?? parseAppError(error).message);
+      onSaved();
+      return;
+    }
+    dirtyRef.current = false;
+    setDirty(false);
+    setSaveState("saved");
+    onSaved();
+  }
+
+  const [pending, setPending] = useState<File | null>(null);
+
+  async function upload(image: Blob, original: File) {
+    setPending(null);
+    if (!item || uploading) return;
+    if (
+      !["image/jpeg", "image/png", "image/webp"].includes(original.type) ||
+      original.size > 20 * 1024 * 1024
+    )
+      return toast.error("Choose a JPEG, PNG or WebP photo up to 20 MB");
+    setUploading(true);
+    setRetryPhoto(null);
+    const uploaded: string[] = [];
+    let metadataKey: string | undefined;
+    try {
+      const blob = await compressImage(image);
+      const base = `${shopId}/dvi/${dviId}/${item.id}/${crypto.randomUUID()}`;
+      const originalKey = `${base}-original.${original.type.split("/")[1]}`;
+      const key = `${base}.jpg`;
+      for (const [path, body, contentType] of [
+        [originalKey, original, original.type],
+        [key, blob, "image/jpeg"],
+      ] as const) {
+        const { error } = await supabase.storage
+          .from("dvi-media")
+          .upload(path, body, { contentType, upsert: false });
+        if (error) throw error;
+        uploaded.push(path);
+      }
+      metadataKey = key;
+      const { error } = await supabase.from("dvi_media").insert({
+        shop_id: shopId,
+        dvi_item_id: item.id,
+        storage_key: key,
+        original_storage_key: originalKey,
+        content_type: "image/jpeg",
+        byte_size: blob.size,
+      });
+      if (error) throw error;
+      onSaved();
+    } catch (error) {
+      if (metadataKey) {
+        const { data: recorded, error: checkError } = await supabase
+          .from("dvi_media")
+          .select("id")
+          .eq("storage_key", metadataKey)
+          .eq("dvi_item_id", item.id)
+          .maybeSingle();
+        if (recorded) {
+          onSaved();
+          return;
+        }
+        if (checkError) {
+          toast.error(
+            "Upload status is uncertain. Refresh the inspection before adding this photo again. Files were retained to protect evidence.",
+          );
+          onSaved();
+          return;
+        }
+      }
+      if (uploaded.length) {
+        const { error: cleanup } = await supabase.storage.from("dvi-media").remove(uploaded);
+        if (cleanup)
+          toast.error(
+            "Upload failed and temporary files could not be cleaned up. Contact the shop administrator.",
+          );
+      }
+      setRetryPhoto({ image, original });
+      toast.error((error as Error).message);
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  const cond = item?.condition as Condition | undefined;
+  return (
+    <div
+      className={cn(
+        "rounded-md border bg-card p-3",
+        cond === "red" && "border-destructive/50",
+        cond === "yellow" && "border-warning/50",
+      )}
+    >
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="flex-1 font-medium">{title}</span>
+        <div className="flex gap-1">
+          {(Object.keys(COND) as Condition[]).map((c) => (
+            <button
+              key={c}
+              disabled={locked || saveState === "saving"}
+              onClick={() => save({ condition: c })}
+              className={cn(
+                "rounded px-2.5 py-1 text-xs font-semibold transition-opacity",
+                cond === c
+                  ? COND[c].cls
+                  : "bg-secondary text-secondary-foreground opacity-70 hover:opacity-100",
+              )}
+            >
+              {COND[c].label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {item && (
+        <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_8rem_auto]">
+          <Textarea
+            rows={1}
+            placeholder="Notes for the customer"
+            value={notes}
+            disabled={locked || saveState === "saving"}
+            onChange={(e) => {
+              setNotes(e.target.value);
+              setDirty(true);
+            }}
+          />
+          <Input
+            inputMode="decimal"
+            placeholder="Estimated price"
+            value={cost}
+            disabled={locked || saveState === "saving"}
+            onChange={(e) => {
+              setCost(e.target.value);
+              setDirty(true);
+            }}
+          />
+          <label
+            className={cn(
+              "inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-secondary px-3 text-sm",
+              locked && "pointer-events-none opacity-50",
+            )}
+          >
+            <Camera className="h-4 w-4" /> Photo
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              disabled={locked || uploading}
+              capture="environment"
+              className="hidden"
+              onChange={(e) => {
+                const fl = e.target.files?.[0];
+                e.target.value = "";
+                if (fl) setPending(fl);
+              }}
+            />
+          </label>
+          <PhotoMarkupDialog
+            file={pending}
+            onCancel={() => setPending(null)}
+            onDone={(image) => {
+              if (pending) void upload(image, pending);
+            }}
+          />
+        </div>
+      )}
+      {item && (!locked || dirty) && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            disabled={locked || !dirty || saveState === "saving" || saveState === "conflict"}
+            onClick={() => save({})}
+          >
+            {saveState === "saving"
+              ? "Saving…"
+              : saveState === "error"
+                ? "Retry save"
+                : "Save changes"}
+          </Button>
+          <span role="status" className="text-xs text-muted-foreground">
+            {saveState === "conflict"
+              ? "This finding changed elsewhere. Your edits are still shown. Compare with the saved version before retrying."
+              : dirty
+                ? "Unsaved changes"
+                : "Saved"}
+          </span>
+          {dirty && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setNotes(item.technician_notes ?? "");
+                setCost(item.estimated_cost == null ? "" : String(item.estimated_cost));
+                setDirty(false);
+                setSaveState("saved");
+              }}
+            >
+              Load saved version
+            </Button>
+          )}
+          {saveState === "conflict" && (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                editVersion.current = item.updated_at;
+                setSaveState("error");
+              }}
+            >
+              Keep my edits after review
+            </Button>
+          )}
+        </div>
+      )}
+      {uploading && (
+        <p role="status" className="mt-2 text-sm">
+          Uploading original and annotated photo… Keep this tab open.
+        </p>
+      )}
+      {retryPhoto && (
+        <div role="alert" className="mt-2 flex items-center gap-2 text-sm">
+          Photo was not saved.
+          <Button size="sm" onClick={() => upload(retryPhoto.image, retryPhoto.original)}>
+            Retry upload
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setRetryPhoto(null)}>
+            Discard
+          </Button>
+        </div>
+      )}
+      {saveState === "conflict" && item && (
+        <div className="mt-2 rounded border p-3 text-sm">
+          <p>Currently saved notes: {item.technician_notes || "None"}</p>
+          <p>Currently saved price: {item.estimated_cost ?? "Not set"}</p>
+        </div>
+      )}
+      {item?.customer_approved != null && (
+        <p className="mt-2 text-sm font-semibold">
+          Customer {item.customer_approved ? "approved" : "declined"} this work
+        </p>
+      )}
+      {!!item?.dvi_media?.length && (
+        <div className="mt-2 flex flex-wrap gap-2">
+          {item.dvi_media.map((m) =>
+            photos[m.id] ? (
+              <div key={m.id} className="group relative">
+                <img
+                  src={photos[m.id]}
+                  alt={title}
+                  className="h-20 w-28 rounded object-cover"
+                  loading="lazy"
+                />
+                {!locked && (
+                  <button
+                    className="absolute right-1 top-1 rounded bg-background/80 p-1 opacity-100"
+                    aria-label="Remove photo"
+                    onClick={async () => {
+                      const { error } = await supabase.from("dvi_media").delete().eq("id", m.id);
+                      if (error) return toast.error(parseAppError(error).message);
+                      const { error: cleanup } = await supabase.storage
+                        .from("dvi-media")
+                        .remove(
+                          [m.storage_key, m.original_storage_key].filter(
+                            (key): key is string => !!key,
+                          ),
+                        );
+                      // Shared objects retained by earlier published versions cannot be removed.
+                      if (cleanup && !cleanup.message.includes("INSPECTION_PUBLISHED"))
+                        toast.error("Photo detached, but file cleanup failed.");
+                      onSaved();
+                    }}
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </button>
+                )}
+              </div>
+            ) : null,
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

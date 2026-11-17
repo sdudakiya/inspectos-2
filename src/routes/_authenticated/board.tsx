@@ -1,6 +1,6 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +12,7 @@ import { useAuth } from "@/lib/auth-context";
 import { cn } from "@/lib/utils";
 import {
   baysQuery,
+  approvalInboxQuery,
   fetchBoardPage,
   BOARD_PAGE_SIZE,
   statusesQuery,
@@ -44,42 +45,40 @@ const WAITS = ["all", "waiting", "dropoff", "shuttle", "loaner", "tow"] as const
 
 function Board() {
   const { can } = useAuth();
+  const [q, setQ] = useState("");
+  const [search, setSearch] = useState("");
+  const [wait, setWait] = useState<(typeof WAITS)[number]>("all");
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(q.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [q]);
+  const inbox = useQuery({ ...approvalInboxQuery, enabled: can("dvi.send") });
   const statusesResult = useQuery(statusesQuery);
   const ordersResult = useInfiniteQuery({
-    queryKey: ["board", "pages"],
+    queryKey: ["board", "pages", search, wait],
     initialPageParam: 0,
-    queryFn: ({ pageParam }) => fetchBoardPage(pageParam),
+    queryFn: ({ pageParam }) => fetchBoardPage(pageParam, { query: search, wait }),
     getNextPageParam: (lastPage, pages) =>
-      lastPage.length === BOARD_PAGE_SIZE ? pages.length : undefined,
+      pages.length * BOARD_PAGE_SIZE < lastPage.total ? pages.length : undefined,
   });
   const baysResult = useQuery(baysQuery);
   const { data: statuses = [], isLoading: ls } = statusesResult;
-  const orders = useMemo(() => ordersResult.data?.pages.flat() ?? [], [ordersResult.data]);
+  const orders = useMemo(
+    () => ordersResult.data?.pages.flatMap((page) => page.items) ?? [],
+    [ordersResult.data],
+  );
   const lo = ordersResult.isLoading;
   const { data: bays = [] } = baysResult;
   const loadError = statusesResult.isError || ordersResult.isError || baysResult.isError;
-  const [q, setQ] = useState("");
-  const [wait, setWait] = useState<(typeof WAITS)[number]>("all");
   const [moving, setMoving] = useState<BoardOrder | null>(null);
   const [adding, setAdding] = useState(false);
 
-  const filtered = useMemo(() => {
-    const term = q.trim().toLowerCase();
-    return orders.filter((o) => {
-      if (wait !== "all" && o.wait_type !== wait) return false;
-      if (!term) return true;
-      return [o.ro_number, customerLabel(o), vehicleLabel(o), o.license_plate, o.customer_phone]
-        .filter(Boolean)
-        .some((s) => String(s).toLowerCase().includes(term));
-    });
-  }, [orders, q, wait]);
-
   const byStatus = useMemo(() => {
     const m = new Map<string, BoardOrder[]>();
-    for (const o of filtered)
+    for (const o of orders)
       m.set(o.current_status_id!, [...(m.get(o.current_status_id!) ?? []), o]);
     return m;
-  }, [filtered]);
+  }, [orders]);
   const bayById = useMemo(() => new Map(bays.map((b) => [b.id, b])), [bays]);
 
   return (
@@ -87,8 +86,7 @@ function Board() {
       <div className="flex flex-wrap items-center gap-3 border-b px-4 py-3">
         <h1 className="mr-2 text-2xl font-bold">Live board</h1>
         <span className="font-mono text-sm text-muted-foreground">
-          {orders.length}
-          {ordersResult.hasNextPage ? "+ loaded" : " open"}
+          {ordersResult.data?.pages[0]?.total ?? 0} matching · {orders.length} loaded
         </span>
         <div className="relative ml-4 w-64">
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -115,6 +113,9 @@ function Board() {
             </button>
           ))}
         </div>
+        <Link to="/history" className="text-sm text-primary underline">
+          Search all records
+        </Link>
         {can("ro.create") && (
           <Button className="ml-auto" onClick={() => setAdding(true)}>
             <Plus /> Check in
@@ -122,6 +123,25 @@ function Board() {
         )}
       </div>
 
+      {!!inbox.data?.count && (
+        <div className="flex flex-wrap items-center gap-3 border-b bg-primary/10 px-4 py-3 text-sm">
+          <strong>
+            {inbox.data.count} customer approval{inbox.data.count === 1 ? "" : "s"} awaiting review
+          </strong>
+          {inbox.data.items.slice(0, 5).map((item) => (
+            <Link
+              className="text-primary underline"
+              key={item.id}
+              to="/ro/$orderId"
+              params={{ orderId: item.repair_order_id }}
+              search={{ inspectionId: item.id }}
+            >
+              Review version {item.version}
+            </Link>
+          ))}
+          {inbox.data.count > 5 && <span>More appear as you acknowledge these approvals.</span>}
+        </div>
+      )}
       {loadError && (
         <div
           role="alert"

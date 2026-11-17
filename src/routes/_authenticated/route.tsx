@@ -21,6 +21,7 @@ function AppShell() {
 
   const nav = [
     { to: "/board", label: "Board", icon: LayoutGrid, show: true },
+    { to: "/history", label: "History", icon: LayoutGrid, show: true },
     { to: "/bays", label: "BayWatch", icon: Warehouse, show: true },
     {
       to: "/settings",
@@ -33,7 +34,7 @@ function AppShell() {
   return (
     <div className="flex min-h-screen flex-col">
       <header className="sticky top-0 z-30 border-b bg-sidebar/95 backdrop-blur">
-        <div className="flex h-14 items-center gap-6 px-4">
+        <div className="flex min-h-14 flex-wrap items-center gap-3 px-3 py-2">
           <Link to="/board" className="flex items-center gap-2">
             <div className="grid h-8 w-8 place-items-center rounded bg-primary font-display text-base font-bold text-primary-foreground">
               C
@@ -59,7 +60,7 @@ function AppShell() {
               ))}
           </nav>
           <div className="ml-auto flex items-center gap-3">
-            <div className="text-right leading-tight">
+            <div className="hidden text-right leading-tight sm:block">
               <div className="text-sm">
                 {[me?.firstName, me?.lastName].filter(Boolean).join(" ") || me?.email}
               </div>
@@ -80,6 +81,15 @@ function AppShell() {
           </div>
         </div>
       </header>
+      {can("settings.shop") && me?.shop && !me.shop.setup_completed_at && (
+        <div className="border-b bg-primary/10 px-4 py-2 text-sm">
+          Finish setting up {me.shop.name}: choose regional settings, review your inspection
+          template and invite your team.{" "}
+          <Link to="/settings" className="font-semibold text-primary underline">
+            Open setup
+          </Link>
+        </div>
+      )}
       <main className="flex-1">
         <Outlet />
       </main>

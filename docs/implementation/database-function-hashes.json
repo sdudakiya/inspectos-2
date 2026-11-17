@@ -1,0 +1,182 @@
+[
+  {
+    "function": "acknowledge_approval",
+    "arguments": "p_dvi uuid",
+    "sha256": "871afadb9af0ce6d8dda4d02d1ad09614e499107334833b4c86b1e48f799aa17"
+  },
+  {
+    "function": "archive_order",
+    "arguments": "p_order uuid",
+    "sha256": "6d9f3b3be147413c97fe1ad9dfa391501b801f8df0a598dea77b88a362c0b1bb"
+  },
+  {
+    "function": "assign_bay",
+    "arguments": "p_order uuid, p_bay uuid, p_expected_version integer",
+    "sha256": "76d16f52112d93bbc549bd62ab4ca93b767d396ec81d5e476a575013e94214d6"
+  },
+  {
+    "function": "assign_technician",
+    "arguments": "p_order uuid, p_tech uuid",
+    "sha256": "1b08a950e7d0e3c57b98156c2f6c7d188ed63de5ea986f8a35e507468e5f01f2"
+  },
+  {
+    "function": "authorize_estimate",
+    "arguments": "p_token text, p_dvi uuid, p_decisions jsonb, p_signature text, p_ip text, p_ua text, p_consent text",
+    "sha256": "9d6865556650adf87696b83eb4e0b641cf2ece3124ec77fbcac2641602f75d72"
+  },
+  {
+    "function": "consume_api_rate_limit",
+    "arguments": "p_bucket text, p_subject text, p_window_seconds integer, p_max_requests integer",
+    "sha256": "72873e8d7769cc76d97b027b9823e754f348a9e6d7a0bee45272e7952161f955"
+  },
+  {
+    "function": "create_service_link",
+    "arguments": "p_order uuid",
+    "sha256": "58582a13a87ff999d108a07e16e56b4ffed7243e6200a16d7e0159eecc534723"
+  },
+  {
+    "function": "current_shop_id",
+    "arguments": "",
+    "sha256": "e04dd52bd859408329b528c975ab9da139ea4a2ae0cbe89a3f052a6da7f6bf29"
+  },
+  {
+    "function": "dvi_revise",
+    "arguments": "p_dvi uuid, p_note text",
+    "sha256": "af40fe96c584928fffc0893bd925fde6d230ef0950b3bf6a7580e78ca229c3e9"
+  },
+  {
+    "function": "dvi_send",
+    "arguments": "p_dvi uuid",
+    "sha256": "1e9d5889f5a30129141b709fe5ea7a89247c71588bdf19e07765126a67f13efc"
+  },
+  {
+    "function": "dvi_start",
+    "arguments": "p_order uuid, p_template uuid",
+    "sha256": "83b734b2e11039388ef2ba865a153d4e8b5ced2d287742b3209c7a99faf158c5"
+  },
+  {
+    "function": "dvi_submit",
+    "arguments": "p_dvi uuid",
+    "sha256": "fac6556adbdfc4c4dbcd2cee98b28e27672e2316d7108af62b003487872fca12"
+  },
+  {
+    "function": "has_permission",
+    "arguments": "_perm text",
+    "sha256": "4dc90c2413bdf0448fdaec784004cb7d9e5a6a2f2e5de4f6d609205bc4e4e1ea"
+  },
+  {
+    "function": "has_role",
+    "arguments": "_user_id uuid, _role app_role",
+    "sha256": "f84b58d8c998bb0cd6040b692c841690c95848e51d06bffb3e70eb53879f00e1"
+  },
+  {
+    "function": "portal_authorize",
+    "arguments": "p_token text, p_decisions jsonb, p_signature_key text, p_ip text, p_ua text, p_consent text",
+    "sha256": "3ff0273063151b7dc952a8f8e97dc9c131758c888b7ef62e0b12762a166d024c"
+  },
+  {
+    "function": "portal_authorize_public",
+    "arguments": "p_token text, p_decisions jsonb, p_signature_data_url text, p_ip text, p_ua text, p_consent text",
+    "sha256": "7caf47fbe19904cd483734feb67bdee115fa82ea4a25223020b774271f76b93d"
+  },
+  {
+    "function": "portal_documents",
+    "arguments": "p_token text",
+    "sha256": "f1e23dfa47bf5f3193ee81b7b47a130c9fc9a886a356a8fb583c08e6a11d4ec8"
+  },
+  {
+    "function": "portal_get",
+    "arguments": "p_token text",
+    "sha256": "caff2092ac4d3405eaf003ea96a7fc57f2312f56604acf91fe6cd0f15bff8814"
+  },
+  {
+    "function": "portal_items",
+    "arguments": "p_dvi uuid",
+    "sha256": "4d413e00e1356e68eb42f0f00eebffc35dcae41cc253106a9f536c70b0ab0ce8"
+  },
+  {
+    "function": "portal_order",
+    "arguments": "p_token text",
+    "sha256": "7a34eaa182814f916a901dbd228405af3fed27282eab3604060c0bf18347d7d4"
+  },
+  {
+    "function": "portal_resolve",
+    "arguments": "p_token text",
+    "sha256": "7a09e1aac26b63658f75d61f3abc1a2ce25e050abec92e53dc5575a41da888b4"
+  },
+  {
+    "function": "post_service_update",
+    "arguments": "p_order uuid, p_message text, p_kind text",
+    "sha256": "2e15ef2240e028756a225ff559c17b72e7f7b9e9f713f9663c254575755271dd"
+  },
+  {
+    "function": "quick_add_order",
+    "arguments": "p jsonb",
+    "sha256": "849751a998b0dba7999e0224fd120f49a71a5bba102b4b2e989b8b9bcb5baa69"
+  },
+  {
+    "function": "record_inspection_share",
+    "arguments": "p_dvi uuid",
+    "sha256": "46d30fd4eb2f7f06a010c570fd89deefdb8a90be7fe463043b911344effd77d4"
+  },
+  {
+    "function": "record_service_totals",
+    "arguments": "p_order uuid, p_performed bigint, p_invoiced bigint, p_note text, p_expected_version integer",
+    "sha256": "94413e4e2a0dcf6ffe2185ce3797421bd4dfe1c6d5b5248c436851706df8bf3e"
+  },
+  {
+    "function": "register_service_document",
+    "arguments": "p_id uuid, p_shop uuid, p_order uuid, p_author uuid, p_title text, p_purpose text, p_key text, p_type text, p_size integer, p_hash text",
+    "sha256": "7a9cd3eee8a86da6bfd8ec6a039dcb8aceef869551b7327c77ba34cbf77b03b3"
+  },
+  {
+    "function": "require_permission",
+    "arguments": "_perm text",
+    "sha256": "b2a2b76d5760910cd0152b11ccf9485d4c9d03338196f038b4cbdb4ce438772e"
+  },
+  {
+    "function": "revoke_service_document",
+    "arguments": "p_document uuid",
+    "sha256": "32791d40e3c5c3998ce1c0893613f2e9a754695c0e1a5e73fd7730228bfd05e5"
+  },
+  {
+    "function": "revoke_service_links",
+    "arguments": "p_order uuid",
+    "sha256": "aa8ea78092c420a068c47559cf32b2759a97e6873a2031fd357ae6e4f0854d22"
+  },
+  {
+    "function": "role_permissions",
+    "arguments": "_role app_role",
+    "sha256": "bf4c623893b3f2b14985660d86d23017331e412f0aa78187cc59b77cf1e8c707"
+  },
+  {
+    "function": "save_dvi_item",
+    "arguments": "p_dvi uuid, p_category text, p_title text, p_condition text, p_notes text, p_cost numeric, p_item uuid, p_expected_updated_at timestamp with time zone",
+    "sha256": "9aaa09acd5967d7c5a2c92a5ca4feba9fa551ef9050896367345f4229f81b067"
+  },
+  {
+    "function": "search_orders",
+    "arguments": "p_query text, p_scope text, p_wait text, p_page integer, p_page_size integer, p_vehicle uuid, p_customer uuid",
+    "sha256": "4e57f88750669d846f883fc3bd8398f3de95fa95e18925bf1f2fc4b4c786fbb1"
+  },
+  {
+    "function": "seed_shop",
+    "arguments": "p_shop uuid, p_with_samples boolean",
+    "sha256": "2ac4e857059b1ae36596864be2811be7b82af0bea00d17375e84c4078b485496"
+  },
+  {
+    "function": "set_staff_active",
+    "arguments": "p_user_id uuid, p_active boolean",
+    "sha256": "0fbbaf5502ed9289618fa4678f54f65fcd17d5e510787552a40a1983f83278e2"
+  },
+  {
+    "function": "set_whatsapp_consent",
+    "arguments": "p_customer uuid, p_opt_in boolean, p_source text",
+    "sha256": "c8e70d72d408dcd500ba683f780c9ec972e6d15084a6a3524184d812a8910f19"
+  },
+  {
+    "function": "transition_order",
+    "arguments": "p_order uuid, p_status uuid, p_expected_version integer, p_eta_minutes integer, p_parts_vendor uuid, p_qc_signoff boolean, p_notes text, p_technician uuid, p_bay uuid",
+    "sha256": "b0ee3b2a70b37f1ceec6845522711161c7c66463bedd2a0db121173a141c91fe"
+  }
+]

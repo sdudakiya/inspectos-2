@@ -1,0 +1,45 @@
+{
+  "date": "2026-11-17",
+  "timezone": "Asia/Kolkata",
+  "url": "https://inspectos.kalindimarketing.com",
+  "method": "Read-only browser inspection; no submissions, account creation, real tokens, or customer-data requests.",
+  "observations": {
+    "homepage_title": "ClaritAuto — Document every detail. Share every step.",
+    "homepage_desktop": {
+      "viewport": 1280,
+      "document_width": 1280
+    },
+    "homepage_mobile": {
+      "viewport": 390,
+      "document_width": 390,
+      "main_image_loaded": true,
+      "header_signin_visible": false,
+      "footer_signin_visible": true
+    },
+    "signup_mobile": {
+      "viewport": 390,
+      "document_width": 390,
+      "required_fields": ["first name", "last name", "shop name", "email", "password"]
+    },
+    "anonymous_board": {
+      "requested": "/board",
+      "final_path": "/",
+      "board_visible": false
+    },
+    "malformed_portal": {
+      "path": "/portal/invalid",
+      "heading": "Link unavailable",
+      "message": "This link is not valid or has expired."
+    },
+    "console_errors": 0
+  },
+  "not_verified": [
+    "Deployed revision and migrations",
+    "Actual database RPC grants and RLS",
+    "Authenticated workflows",
+    "Valid customer approval session",
+    "Uploads and signed media URLs",
+    "WhatsApp sharing from a live order",
+    "Backups and recovery"
+  ]
+}

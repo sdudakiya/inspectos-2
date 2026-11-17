@@ -14,6 +14,11 @@ export interface Me {
     phone_number: string | null;
     feature_flags: Record<string, unknown>;
     timezone: string;
+    country_code: string | null;
+    currency_code: string | null;
+    locale: string | null;
+    distance_unit: string | null;
+    setup_completed_at: string | null;
   } | null;
 }
 

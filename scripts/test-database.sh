@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# A fresh, isolated cluster: no application connection or secrets are used.
+set -euo pipefail
+project_root="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$project_root"
+pg_bin="${PG_BIN:-$(pg_config --bindir)}"
+fixture_dir="$(mktemp -d /tmp/claritauto-db-test.XXXXXX)"
+fixture_port="$((55000 + RANDOM % 9000))"
+cleanup() {
+  "$pg_bin/pg_ctl" -D "$fixture_dir/data" stop -m immediate >/dev/null 2>&1 || true
+  rm -rf "$fixture_dir"
+}
+trap cleanup EXIT
+mkdir "$fixture_dir/socket"
+"$pg_bin/initdb" -D "$fixture_dir/data" -A trust --no-instructions >/dev/null
+"$pg_bin/pg_ctl" -D "$fixture_dir/data" -l "$fixture_dir/server.log" -o "-k $fixture_dir/socket -p $fixture_port -h ''" start >/dev/null
+export PGHOST="$fixture_dir/socket" PGPORT="$fixture_port" PGDATABASE=postgres PGUSER="$(id -un)"
+node scripts/check-migrations.mjs
+"$pg_bin/psql" -X -q -v ON_ERROR_STOP=1 -f tests/database/supabase-stubs.sql >/dev/null
+while IFS= read -r migration; do
+  "$pg_bin/psql" -X -q -v ON_ERROR_STOP=1 -f "$migration" >/dev/null
+done < <(node --input-type=module -e 'import fs from "node:fs"; const j=JSON.parse(fs.readFileSync("drizzle/migrations/meta/_journal.json")); j.entries.forEach(e=>console.log(`drizzle/migrations/${e.tag}.sql`));')
+for test_file in tests/database/*.test.sql; do
+  "$pg_bin/psql" -X -q -v ON_ERROR_STOP=1 -f "$test_file" >/dev/null
+done
+node tests/database/concurrency.test.mjs
+# Independently regenerate the catalog contract, then compare it with the committed source.
+contract_copy="$fixture_dir/types.ts"
+cp src/integrations/supabase/types.ts "$contract_copy"
+cp docs/implementation/database-function-hashes.json "$fixture_dir/functions.json"
+node scripts/generate-db-types.mjs --function-manifest
+if ! cmp -s "$fixture_dir/functions.json" docs/implementation/database-function-hashes.json && [[ "${UPDATE_DB_TYPES:-0}" != 1 ]]; then
+  cp "$fixture_dir/functions.json" docs/implementation/database-function-hashes.json
+  echo "Database function manifest is stale. Regenerate with UPDATE_DB_TYPES=1." >&2
+  exit 1
+fi
+./node_modules/.bin/prettier --write src/integrations/supabase/types.ts >/dev/null
+if ! cmp -s "$contract_copy" src/integrations/supabase/types.ts; then
+  if [[ "${UPDATE_DB_TYPES:-0}" != 1 ]]; then
+    cp "$contract_copy" src/integrations/supabase/types.ts
+    echo 'Database client types are stale. Run UPDATE_DB_TYPES=1 npm run test:db and review the diff.' >&2
+    exit 1
+  fi
+fi
+echo 'Fresh migration bootstrap, database regression tests, and client type contract passed.'

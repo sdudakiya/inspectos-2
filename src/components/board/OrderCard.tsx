@@ -13,10 +13,10 @@ const WAIT_LABEL: Record<string, string> = {
   tow: "Tow-in",
 };
 const DVI_LABEL: Record<string, string> = {
-  not_started: "DVI Not sent",
+  not_started: "Inspection not started",
   in_progress: "DVI In progress",
-  sent: "DVI Sent",
-  approved: "DVI Approved",
+  sent: "Share action recorded",
+  approved: "Customer decisions recorded",
 };
 
 export function OrderCard({

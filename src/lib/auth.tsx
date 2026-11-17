@@ -20,7 +20,9 @@ async function loadMe(session: Session | null): Promise<Me | null> {
   if (profile?.shop_id) {
     const { data } = await supabase
       .from("shops")
-      .select("id,name,phone_number,feature_flags,timezone")
+      .select(
+        "id,name,phone_number,feature_flags,timezone,country_code,currency_code,locale,distance_unit,setup_completed_at",
+      )
       .eq("id", profile.shop_id)
       .maybeSingle();
     if (data)
