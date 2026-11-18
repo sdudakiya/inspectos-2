@@ -2,6 +2,7 @@ import { render, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const { rpc } = vi.hoisted(() => ({ rpc: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc } }));
+vi.mock("@/lib/auth-context", () => ({ useAuth: () => ({ me: { userId: "test-user" } }) }));
 vi.mock("@/components/ro/PhotoMarkupDialog", () => ({ PhotoMarkupDialog: () => null }));
 import { InspectionItem } from "@/components/ro/InspectionItem";
 const item = {

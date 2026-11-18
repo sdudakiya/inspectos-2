@@ -213,7 +213,7 @@ export function TransitionDialog({
               <p className="label-caps col-span-2">Assign work</p>
               <div>
                 <Label>Technician *</Label>
-                <Select value={tech} onValueChange={setTech}>
+                <Select value={tech} onValueChange={setTech} disabled={!can("ro.assign_bay")}>
                   <SelectTrigger aria-invalid={!tech} className={cn(!tech && "border-destructive")}>
                     <SelectValue placeholder="Choose technician" />
                   </SelectTrigger>
@@ -225,11 +225,15 @@ export function TransitionDialog({
                     ))}
                   </SelectContent>
                 </Select>
-                {!tech && <p className="mt-1 text-xs text-destructive">Required to start work.</p>}
+                {!tech && (
+                  <p className="mt-1 text-xs text-destructive">
+                    Ask an advisor to assign a technician before starting work.
+                  </p>
+                )}
               </div>
               <div>
                 <Label>Bay</Label>
-                <Select value={bay} onValueChange={setBay}>
+                <Select value={bay} onValueChange={setBay} disabled={!can("ro.assign_bay")}>
                   <SelectTrigger>
                     <SelectValue placeholder="Choose bay" />
                   </SelectTrigger>

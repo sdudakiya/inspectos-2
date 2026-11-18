@@ -77,6 +77,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           });
       }, 0);
     };
+    const branchChanged = (event: StorageEvent) => {
+      if (
+        event.key === "claritauto-active-branch" &&
+        currentUserId &&
+        event.newValue?.startsWith(`${currentUserId}:`)
+      ) {
+        void queryClient.cancelQueries();
+        queryClient.clear();
+        window.location.assign("/board");
+      }
+    };
+    window.addEventListener("storage", branchChanged);
     const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
       applySession(s);
     });
@@ -93,6 +105,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
     return () => {
       active = false;
+      window.removeEventListener("storage", branchChanged);
       sub.subscription.unsubscribe();
     };
   }, [queryClient]);

@@ -12,7 +12,18 @@
 - [x] Customer approval portal (token link, signature)
 - [x] WhatsApp messages (templates, consent, milestones, receipts webhook)
 - [x] Settings (shop, pipeline, bays, vendors, staff)
-- [ ] Photo markup (draw on inspection photos) and offline tablet queue — not yet rebuilt
+- [x] Photo markup and account/shop-scoped offline inspection outbox — opened inspections queue edits/photos, with explicit sync and retained conflicts
 - [x] WhatsApp click-to-chat — manual check-in, progress, inspection-link, and vehicle-ready messages; staff press Send in WhatsApp; link openings recorded without delivery claims
 - [ ] Automatic WhatsApp API sending — optional future integration; requires Meta credentials and approved templates
 - [x] Import existing data — user chose to enter customers, orders and staff themselves (4 Nov 2026)
+
+- [x] Persona work queues, inspection submit/review, approved repair checklists and labor clocks
+- [x] Parts requests, PO references, receiving/returns, stock ledger and supplier access
+- [x] Appointment scheduling, capacity checks, rescheduling and customer collection booking
+- [x] Customer questions/replies, replacement-link requests, feedback and follow-ups
+- [x] Itemized invoices and manual payment/refund records
+- [x] Owner performance reporting, staff role changes and invitation cancellation/resend
+- [x] Branch creation/switching and authorized branch comparisons
+- [x] Verified-email customer account and multi-vehicle service history
+
+See [persona workflows release](docs/implementation/persona-workflows.md) for deployment order and operational boundaries.

@@ -82,7 +82,7 @@ function Board() {
   const bayById = useMemo(() => new Map(bays.map((b) => [b.id, b])), [bays]);
 
   return (
-    <div className="flex h-[calc(100vh-3.5rem)] flex-col">
+    <div className="flex h-full min-h-0 flex-col">
       <div className="flex flex-wrap items-center gap-3 border-b px-4 py-3">
         <h1 className="mr-2 text-2xl font-bold">Live board</h1>
         <span className="font-mono text-sm text-muted-foreground">

@@ -40,7 +40,7 @@ export const Route = createFileRoute("/")({
 type Mode = "signin" | "signup" | "reset";
 
 function SignIn() {
-  const { session, loading } = useAuth();
+  const { session, loading, me } = useAuth();
   const navigate = useNavigate();
   const [mode, setMode] = useState<Mode>("signin");
   const [authOpen, setAuthOpen] = useState(false);
@@ -54,8 +54,8 @@ function SignIn() {
   });
 
   useEffect(() => {
-    if (!loading && session) navigate({ to: "/board" });
-  }, [loading, session, navigate]);
+    if (!loading && session) navigate({ to: me?.shop ? "/board" : "/customer" });
+  }, [loading, session, navigate, me?.shop]);
 
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setForm({ ...form, [k]: e.target.value });

@@ -1,3 +1,5 @@
+import { pendingInspections } from "@/lib/offline-inspections";
+import { ActionButton } from "@/components/operations/ActionForm";
 import { useEffect, useState, useCallback } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -54,13 +56,38 @@ export function InspectionPanel({
       return data;
     },
   });
+  const [queuedCount, setQueuedCount] = useState(0);
+  useEffect(() => {
+    let active = true;
+    const check = () => {
+      if (!me?.userId || !me.shop?.id) return;
+      void pendingInspections(me.userId, me.shop.id)
+        .then((jobs) => {
+          if (active)
+            setQueuedCount(
+              jobs.filter((job) =>
+                job.kind === "finding"
+                  ? job.args.p_dvi === data?.dvi?.id
+                  : job.dviId === data?.dvi?.id,
+              ).length,
+            );
+        })
+        .catch(() => {});
+    };
+    check();
+    window.addEventListener("inspection-outbox", check);
+    return () => {
+      active = false;
+      window.removeEventListener("inspection-outbox", check);
+    };
+  }, [me?.userId, me?.shop?.id, data?.dvi?.id]);
   const [pendingRows, setPendingRows] = useState<Record<string, boolean>>({});
   const trackPending = useCallback(
     (key: string, pending: boolean) =>
       setPendingRows((rows) => (rows[key] === pending ? rows : { ...rows, [key]: pending })),
     [],
   );
-  const pending = Object.values(pendingRows).some(Boolean);
+  const pending = queuedCount > 0 || Object.values(pendingRows).some(Boolean);
   useEffect(() => {
     onPendingChange(pending);
     return () => onPendingChange(false);
@@ -198,7 +225,7 @@ export function InspectionPanel({
       )}
       {pending && (
         <p role="status" className="text-sm text-warning">
-          Save changes and finish photo uploads before publishing this estimate.
+          Save changes, finish photo uploads and sync queued edits before publishing this estimate.
         </p>
       )}
       <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-surface p-4">
@@ -219,18 +246,51 @@ export function InspectionPanel({
         </div>
         {dvi.customer_authorized_at ? (
           <span className="inline-flex items-center gap-1.5 rounded bg-success/20 px-3 py-1.5 text-sm text-success">
-            <Check className="h-4 w-4" /> Approved{" "}
+            <Check className="h-4 w-4" /> Customer decisions recorded{" "}
             {new Date(dvi.customer_authorized_at!).toLocaleString()}
           </span>
         ) : (
           can("dvi.send") &&
           isLatest && (
-            <Button onClick={send} disabled={busy || pending || !items.length}>
+            <Button
+              onClick={send}
+              disabled={busy || pending || !items.length || (!dvi.sent_at && !dvi.reviewed_at)}
+            >
               <Send /> {dvi.sent_at ? "Get another service link" : "Publish estimate & create link"}
             </Button>
           )
         )}
       </div>
+      {!locked && isLatest && (
+        <div className="flex flex-wrap items-center gap-3">
+          {can("dvi.edit") && (
+            <ActionButton
+              action="submit_inspection"
+              orderId={order.id}
+              disabled={pending || !items.length}
+            >
+              Submit for advisor review
+            </ActionButton>
+          )}
+          {dvi.submitted_at && (
+            <span className="text-sm text-muted-foreground">
+              Submitted {new Date(dvi.submitted_at).toLocaleString()}
+            </span>
+          )}
+          {can("dvi.send") && dvi.submitted_at && (
+            <ActionButton action="review_inspection" orderId={order.id}>
+              Record advisor review
+            </ActionButton>
+          )}
+        </div>
+      )}
+      {!locked && (
+        <p className="text-sm text-muted-foreground">
+          {dvi.reviewed_at
+            ? `Advisor reviewed ${new Date(dvi.reviewed_at).toLocaleString()}. Ready to publish.`
+            : "Submit findings, then record advisor review to enable publication. Changing findings or photos resets the review."}
+        </p>
+      )}
       {portalUrl && (
         <div className="space-y-3 rounded-md border border-primary/40 bg-primary/10 p-3 text-sm">
           <div className="flex items-center gap-2">

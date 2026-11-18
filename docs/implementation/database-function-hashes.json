@@ -25,9 +25,19 @@
     "sha256": "9d6865556650adf87696b83eb4e0b641cf2ece3124ec77fbcac2641602f75d72"
   },
   {
+    "function": "available_branches",
+    "arguments": "",
+    "sha256": "06d3e9960f6cfca7fd2901b7997420f0ba4bd2fb21c6b2ec896e0bb70fb9f11c"
+  },
+  {
+    "function": "capture_estimate_locale",
+    "arguments": "",
+    "sha256": "22ac04cff363f3890bcfe091b485b3ee62cac4d7310c5420327fe725741691e4"
+  },
+  {
     "function": "consume_api_rate_limit",
     "arguments": "p_bucket text, p_subject text, p_window_seconds integer, p_max_requests integer",
-    "sha256": "72873e8d7769cc76d97b027b9823e754f348a9e6d7a0bee45272e7952161f955"
+    "sha256": "545203f64bae610427340b8a1b3a2c320c2d2a7e9be13caf0cb83a0a9c30e6a6"
   },
   {
     "function": "create_service_link",
@@ -40,12 +50,22 @@
     "sha256": "e04dd52bd859408329b528c975ab9da139ea4a2ae0cbe89a3f052a6da7f6bf29"
   },
   {
+    "function": "customer_services",
+    "arguments": "p_order uuid",
+    "sha256": "bb340a7351ebba3676b5ea987c55c23231eaa364b33fbe966e682cc0fbe7848a"
+  },
+  {
     "function": "dvi_revise",
     "arguments": "p_dvi uuid, p_note text",
     "sha256": "af40fe96c584928fffc0893bd925fde6d230ef0950b3bf6a7580e78ca229c3e9"
   },
   {
     "function": "dvi_send",
+    "arguments": "p_dvi uuid",
+    "sha256": "e229543bd2e118946e0307b9cf7165990754f71780d612e90430dfd3e4e65c30"
+  },
+  {
+    "function": "dvi_send_before_review",
     "arguments": "p_dvi uuid",
     "sha256": "1e9d5889f5a30129141b709fe5ea7a89247c71588bdf19e07765126a67f13efc"
   },
@@ -60,6 +80,41 @@
     "sha256": "fac6556adbdfc4c4dbcd2cee98b28e27672e2316d7108af62b003487872fca12"
   },
   {
+    "function": "guard_inspection_evidence",
+    "arguments": "",
+    "sha256": "4801b98adae91af66b35e9ea0ccc8b887048ecff89501c61cffd067db57d2e65"
+  },
+  {
+    "function": "guard_inspection_object",
+    "arguments": "",
+    "sha256": "2ca11e5297b4e7982d1fe94d026db2074e5dd5f99c8bdefe4da2f61e6af02dd7"
+  },
+  {
+    "function": "guard_issued_invoice_totals",
+    "arguments": "",
+    "sha256": "d8c9957a26bdb083586afbb7eacdd853439935372ee09875781874c1114f6c10"
+  },
+  {
+    "function": "guard_schedule_settings",
+    "arguments": "",
+    "sha256": "91f3bd724d6f5f6172b965ce8cb6eb74769691fc1372b9e6783bfb5dfa2d8685"
+  },
+  {
+    "function": "guard_service_document_object",
+    "arguments": "",
+    "sha256": "d4ce4e20961b549b58408edbc267d5619588268bb2242a349dca7064c66b8626"
+  },
+  {
+    "function": "guard_work_completion",
+    "arguments": "",
+    "sha256": "91a72987021261da36c99f847c79702481b6675ff8b49a599b4bfec2da6e185f"
+  },
+  {
+    "function": "handle_new_user",
+    "arguments": "",
+    "sha256": "40292404a507c2e8fe9137bae8e45edc84aeac3acbe954357b9b79a036077de3"
+  },
+  {
     "function": "has_permission",
     "arguments": "_perm text",
     "sha256": "4dc90c2413bdf0448fdaec784004cb7d9e5a6a2f2e5de4f6d609205bc4e4e1ea"
@@ -70,6 +125,26 @@
     "sha256": "f84b58d8c998bb0cd6040b692c841690c95848e51d06bffb3e70eb53879f00e1"
   },
   {
+    "function": "invalidate_inspection_review",
+    "arguments": "",
+    "sha256": "51791587e33af6bf3d1fe29ef42c75706768c187fffa3ed74f6cb915b963a2b4"
+  },
+  {
+    "function": "manage_branch",
+    "arguments": "p_name text, p_shop uuid",
+    "sha256": "408e07469f65d17264767b6a8853c2f47978c7ba997bf09fe0e86f20a149e519"
+  },
+  {
+    "function": "operations_action",
+    "arguments": "p_action text, p_order uuid, p_data jsonb",
+    "sha256": "c324ac541e7e05a1fa3a85839ab1d98ecf05730edf885b121d1419f8a318b3f1"
+  },
+  {
+    "function": "operations_report",
+    "arguments": "p_all_branches boolean, p_days integer",
+    "sha256": "fac17931cfb6a39dcac4c23ed2a8dc1dbe46509ed3d871896f48fed415a1f4d0"
+  },
+  {
     "function": "portal_authorize",
     "arguments": "p_token text, p_decisions jsonb, p_signature_key text, p_ip text, p_ua text, p_consent text",
     "sha256": "3ff0273063151b7dc952a8f8e97dc9c131758c888b7ef62e0b12762a166d024c"
@@ -78,6 +153,21 @@
     "function": "portal_authorize_public",
     "arguments": "p_token text, p_decisions jsonb, p_signature_data_url text, p_ip text, p_ua text, p_consent text",
     "sha256": "7caf47fbe19904cd483734feb67bdee115fa82ea4a25223020b774271f76b93d"
+  },
+  {
+    "function": "portal_billing",
+    "arguments": "p_token text",
+    "sha256": "bda23bd38dff3405ce591e376b63d92b4ea334ccafacffff92d356de2278fedd"
+  },
+  {
+    "function": "portal_collection",
+    "arguments": "p_token text, p_start timestamp with time zone",
+    "sha256": "499df5b09f29c7cb3841b4d32d2feadafc04db65e32019a714896068937af8f7"
+  },
+  {
+    "function": "portal_conversation",
+    "arguments": "p_token text, p_body text, p_rating integer",
+    "sha256": "57868c1dbab212cf1732927b297c2aef2b0733ea8a8f8e52b399261a35436352"
   },
   {
     "function": "portal_documents",
@@ -120,6 +210,11 @@
     "sha256": "46d30fd4eb2f7f06a010c570fd89deefdb8a90be7fe463043b911344effd77d4"
   },
   {
+    "function": "record_parts_stock",
+    "arguments": "",
+    "sha256": "90a3b860e538be69cc1e2c78bdca683156691442b1f477b48beac0709e80c6a6"
+  },
+  {
     "function": "record_service_totals",
     "arguments": "p_order uuid, p_performed bigint, p_invoiced bigint, p_note text, p_expected_version integer",
     "sha256": "94413e4e2a0dcf6ffe2185ce3797421bd4dfe1c6d5b5248c436851706df8bf3e"
@@ -128,6 +223,11 @@
     "function": "register_service_document",
     "arguments": "p_id uuid, p_shop uuid, p_order uuid, p_author uuid, p_title text, p_purpose text, p_key text, p_type text, p_size integer, p_hash text",
     "sha256": "7a9cd3eee8a86da6bfd8ec6a039dcb8aceef869551b7327c77ba34cbf77b03b3"
+  },
+  {
+    "function": "request_replacement_link",
+    "arguments": "p_token text, p_phone text",
+    "sha256": "bac3f744d8200f77e7caf2e26d8be8eb5c2b290c57dd0024444b49ec776a5df9"
   },
   {
     "function": "require_permission",
@@ -147,12 +247,22 @@
   {
     "function": "role_permissions",
     "arguments": "_role app_role",
-    "sha256": "bf4c623893b3f2b14985660d86d23017331e412f0aa78187cc59b77cf1e8c707"
+    "sha256": "23575f19d65f88013b4ea8561324d09aa35e5c4a1d9b7fa5f511385b2366d035"
   },
   {
     "function": "save_dvi_item",
     "arguments": "p_dvi uuid, p_category text, p_title text, p_condition text, p_notes text, p_cost numeric, p_item uuid, p_expected_updated_at timestamp with time zone",
     "sha256": "9aaa09acd5967d7c5a2c92a5ca4feba9fa551ef9050896367345f4229f81b067"
+  },
+  {
+    "function": "schedule_estimate_followup",
+    "arguments": "",
+    "sha256": "b2631a304f7917d65e15589bf88d98ed2239e5d8531599846689a483f824833a"
+  },
+  {
+    "function": "schedule_service_feedback",
+    "arguments": "",
+    "sha256": "f4f5a0d01e3e3ff071dfea80ce75ef1cbea68d3c86ac3313f79f68817b61650e"
   },
   {
     "function": "search_orders",
@@ -173,6 +283,16 @@
     "function": "set_whatsapp_consent",
     "arguments": "p_customer uuid, p_opt_in boolean, p_source text",
     "sha256": "c8e70d72d408dcd500ba683f780c9ec972e6d15084a6a3524184d812a8910f19"
+  },
+  {
+    "function": "sync_approved_work",
+    "arguments": "",
+    "sha256": "8c8c518142da4fb7533f0ae6767739751ecb50ecb8b239bfed7d0e608ddddcd7"
+  },
+  {
+    "function": "touch_updated_at",
+    "arguments": "",
+    "sha256": "d753a27330cc2586f12fb8d2cf0e4e6873b7eeb1a6638631b8d724e8903a5de8"
   },
   {
     "function": "transition_order",

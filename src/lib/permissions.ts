@@ -36,8 +36,6 @@ const advisor: Permission[] = [
   "messages.view",
   "messages.send",
   "customers.consent",
-  "settings.shop",
-  "settings.pipeline",
   "reports.shop",
 ];
 const technician: Permission[] = [
@@ -49,7 +47,15 @@ const technician: Permission[] = [
 ];
 const parts: Permission[] = ["board.view", "parts.manage", "ro.transition"];
 const owner: Permission[] = [
-  ...new Set<Permission>([...advisor, ...technician, ...parts, "ro.reopen", "staff.manage"]),
+  ...new Set<Permission>([
+    ...advisor,
+    ...technician,
+    ...parts,
+    "ro.reopen",
+    "staff.manage",
+    "settings.shop",
+    "settings.pipeline",
+  ]),
 ];
 const mso: Permission[] = [...owner, "reports.mso"];
 

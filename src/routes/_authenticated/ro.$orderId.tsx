@@ -1,3 +1,7 @@
+import { RepairWorkPanel } from "@/components/operations/RepairWorkPanel";
+import { PartsPanel } from "@/components/operations/PartsPanel";
+import { CoordinationPanel } from "@/components/operations/CoordinationPanel";
+import { BillingPanel } from "@/components/operations/BillingPanel";
 import { createFileRoute, Link, useNavigate, useBlocker } from "@tanstack/react-router";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
@@ -264,8 +268,12 @@ function OrderPage() {
         }}
         className="mt-8"
       >
-        <TabsList>
+        <TabsList className="h-auto flex-wrap justify-start">
           <TabsTrigger value="inspection">Inspection</TabsTrigger>
+          <TabsTrigger value="work">Repair work & QC</TabsTrigger>
+          <TabsTrigger value="parts">Parts</TabsTrigger>
+          <TabsTrigger value="coordination">Follow-ups & questions</TabsTrigger>
+          {can("reports.shop") && <TabsTrigger value="billing">Billing</TabsTrigger>}
           <TabsTrigger value="documents">Documents</TabsTrigger>
           <TabsTrigger value="service">Customer page</TabsTrigger>
           <TabsTrigger value="messages">Messages</TabsTrigger>
@@ -279,6 +287,20 @@ function OrderPage() {
             onPendingChange={setPendingEdits}
           />
         </TabsContent>
+        <TabsContent value="work" className="mt-4">
+          <RepairWorkPanel order={order} />
+        </TabsContent>
+        <TabsContent value="parts" className="mt-4">
+          <PartsPanel order={order} />
+        </TabsContent>
+        <TabsContent value="coordination" className="mt-4">
+          <CoordinationPanel order={order} />
+        </TabsContent>
+        {can("reports.shop") && (
+          <TabsContent value="billing" className="mt-4">
+            <BillingPanel order={order} />
+          </TabsContent>
+        )}
         <TabsContent value="documents" className="mt-4">
           <DocumentsPanel key={order.id} order={order} />
         </TabsContent>

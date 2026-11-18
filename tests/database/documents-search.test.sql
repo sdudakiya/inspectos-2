@@ -18,8 +18,12 @@ SELECT quick_add_order('{"customer":{"firstName":"Search","lastName":"Owner","ph
 SELECT create_service_link(:'a_order_id')->>'token' AS token \gset a_
 SELECT dvi_start(:'a_order_id',NULL) AS dvi_id \gset a_
 SELECT save_dvi_item(:'a_dvi_id','Brakes','Brake pads','red','',NULL) AS item_id \gset a_
+SELECT operations_action('submit_inspection',:'a_order_id');
+SELECT operations_action('review_inspection',:'a_order_id');
 SELECT pg_temp.reject(format('SELECT dvi_send(%L)',:'a_dvi_id'),'P0001','unpriced recommendations cannot be published');
 SELECT save_dvi_item(dvi_id,category,title,condition,technician_notes,10,id,updated_at) FROM dvi_items WHERE id=:'a_item_id';
+SELECT operations_action('submit_inspection',:'a_order_id');
+SELECT operations_action('review_inspection',:'a_order_id');
 SELECT pg_temp.reject(format('SELECT dvi_send(%L)',:'a_dvi_id'),'P0001','publishing requires selected shop locale');
 RESET ROLE;
 -- Synthetic records prove search occurs before pagination.

@@ -1,3 +1,5 @@
+import { queueInspection } from "@/lib/offline-inspections";
+import { useAuth } from "@/lib/auth-context";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Camera, Trash2 } from "lucide-react";
@@ -55,6 +57,7 @@ export function InspectionItem({
   onSaved: () => void;
   onPendingChange: (key: string, pending: boolean) => void;
 }) {
+  const { me } = useAuth();
   const [notes, setNotes] = useState(item?.technician_notes ?? "");
   const [cost, setCost] = useState(item?.estimated_cost != null ? String(item.estimated_cost) : "");
   const [saveState, setSaveState] = useState<"saved" | "saving" | "error" | "conflict">("saved");
@@ -120,11 +123,40 @@ export function InspectionItem({
     };
   }, [item?.dvi_media]);
 
-  async function save(patch: { condition?: Condition }) {
+  async function save(patch: { condition?: Condition }, forceOffline = false) {
     const condition = patch.condition ?? (item?.condition as Condition | undefined);
     if (!condition) return toast.message("Pick a condition first");
     if (cost && (!/^\d+(\.\d{1,2})?$/.test(cost) || Number(cost) > 99999999.99))
       return toast.error("Enter a valid non-negative price with up to two decimal places");
+    if (!navigator.onLine || forceOffline) {
+      if (!me?.userId) return toast.error("Sign in before queuing edits");
+      try {
+        await queueInspection({
+          id: `finding:${me.userId}:${shopId}:${dviId}:${item?.id ?? `${category}:${title}`}`,
+          kind: "finding",
+          userId: me.userId,
+          shopId,
+          title,
+          createdAt: new Date().toISOString(),
+          args: {
+            p_dvi: dviId,
+            p_item: item?.id,
+            p_category: category,
+            p_title: title,
+            p_condition: condition,
+            p_notes: notes,
+            p_cost: cost ? Number(cost) : (null as unknown as number),
+            p_expected_updated_at: editVersion.current,
+          },
+        });
+        dirtyRef.current = false;
+        setDirty(false);
+        toast.success("Inspection edit queued on this device — sync when connected");
+      } catch {
+        toast.error("Could not save to this device. Keep this page open and retry.");
+      }
+      return;
+    }
     setSaveState("saving");
     const { error } = await supabase.rpc("save_dvi_item", {
       p_dvi: dviId,
@@ -158,6 +190,28 @@ export function InspectionItem({
       original.size > 20 * 1024 * 1024
     )
       return toast.error("Choose a JPEG, PNG or WebP photo up to 20 MB");
+    if (!navigator.onLine) {
+      if (!me?.userId) return toast.error("Sign in before queuing photos");
+      try {
+        await queueInspection({
+          id: crypto.randomUUID(),
+          kind: "photo",
+          userId: me.userId,
+          shopId,
+          title,
+          createdAt: new Date().toISOString(),
+          itemId: item.id,
+          dviId,
+          image,
+          original,
+        });
+        toast.success("Photo queued on this device — sync when connected");
+      } catch {
+        setRetryPhoto({ image, original });
+        toast.error("Could not store this photo on the device. Keep this page open and retry.");
+      }
+      return;
+    }
     setUploading(true);
     setRetryPhoto(null);
     const uploaded: string[] = [];
@@ -315,6 +369,11 @@ export function InspectionItem({
                 ? "Retry save"
                 : "Save changes"}
           </Button>
+          {saveState === "error" && dirty && (
+            <Button size="sm" variant="secondary" onClick={() => save({}, true)}>
+              Queue edit on this device
+            </Button>
+          )}
           <span role="status" className="text-xs text-muted-foreground">
             {saveState === "conflict"
               ? "This finding changed elsewhere. Your edits are still shown. Compare with the saved version before retrying."
@@ -360,6 +419,33 @@ export function InspectionItem({
           Photo was not saved.
           <Button size="sm" onClick={() => upload(retryPhoto.image, retryPhoto.original)}>
             Retry upload
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={async () => {
+              if (!me?.userId || !item) return;
+              try {
+                await queueInspection({
+                  id: crypto.randomUUID(),
+                  kind: "photo",
+                  userId: me.userId,
+                  shopId,
+                  title,
+                  createdAt: new Date().toISOString(),
+                  itemId: item.id,
+                  dviId,
+                  image: retryPhoto.image,
+                  original: retryPhoto.original,
+                });
+                setRetryPhoto(null);
+                toast.success("Photo queued on this device");
+              } catch {
+                toast.error("Could not store the photo. Keep this page open and retry.");
+              }
+            }}
+          >
+            Queue photo on this device
           </Button>
           <Button size="sm" variant="ghost" onClick={() => setRetryPhoto(null)}>
             Discard

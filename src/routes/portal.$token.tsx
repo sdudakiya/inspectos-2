@@ -1,3 +1,8 @@
+import {
+  CustomerConversation,
+  ReplacementLink,
+  CustomerBillingAndCollection,
+} from "@/components/portal/CustomerConversation";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { isPortalTokenValid } from "@/lib/portal-token";
@@ -48,16 +53,27 @@ function Portal() {
           <p className="mt-2 text-muted-foreground">
             {data?.message ?? "Could not load this service record."}
           </p>
+          <ReplacementLink token={token} />
         </div>
       </div>
     );
   return (
-    <CustomerServicePage
-      data={data}
-      refreshing={query.isFetching}
-      refreshError={query.isError}
-      onRefresh={() => void query.refetch()}
-      onAuthorize={(input) => authorizePortal({ data: { token, ...input } })}
-    />
+    <>
+      <CustomerServicePage
+        data={data}
+        refreshing={query.isFetching}
+        refreshError={query.isError}
+        onRefresh={() => void query.refetch()}
+        onAuthorize={(input) => authorizePortal({ data: { token, ...input } })}
+      />
+      <CustomerBillingAndCollection
+        token={token}
+        complete={data.isComplete}
+        currency={data.shop.currency}
+        locale={data.shop.locale}
+        timezone={data.shop.timezone}
+      />
+      <CustomerConversation token={token} complete={data.isComplete} />
+    </>
   );
 }

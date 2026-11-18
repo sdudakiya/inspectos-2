@@ -24,6 +24,73 @@ export type Database = {
         };
         Relationships: [];
       };
+      appointments: {
+        Row: {
+          id: string;
+          shop_id: string;
+          repair_order_id: string | null;
+          title: string;
+          phone: string;
+          kind: string;
+          starts_at: string;
+          ends_at: string;
+          bay_id: string | null;
+          state: string;
+          note: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          shop_id: string;
+          repair_order_id?: string | null;
+          title: string;
+          phone: string;
+          kind: string;
+          starts_at: string;
+          ends_at: string;
+          bay_id?: string | null;
+          state?: string;
+          note?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          shop_id?: string;
+          repair_order_id?: string | null;
+          title?: string;
+          phone?: string;
+          kind?: string;
+          starts_at?: string;
+          ends_at?: string;
+          bay_id?: string | null;
+          state?: string;
+          note?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "appointments_bay_id_fkey";
+            columns: ["bay_id"];
+            isOneToOne: false;
+            referencedRelation: "bays";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "appointments_repair_order_id_fkey";
+            columns: ["repair_order_id"];
+            isOneToOne: false;
+            referencedRelation: "repair_orders";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "appointments_shop_id_fkey";
+            columns: ["shop_id"];
+            isOneToOne: false;
+            referencedRelation: "shops";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       audit_events: {
         Row: {
           id: string;
@@ -97,6 +164,36 @@ export type Database = {
             columns: ["shop_id"];
             isOneToOne: false;
             referencedRelation: "shops";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      branch_access: {
+        Row: {
+          shop_id: string;
+          user_id: string;
+        };
+        Insert: {
+          shop_id: string;
+          user_id: string;
+        };
+        Update: {
+          shop_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "branch_access_shop_id_fkey";
+            columns: ["shop_id"];
+            isOneToOne: false;
+            referencedRelation: "shops";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "branch_access_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
             referencedColumns: ["id"];
           },
         ];
@@ -186,6 +283,8 @@ export type Database = {
           share_opened_at: string | null;
           currency_code: string | null;
           display_locale: string | null;
+          reviewed_at: string | null;
+          reviewed_by: string | null;
         };
         Insert: {
           id?: string;
@@ -212,6 +311,8 @@ export type Database = {
           share_opened_at?: string | null;
           currency_code?: string | null;
           display_locale?: string | null;
+          reviewed_at?: string | null;
+          reviewed_by?: string | null;
         };
         Update: {
           id?: string;
@@ -238,6 +339,8 @@ export type Database = {
           share_opened_at?: string | null;
           currency_code?: string | null;
           display_locale?: string | null;
+          reviewed_at?: string | null;
+          reviewed_by?: string | null;
         };
         Relationships: [
           {
@@ -252,6 +355,13 @@ export type Database = {
             columns: ["repair_order_id"];
             isOneToOne: false;
             referencedRelation: "repair_orders";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "dvi_inspections_reviewed_by_fkey";
+            columns: ["reviewed_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
             referencedColumns: ["id"];
           },
           {
@@ -420,6 +530,169 @@ export type Database = {
           },
         ];
       };
+      followups: {
+        Row: {
+          id: string;
+          shop_id: string;
+          repair_order_id: string;
+          title: string;
+          kind: string;
+          due_at: string;
+          completed_at: string | null;
+          note: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          shop_id: string;
+          repair_order_id: string;
+          title: string;
+          kind: string;
+          due_at: string;
+          completed_at?: string | null;
+          note?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          shop_id?: string;
+          repair_order_id?: string;
+          title?: string;
+          kind?: string;
+          due_at?: string;
+          completed_at?: string | null;
+          note?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "followups_repair_order_id_fkey";
+            columns: ["repair_order_id"];
+            isOneToOne: false;
+            referencedRelation: "repair_orders";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "followups_shop_id_fkey";
+            columns: ["shop_id"];
+            isOneToOne: false;
+            referencedRelation: "shops";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      invoices: {
+        Row: {
+          id: string;
+          shop_id: string;
+          repair_order_id: string;
+          number: string;
+          currency: string;
+          lines: Json;
+          subtotal_cents: number;
+          tax_cents: number;
+          total_cents: number;
+          state: string;
+          note: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          shop_id: string;
+          repair_order_id: string;
+          number: string;
+          currency: string;
+          lines: Json;
+          subtotal_cents: number;
+          tax_cents: number;
+          total_cents: number;
+          state?: string;
+          note: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          shop_id?: string;
+          repair_order_id?: string;
+          number?: string;
+          currency?: string;
+          lines?: Json;
+          subtotal_cents?: number;
+          tax_cents?: number;
+          total_cents?: number;
+          state?: string;
+          note?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "invoices_repair_order_id_fkey";
+            columns: ["repair_order_id"];
+            isOneToOne: false;
+            referencedRelation: "repair_orders";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "invoices_shop_id_fkey";
+            columns: ["shop_id"];
+            isOneToOne: false;
+            referencedRelation: "shops";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      labor_entries: {
+        Row: {
+          id: string;
+          shop_id: string;
+          repair_order_id: string;
+          user_id: string;
+          started_at: string;
+          stopped_at: string | null;
+          note: string | null;
+        };
+        Insert: {
+          id?: string;
+          shop_id: string;
+          repair_order_id: string;
+          user_id: string;
+          started_at?: string;
+          stopped_at?: string | null;
+          note?: string | null;
+        };
+        Update: {
+          id?: string;
+          shop_id?: string;
+          repair_order_id?: string;
+          user_id?: string;
+          started_at?: string;
+          stopped_at?: string | null;
+          note?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "labor_entries_repair_order_id_fkey";
+            columns: ["repair_order_id"];
+            isOneToOne: false;
+            referencedRelation: "repair_orders";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "labor_entries_shop_id_fkey";
+            columns: ["shop_id"];
+            isOneToOne: false;
+            referencedRelation: "shops";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "labor_entries_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       messages: {
         Row: {
           id: string;
@@ -497,6 +770,79 @@ export type Database = {
           },
         ];
       };
+      part_requests: {
+        Row: {
+          id: string;
+          shop_id: string;
+          repair_order_id: string;
+          title: string;
+          sku: string | null;
+          quantity: number;
+          vendor_id: string | null;
+          state: string;
+          eta: string | null;
+          unit_cost_cents: number | null;
+          note: string | null;
+          created_at: string;
+          updated_at: string;
+          purchase_order: string | null;
+        };
+        Insert: {
+          id?: string;
+          shop_id: string;
+          repair_order_id: string;
+          title: string;
+          sku?: string | null;
+          quantity: number;
+          vendor_id?: string | null;
+          state?: string;
+          eta?: string | null;
+          unit_cost_cents?: number | null;
+          note?: string | null;
+          created_at?: string;
+          updated_at?: string;
+          purchase_order?: string | null;
+        };
+        Update: {
+          id?: string;
+          shop_id?: string;
+          repair_order_id?: string;
+          title?: string;
+          sku?: string | null;
+          quantity?: number;
+          vendor_id?: string | null;
+          state?: string;
+          eta?: string | null;
+          unit_cost_cents?: number | null;
+          note?: string | null;
+          created_at?: string;
+          updated_at?: string;
+          purchase_order?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "part_requests_repair_order_id_fkey";
+            columns: ["repair_order_id"];
+            isOneToOne: false;
+            referencedRelation: "repair_orders";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "part_requests_shop_id_fkey";
+            columns: ["shop_id"];
+            isOneToOne: false;
+            referencedRelation: "shops";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "part_requests_vendor_id_fkey";
+            columns: ["vendor_id"];
+            isOneToOne: false;
+            referencedRelation: "parts_vendors";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       parts_vendors: {
         Row: {
           id: string;
@@ -522,6 +868,67 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "parts_vendors_shop_id_fkey";
+            columns: ["shop_id"];
+            isOneToOne: false;
+            referencedRelation: "shops";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      payment_records: {
+        Row: {
+          id: string;
+          shop_id: string;
+          invoice_id: string;
+          kind: string;
+          amount_cents: number;
+          method: string;
+          reference: string;
+          request_id: string;
+          recorded_by: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          shop_id: string;
+          invoice_id: string;
+          kind: string;
+          amount_cents: number;
+          method: string;
+          reference: string;
+          request_id: string;
+          recorded_by: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          shop_id?: string;
+          invoice_id?: string;
+          kind?: string;
+          amount_cents?: number;
+          method?: string;
+          reference?: string;
+          request_id?: string;
+          recorded_by?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "payment_records_invoice_id_fkey";
+            columns: ["invoice_id"];
+            isOneToOne: false;
+            referencedRelation: "invoices";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "payment_records_recorded_by_fkey";
+            columns: ["recorded_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "payment_records_shop_id_fkey";
             columns: ["shop_id"];
             isOneToOne: false;
             referencedRelation: "shops";
@@ -758,6 +1165,51 @@ export type Database = {
             foreignKeyName: "ro_sequences_shop_id_fkey";
             columns: ["shop_id"];
             isOneToOne: true;
+            referencedRelation: "shops";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      service_conversations: {
+        Row: {
+          id: string;
+          shop_id: string;
+          repair_order_id: string;
+          direction: string;
+          body: string;
+          rating: number | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          shop_id: string;
+          repair_order_id: string;
+          direction: string;
+          body: string;
+          rating?: number | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          shop_id?: string;
+          repair_order_id?: string;
+          direction?: string;
+          body?: string;
+          rating?: number | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "service_conversations_repair_order_id_fkey";
+            columns: ["repair_order_id"];
+            isOneToOne: false;
+            referencedRelation: "repair_orders";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "service_conversations_shop_id_fkey";
+            columns: ["shop_id"];
+            isOneToOne: false;
             referencedRelation: "shops";
             referencedColumns: ["id"];
           },
@@ -1098,6 +1550,54 @@ export type Database = {
           },
         ];
       };
+      stock_movements: {
+        Row: {
+          id: string;
+          shop_id: string;
+          sku: string;
+          title: string;
+          quantity: number;
+          part_request_id: string | null;
+          reason: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          shop_id: string;
+          sku: string;
+          title: string;
+          quantity: number;
+          part_request_id?: string | null;
+          reason: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          shop_id?: string;
+          sku?: string;
+          title?: string;
+          quantity?: number;
+          part_request_id?: string | null;
+          reason?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "stock_movements_part_request_id_fkey";
+            columns: ["part_request_id"];
+            isOneToOne: false;
+            referencedRelation: "part_requests";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "stock_movements_shop_id_fkey";
+            columns: ["shop_id"];
+            isOneToOne: false;
+            referencedRelation: "shops";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       tenants: {
         Row: {
           id: string;
@@ -1254,6 +1754,74 @@ export type Database = {
         };
         Relationships: [];
       };
+      work_tasks: {
+        Row: {
+          id: string;
+          shop_id: string;
+          repair_order_id: string;
+          dvi_item_id: string | null;
+          title: string;
+          state: string;
+          blocker: string | null;
+          completed_by: string | null;
+          completed_at: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          shop_id: string;
+          repair_order_id: string;
+          dvi_item_id?: string | null;
+          title: string;
+          state?: string;
+          blocker?: string | null;
+          completed_by?: string | null;
+          completed_at?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          shop_id?: string;
+          repair_order_id?: string;
+          dvi_item_id?: string | null;
+          title?: string;
+          state?: string;
+          blocker?: string | null;
+          completed_by?: string | null;
+          completed_at?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "work_tasks_completed_by_fkey";
+            columns: ["completed_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "work_tasks_dvi_item_id_fkey";
+            columns: ["dvi_item_id"];
+            isOneToOne: true;
+            referencedRelation: "dvi_items";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "work_tasks_repair_order_id_fkey";
+            columns: ["repair_order_id"];
+            isOneToOne: false;
+            referencedRelation: "repair_orders";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "work_tasks_shop_id_fkey";
+            columns: ["shop_id"];
+            isOneToOne: false;
+            referencedRelation: "shops";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: {
       board_orders: {
@@ -1311,6 +1879,7 @@ export type Database = {
         };
         Returns: Json;
       };
+      available_branches: { Args: Record<PropertyKey, never>; Returns: Json };
       consume_api_rate_limit: {
         Args: {
           p_bucket: string;
@@ -1322,8 +1891,10 @@ export type Database = {
       };
       create_service_link: { Args: { p_order: string }; Returns: Json };
       current_shop_id: { Args: Record<PropertyKey, never>; Returns: string };
+      customer_services: { Args: { p_order?: string }; Returns: Json };
       dvi_revise: { Args: { p_dvi: string; p_note: string }; Returns: string };
       dvi_send: { Args: { p_dvi: string }; Returns: Json };
+      dvi_send_before_review: { Args: { p_dvi: string }; Returns: Json };
       dvi_start: { Args: { p_order: string; p_template?: string }; Returns: string };
       dvi_submit: { Args: { p_dvi: string }; Returns: undefined };
       has_permission: { Args: { _perm: string }; Returns: boolean };
@@ -1331,6 +1902,12 @@ export type Database = {
         Args: { _user_id: string; _role: Database["public"]["Enums"]["app_role"] };
         Returns: boolean;
       };
+      manage_branch: { Args: { p_name?: string; p_shop?: string }; Returns: string };
+      operations_action: {
+        Args: { p_action: string; p_order?: string; p_data?: Json };
+        Returns: Json;
+      };
+      operations_report: { Args: { p_all_branches?: boolean; p_days?: number }; Returns: Json };
       portal_authorize: {
         Args: {
           p_token: string;
@@ -1351,6 +1928,12 @@ export type Database = {
           p_ua: string;
           p_consent: string;
         };
+        Returns: Json;
+      };
+      portal_billing: { Args: { p_token: string }; Returns: Json };
+      portal_collection: { Args: { p_token: string; p_start?: string }; Returns: Json };
+      portal_conversation: {
+        Args: { p_token: string; p_body?: string; p_rating?: number };
         Returns: Json;
       };
       portal_documents: { Args: { p_token: string }; Returns: Json };
@@ -1389,6 +1972,7 @@ export type Database = {
         };
         Returns: string;
       };
+      request_replacement_link: { Args: { p_token: string; p_phone: string }; Returns: undefined };
       require_permission: { Args: { _perm: string }; Returns: string };
       revoke_service_document: { Args: { p_document: string }; Returns: undefined };
       revoke_service_links: { Args: { p_order: string }; Returns: undefined };

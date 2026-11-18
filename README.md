@@ -82,3 +82,11 @@ link still opens and the app shows a warning.
 Check-in, status transitions, and inspection sharing no longer send automatic Meta
 API notifications. No Meta credentials or template approval are required for this
 flow; existing API/webhook code is retained but is not called by these actions.
+
+## Persona workflows
+
+Work provides technician assignments, inspection/approval handoffs, parts blockers, QC, and follow-ups. Each repair order includes approved repair tasks, labor clocks, parts requests, customer questions, itemized invoices and manual payment/refund records. Schedule manages appointments and collection; Reports covers shop and branch performance; Branches creates and switches explicitly authorized shops.
+
+Customers can ask questions, see invoices, book collection and leave feedback through their service link. The `/customer` page provides verified-email vehicle/service history without creating staff access. Open inspections can queue edits/photos on the device for later conflict-safe sync.
+
+This release requires migration **0016**, the updated frontend/Node server and, for managed Cloud deployments, the updated `customer-portal` function. See [workflow release and deployment instructions](docs/implementation/persona-workflows.md). Payments remain manual records; WhatsApp remains click-to-chat.

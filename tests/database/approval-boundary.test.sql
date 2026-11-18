@@ -29,6 +29,8 @@ SELECT pg_temp.reject(format('UPDATE dvi_items SET customer_approved=true WHERE 
 INSERT INTO storage.objects(bucket_id,name) VALUES('dvi-media', :'a_shop_id' || '/dvi/photo.jpg'),('dvi-media', :'a_shop_id' || '/dvi/original.jpg');
 INSERT INTO dvi_media(shop_id,dvi_item_id,storage_key,original_storage_key,content_type,byte_size)
 VALUES (:'a_shop_id',:'a_item_id',:'a_shop_id' || '/dvi/photo.jpg',:'a_shop_id' || '/dvi/original.jpg','image/jpeg',100);
+SELECT operations_action('submit_inspection',:'a_order_id');
+SELECT operations_action('review_inspection',:'a_order_id');
 SELECT dvi_send(:'a_dvi_id')->>'token' AS token \gset a_
 SELECT pg_temp.reject(format('UPDATE dvi_items SET estimated_cost=999 WHERE id=%L', :'a_item_id'), '42501', 'direct finding write cannot bypass publication lock');
 SELECT pg_temp.reject(format('SELECT save_dvi_item(%L,%L,%L,%L,%L,999,%L,now())', :'a_dvi_id','Brakes','Front brakes','red','',:'a_item_id'), 'P0001', 'published finding RPC refuses changes');
@@ -74,6 +76,8 @@ SELECT pg_temp.assert_true((SELECT dvi_status='in_progress' FROM repair_orders W
 SELECT pg_temp.assert_true((SELECT count(*)=3 FROM dvi_items WHERE dvi_id=:'revision_dvi_id'), 'revision copies complete inspection');
 SELECT pg_temp.assert_true((SELECT count(*)=0 FROM dvi_items WHERE dvi_id=:'revision_dvi_id' AND customer_approved IS NOT NULL), 'revision never inherits consent');
 SELECT save_dvi_item(dvi_id,category,title,condition,technician_notes,125,id,updated_at) FROM dvi_items WHERE dvi_id=:'revision_dvi_id' AND condition='red';
+SELECT operations_action('submit_inspection',:'a_order_id');
+SELECT operations_action('review_inspection',:'a_order_id');
 SELECT dvi_send(:'revision_dvi_id')->>'token' AS token \gset revision_
 SELECT pg_temp.assert_true((SELECT dvi_status='in_progress' FROM repair_orders WHERE id=:'a_order_id'), 'publishing alone does not claim sharing');
 SELECT pg_temp.assert_true((SELECT currency_code='USD' FROM dvi_inspections WHERE id=:'revision_dvi_id'), 'published currency is snapshotted');

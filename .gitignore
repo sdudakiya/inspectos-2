@@ -36,3 +36,6 @@ dist-ssr
 
 # Prepared deployment artifacts
 release/
+
+# Local browser automation snapshots
+.playwright-mcp/

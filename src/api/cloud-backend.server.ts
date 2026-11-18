@@ -1,6 +1,6 @@
 /** Calls only the managed portal endpoint; no database admin key leaves Cloud. */
 export async function callCloudPortal(
-  action: "read" | "approve" | "document" | "opening" | "invite",
+  action: "read" | "approve" | "document" | "opening" | "invite" | "customer_workflow",
   data: unknown,
   request: Request,
 ) {

@@ -93,19 +93,26 @@ try {
     out += `${JSON.stringify(en.name)}: ${en.labels.map(JSON.stringify).join(" | ")};\n`;
   out += "}; CompositeTypes: Record<never, never>; }; };\n";
   await writeFile("src/integrations/supabase/types.ts", out);
-  if (process.argv.includes("--function-manifest"))
+  if (process.argv.includes("--function-manifest")) {
+    // Trigger functions are omitted from callable client types, but their
+    // implementation is part of the deployment/security contract.
+    const triggers =
+      await sql`SELECT p.proname AS name,p.prosrc AS source,pg_get_function_identity_arguments(p.oid) AS arguments FROM pg_proc p JOIN pg_type r ON r.oid=p.prorettype WHERE p.pronamespace='public'::regnamespace AND p.prokind='f' AND r.typname='trigger'`;
     await writeFile(
       "docs/implementation/database-function-hashes.json",
       JSON.stringify(
-        funcs.map((fn) => ({
-          function: fn.name,
-          arguments: fn.arguments,
-          sha256: createHash("sha256").update(fn.source).digest("hex"),
-        })),
+        [...funcs, ...triggers]
+          .sort((a, b) => a.name.localeCompare(b.name) || a.arguments.localeCompare(b.arguments))
+          .map((fn) => ({
+            function: fn.name,
+            arguments: fn.arguments,
+            sha256: createHash("sha256").update(fn.source).digest("hex"),
+          })),
         null,
         2,
       ) + "\n",
     );
+  }
   console.log(`Generated ${relations.length} relations and ${funcs.length} functions.`);
 } finally {
   await sql.end();

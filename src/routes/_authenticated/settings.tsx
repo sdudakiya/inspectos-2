@@ -1,3 +1,4 @@
+import { ActionButton } from "@/components/operations/ActionForm";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -135,6 +136,17 @@ function ShopTab() {
       )
     )
       return;
+    if (
+      !Number.isInteger(Number(flags.appointment_capacity ?? 4)) ||
+      Number(flags.appointment_capacity ?? 4) < 1 ||
+      Number(flags.appointment_capacity ?? 4) > 100 ||
+      Number(flags.opening_hour ?? 9) < 0 ||
+      Number(flags.closing_hour ?? 18) > 24 ||
+      Number(flags.opening_hour ?? 9) >= Number(flags.closing_hour ?? 18)
+    )
+      return toast.error(
+        "Use capacity 1–100 and opening hours between 0 and 24, with closing after opening",
+      );
     const e164 = phone ? toE164(phone, country as CountryCode) : null;
     if (phone && !e164) return toast.error("Enter a valid shop phone number");
     const { error } = await supabase
@@ -246,6 +258,45 @@ function ShopTab() {
       <p className="rounded-md border p-3 text-sm text-muted-foreground">
         WhatsApp updates open from an order’s Messages tab. Staff review and send each message using
         their active WhatsApp account. Delivery and read receipts are not tracked.
+      </p>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <label className="grid gap-1 text-sm">
+          Concurrent appointments
+          <input
+            className="rounded border bg-background p-2"
+            type="number"
+            min={1}
+            max={100}
+            value={Number(flags.appointment_capacity ?? 4)}
+            onChange={(e) => setFlags({ ...flags, appointment_capacity: Number(e.target.value) })}
+          />
+        </label>
+        <label className="grid gap-1 text-sm">
+          Collection opening hour (shop time)
+          <input
+            className="rounded border bg-background p-2"
+            type="number"
+            min={0}
+            max={23}
+            value={Number(flags.opening_hour ?? 9)}
+            onChange={(e) => setFlags({ ...flags, opening_hour: Number(e.target.value) })}
+          />
+        </label>
+        <label className="grid gap-1 text-sm">
+          Collection closing hour (shop time)
+          <input
+            className="rounded border bg-background p-2"
+            type="number"
+            min={1}
+            max={24}
+            value={Number(flags.closing_hour ?? 18)}
+            onChange={(e) => setFlags({ ...flags, closing_hour: Number(e.target.value) })}
+          />
+        </label>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Collection slots are offered daily during these hours for the next seven days. Starting
+        repair labor always requires customer approval and advisor acknowledgment.
       </p>
       <Button onClick={save}>Save</Button>
     </div>
@@ -803,7 +854,11 @@ function StaffTab() {
               {s.first_name} {s.last_name}{" "}
               <span className="text-muted-foreground">· {s.email}</span>
             </span>
-            <span className="label-caps">{s.role ? ROLE_LABELS[s.role as Role] : ""}</span>
+            {can("staff.manage") && s.id !== me?.userId ? (
+              <StaffRole userId={s.id} current={s.role as Role} />
+            ) : (
+              <span className="label-caps">{s.role ? ROLE_LABELS[s.role as Role] : ""}</span>
+            )}
             {can("staff.manage") && s.id !== me?.userId && (
               <Switch
                 checked={s.is_active}
@@ -829,6 +884,41 @@ function StaffTab() {
               {i.first_name} {i.last_name} · {i.email}
             </span>
             <span className="label-caps">invited · {ROLE_LABELS[i.role as Role]}</span>
+            <ActionButton action="invite_cancel" data={{ id: i.id }}>
+              Cancel invitation
+            </ActionButton>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={inviteBusy}
+              onClick={async () => {
+                setInviteBusy(true);
+                try {
+                  const result = await inviteStaff({
+                    data: {
+                      email: i.email,
+                      firstName: i.first_name,
+                      lastName: i.last_name,
+                      role: i.role as InviteRole,
+                      resend: true,
+                    },
+                  });
+                  if (!result.ok) err(result.error);
+                  else
+                    toast.success(
+                      result.data.emailed
+                        ? "Invitation resent"
+                        : "Email could not be sent — ask the team member to sign up with this email",
+                    );
+                } catch (error) {
+                  err(error);
+                } finally {
+                  setInviteBusy(false);
+                }
+              }}
+            >
+              Resend
+            </Button>
           </div>
         ))}
       </div>
@@ -893,6 +983,31 @@ function StaffTab() {
           </Button>
         </form>
       )}
+    </div>
+  );
+}
+
+function StaffRole({ userId, current }: { userId: string; current: Role }) {
+  const [role, setRole] = useState(current);
+  return (
+    <div className="flex gap-2">
+      <select
+        aria-label="Staff role"
+        className="rounded border bg-background p-1 text-sm"
+        value={role}
+        onChange={(e) => setRole(e.target.value as Role)}
+      >
+        {(["advisor", "technician", "parts_specialist", "owner", "mso_admin"] as Role[]).map(
+          (r) => (
+            <option key={r} value={r} disabled={r === "mso_admin"}>
+              {ROLE_LABELS[r]}
+            </option>
+          ),
+        )}
+      </select>
+      <ActionButton action="staff_role" data={{ userId, role }} disabled={role === current}>
+        Save role
+      </ActionButton>
     </div>
   );
 }

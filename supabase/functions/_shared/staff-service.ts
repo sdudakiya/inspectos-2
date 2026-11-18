@@ -25,6 +25,7 @@ const inviteInput = z.object({
   firstName: z.string().max(100),
   lastName: z.string().max(100),
   role: z.enum(["owner", "advisor", "technician", "parts_specialist"]),
+  resend: z.boolean().optional(),
 });
 
 export async function recordOpening(
@@ -113,16 +114,31 @@ export async function invite(
   const data = inviteInput.parse(input);
   const shopId = await shopOf(context.supabase, context.userId);
   if (!shopId) return { ok: false, error: { message: "UNAUTHENTICATED" } };
-  // RLS only allows this insert for people with staff.manage in their own shop.
-  const { error } = await context.supabase.from("staff_invites").insert({
-    shop_id: shopId,
-    email: data.email.toLowerCase(),
-    first_name: data.firstName,
-    last_name: data.lastName,
-    role: data.role,
-    invited_by: context.userId,
+  const { data: allowed, error: permissionError } = await context.supabase.rpc("has_permission", {
+    _perm: "staff.manage",
   });
-  if (error) return fail(error);
+  if (permissionError) return fail(permissionError);
+  if (!allowed) return { ok: false, error: { message: "FORBIDDEN" } };
+  if (data.resend) {
+    const { data: existing, error } = await context.supabase
+      .from("staff_invites")
+      .select("id")
+      .eq("shop_id", shopId)
+      .eq("email", data.email.toLowerCase())
+      .maybeSingle();
+    if (error) return fail(error);
+    if (!existing) return { ok: false, error: { message: "NOT_FOUND" } };
+  } else {
+    const { error } = await context.supabase.from("staff_invites").insert({
+      shop_id: shopId,
+      email: data.email.toLowerCase(),
+      first_name: data.firstName,
+      last_name: data.lastName,
+      role: data.role,
+      invited_by: context.userId,
+    });
+    if (error) return fail(error);
+  }
   const { error: invErr } = await supabaseAdmin.auth.admin.inviteUserByEmail(data.email, {
     redirectTo: `${origin}/reset-password`,
     data: { first_name: data.firstName, last_name: data.lastName },

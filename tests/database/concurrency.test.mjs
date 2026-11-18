@@ -49,6 +49,8 @@ try {
   const publish = publisher.begin(async (tx) => {
     await auth(tx);
     await tx.unsafe("SET LOCAL application_name='claritauto_publish_test'");
+    await tx`SELECT operations_action('submit_inspection',${fixture.order})`;
+    await tx`SELECT operations_action('review_inspection',${fixture.order})`;
     const [{ result }] = await tx`SELECT dvi_send(${fixture.dvi}) AS result`;
     return result;
   });
@@ -98,6 +100,45 @@ try {
     await db`SELECT count(*)::int AS count FROM audit_events WHERE repair_order_id=${fixture.order} AND event_type='DVI_APPROVED'`;
   assert.equal(count, 1);
   console.log("PASS: concurrent approvals yield exactly one receipt and one audit event");
+
+  const billing = await db.begin(async (tx) => {
+    await auth(tx);
+    await tx`SELECT operations_action('invoice',${fixture.order},'{"number":"CONCURRENT-1","lines":[{"description":"Repair","quantity":1,"unitCents":10000}],"taxCents":0,"note":"Concurrent payment test"}')`;
+    return (await tx`SELECT id FROM invoices WHERE repair_order_id=${fixture.order}`)[0].id;
+  });
+  const pay = (client) =>
+    client.begin(async (tx) => {
+      await auth(tx);
+      return await tx`SELECT operations_action('payment',${fixture.order},jsonb_build_object('invoiceId',${billing}::uuid,'amountCents',10000,'method','cash','reference','Concurrent receipt','requestId',gen_random_uuid()))`;
+    });
+  const paymentResults = await Promise.allSettled([pay(writer), pay(publisher)]);
+  assert.equal(
+    paymentResults.filter((r) => r.status === "fulfilled").length,
+    1,
+    JSON.stringify(
+      paymentResults.map((r) =>
+        r.status === "rejected" ? { message: r.reason.message, detail: r.reason.detail } : r.status,
+      ),
+    ),
+  );
+  console.log("PASS: concurrent payments serialize on the invoice balance");
+  await db`UPDATE shops SET feature_flags=feature_flags||'{"appointment_capacity":1}' WHERE id=${shop}`;
+  const book = (client) =>
+    client.begin(async (tx) => {
+      await auth(tx);
+      return await tx`SELECT operations_action('appointment',NULL,jsonb_build_object('title','Concurrent visit','phone','+14155552671','kind','service','startsAt',current_date+interval '5 days 10 hours','endsAt',current_date+interval '5 days 11 hours'))`;
+    });
+  const bookingResults = await Promise.allSettled([book(writer), book(publisher)]);
+  assert.equal(
+    bookingResults.filter((r) => r.status === "fulfilled").length,
+    1,
+    JSON.stringify(
+      bookingResults.map((r) =>
+        r.status === "rejected" ? { message: r.reason.message, detail: r.reason.detail } : r.status,
+      ),
+    ),
+  );
+  console.log("PASS: concurrent appointments serialize on shop capacity");
 } finally {
   await Promise.all([db.end(), writer.end(), publisher.end()]);
 }

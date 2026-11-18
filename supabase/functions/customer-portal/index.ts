@@ -1,3 +1,4 @@
+import { customerWorkflow } from "../_shared/customer-workflows.ts";
 import { recordOpening, invite, uploadDocument } from "../_shared/staff-service.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.118.0";
 import { readPortal, approvePortal } from "../_shared/portal-service.ts";
@@ -70,6 +71,20 @@ Deno.serve(async (request: Request) => {
         return respond({ error: "Invalid application origin" }, 503);
       return respond(await invite(data, context, admin, origin.origin));
     }
+    if (action === "customer_workflow")
+      return respond(
+        await customerWorkflow(
+          data,
+          (name, args) => admin.rpc(name, args),
+          (token) =>
+            rateLimit({
+              bucket: "portal_workflow",
+              subject: token,
+              windowSeconds: 3600,
+              maxRequests: 60,
+            }),
+        ),
+      );
     if (action === "read") return respond(await readPortal(data, request, admin, rateLimit));
     if (action === "approve") return respond(await approvePortal(data, request, admin, rateLimit));
     return respond({ error: "Unknown action" }, 400);
