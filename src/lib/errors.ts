@@ -25,30 +25,12 @@ const FRIENDLY: Record<string, string> = {
   FORBIDDEN: "You don't have permission to do that.",
   PORTAL_LINK_INVALID: "This link is not valid or has expired.",
   PORTAL_ALREADY_AUTHORIZED: "This inspection has already been authorized.",
-  APPOINTMENT_DURATION_EXCEEDED:
-    "Appointments cannot exceed 12 hours. For multi-day visits, check in the vehicle on the Board.",
 };
 
 /** Parses errors raised by database functions: message = CODE, details = text, hint = JSON extras. */
 export function parseAppError(err: unknown): AppErrorInfo {
   const e = (err ?? {}) as { message?: string; details?: string; hint?: string };
   const raw = e.message ?? "Something went wrong";
-
-  // Check for Postgres constraint violations
-  if (raw.includes("appointments_check")) {
-    return {
-      code: "APPOINTMENT_DURATION_EXCEEDED",
-      message:
-        "Appointments cannot exceed 12 hours (same-day slot). For multi-day vehicle visits, please check in the vehicle as a Repair Order on the Board.",
-    };
-  }
-  if (raw.includes("violates check constraint")) {
-    return {
-      code: "VALIDATION_FAILED",
-      message: e.details ?? "The submitted information did not pass validation requirements.",
-    };
-  }
-
   const code = /^[A-Z_]+$/.test(raw) ? raw : "INTERNAL";
   let extra: Record<string, unknown> = {};
   if (e.hint) {
