@@ -334,13 +334,23 @@ function OrderPage() {
             value={order.service_advisor_id ?? "none"}
             disabled={!can("ro.transition")}
             onValueChange={async (v) => {
-              const res = await assignAdvisor({
-                data: {
-                  orderId: order.id!,
-                  advisorId: v === "none" ? null : v,
-                },
-              });
-              if (!res.ok) return toast.error(parseAppError(res.error).message);
+              const advisorId = v === "none" ? null : v;
+              // 1. Try direct RPC first (SECURITY DEFINER, no serverless service-role secret needed)
+              const { error: rpcError } = await supabase.rpc("assign_advisor" as never, {
+                p_order: order.id!,
+                p_advisor: advisorId,
+              } as never);
+
+              if (rpcError) {
+                // 2. Fallback to server function
+                const res = await assignAdvisor({
+                  data: {
+                    orderId: order.id!,
+                    advisorId,
+                  },
+                });
+                if (!res.ok) return toast.error(parseAppError(res.error).message);
+              }
               qc.invalidateQueries({ queryKey: ["order", orderId] });
               qc.invalidateQueries({ queryKey: ["board"] });
               toast.success("Service advisor updated");

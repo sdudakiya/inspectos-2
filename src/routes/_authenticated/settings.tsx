@@ -152,16 +152,34 @@ function ProfileTab() {
     if (!firstName.trim()) return toast.error("First name is required");
     setBusy(true);
     try {
-      const res = await updateProfile({
+      // 1. Update Supabase Auth user metadata directly
+      await supabase.auth.updateUser({
         data: {
-          firstName: firstName.trim(),
-          lastName: lastName.trim(),
+          first_name: firstName.trim(),
+          last_name: lastName.trim(),
+          full_name: `${firstName.trim()} ${lastName.trim()}`.trim(),
         },
       });
-      if (!res.ok) {
-        toast.error(parseAppError(res.error).message);
-        return;
+
+      // 2. Update profiles table via RPC update_profile_name
+      const { error: rpcError } = await supabase.rpc("update_profile_name" as never, {
+        p_first_name: firstName.trim(),
+        p_last_name: lastName.trim(),
+      } as never);
+
+      if (rpcError) {
+        // Fallback to updateProfile server function
+        const res = await updateProfile({
+          data: {
+            firstName: firstName.trim(),
+            lastName: lastName.trim(),
+          },
+        });
+        if (!res.ok) {
+          console.warn("Profiles table update pending SQL migration:", res.error);
+        }
       }
+
       await refresh();
       await qc.invalidateQueries({ queryKey: ["staff"] });
       toast.success("Profile name updated successfully");

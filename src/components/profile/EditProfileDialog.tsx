@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth-context";
+import { supabase } from "@/integrations/supabase/client";
 import { updateProfile } from "@/api/shop.functions";
 import { parseAppError } from "@/lib/errors";
 import { ROLE_LABELS, type Role } from "@/lib/permissions";
@@ -51,16 +52,42 @@ export function EditProfileDialog({
     }
     setBusy(true);
     try {
-      const res = await updateProfile({
+      const cleanFirst = firstName.trim();
+      const cleanLast = lastName.trim();
+      const fullName = `${cleanFirst} ${cleanLast}`.trim();
+
+      // 1. Update auth metadata directly with active session credentials (never requires service role)
+      const { error: authError } = await supabase.auth.updateUser({
         data: {
-          firstName: firstName.trim(),
-          lastName: lastName.trim(),
+          first_name: cleanFirst,
+          last_name: cleanLast,
+          full_name: fullName,
         },
       });
-      if (!res.ok) {
-        toast.error(parseAppError(res.error).message);
-        return;
+      if (authError) {
+        console.warn("auth.updateUser warning:", authError);
       }
+
+      // 2. Update database profile via SECURITY DEFINER RPC
+      const { error: rpcError } = await supabase.rpc("update_profile_name" as never, {
+        p_first_name: cleanFirst,
+        p_last_name: cleanLast,
+      } as never);
+
+      // 3. Fallback to server function if RPC not yet created in remote database
+      if (rpcError) {
+        const res = await updateProfile({
+          data: {
+            firstName: cleanFirst,
+            lastName: cleanLast,
+          },
+        });
+        if (!res.ok) {
+          toast.error(parseAppError(res.error).message);
+          return;
+        }
+      }
+
       await refresh();
       await qc.invalidateQueries({ queryKey: ["staff"] });
       toast.success("Profile name updated successfully");

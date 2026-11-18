@@ -31,8 +31,8 @@ async function loadMe(session: Session | null): Promise<Me | null> {
   return {
     userId: uid,
     email: profile?.email ?? session.user.email ?? "",
-    firstName: profile?.first_name ?? "",
-    lastName: profile?.last_name ?? "",
+    firstName: profile?.first_name || (session.user.user_metadata?.first_name ?? ""),
+    lastName: profile?.last_name || (session.user.user_metadata?.last_name ?? ""),
     role: (role?.role as Role) ?? null,
     shop,
   };

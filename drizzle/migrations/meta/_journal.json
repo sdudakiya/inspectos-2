@@ -120,6 +120,13 @@
       "when": 1794975175665,
       "tag": "0016_persona_workflows",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1794993000000,
+      "tag": "0017_profile_name_and_advisor",
+      "breakpoints": true
     }
   ]
 }

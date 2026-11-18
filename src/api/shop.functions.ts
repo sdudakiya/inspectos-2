@@ -282,43 +282,11 @@ export const assignAdvisor = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: z.infer<typeof assignAdvisorInput>) => assignAdvisorInput.parse(d))
   .handler(async ({ data, context }): Promise<FnResult<null>> => {
-    const shopId = await shopOf(context.supabase, context.userId);
-    if (!shopId) return { ok: false, error: { message: "UNAUTHENTICATED" } };
-
-    const { data: allowed, error: permError } = await context.supabase.rpc("has_permission", {
-      _perm: "ro.transition",
-    });
-    if (permError) return fail(permError);
-    if (!allowed) return { ok: false, error: { message: "FORBIDDEN" } };
-
-    if (data.advisorId) {
-      const { data: adv, error: advErr } = await context.supabase
-        .from("profiles")
-        .select("id")
-        .eq("id", data.advisorId)
-        .eq("shop_id", shopId)
-        .eq("is_active", true)
-        .maybeSingle();
-      if (advErr) return fail(advErr);
-      if (!adv) return { ok: false, error: { message: "NOT_FOUND", details: "Advisor not found" } };
-    }
-
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error: updErr } = await supabaseAdmin
-      .from("repair_orders")
-      .update({ service_advisor_id: data.advisorId })
-      .eq("id", data.orderId)
-      .eq("shop_id", shopId);
-    if (updErr) return fail(updErr);
-
-    await supabaseAdmin.from("audit_events").insert({
-      shop_id: shopId,
-      repair_order_id: data.orderId,
-      user_id: context.userId,
-      event_type: "ADVISOR_ASSIGNED",
-      payload: { advisorId: data.advisorId },
-    });
-
+    const { error: rpcError } = await context.supabase.rpc("assign_advisor" as never, {
+      p_order: data.orderId,
+      p_advisor: data.advisorId,
+    } as never);
+    if (rpcError) return fail(rpcError);
     return { ok: true, data: null };
   });
 
@@ -331,26 +299,19 @@ export const updateProfile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: z.infer<typeof updateProfileInput>) => updateProfileInput.parse(d))
   .handler(async ({ data, context }): Promise<FnResult<{ firstName: string; lastName: string }>> => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = await supabaseAdmin
-      .from("profiles")
-      .update({
-        first_name: data.firstName,
-        last_name: data.lastName ?? "",
-      })
-      .eq("id", context.userId);
-    if (error) return fail(error);
-
-    try {
-      await supabaseAdmin.auth.admin.updateUserById(context.userId, {
-        user_metadata: {
+    const { error: rpcError } = await context.supabase.rpc("update_profile_name" as never, {
+      p_first_name: data.firstName,
+      p_last_name: data.lastName ?? "",
+    } as never);
+    if (rpcError) {
+      const { error } = await context.supabase
+        .from("profiles")
+        .update({
           first_name: data.firstName,
           last_name: data.lastName ?? "",
-          full_name: `${data.firstName} ${data.lastName ?? ""}`.trim(),
-        },
-      });
-    } catch {
-      // Non-critical if auth metadata sync is delayed
+        })
+        .eq("id", context.userId);
+      if (error) return fail(error);
     }
 
     return { ok: true, data: { firstName: data.firstName, lastName: data.lastName ?? "" } };
