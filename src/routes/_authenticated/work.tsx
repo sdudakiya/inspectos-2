@@ -3,6 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useAuth } from "@/lib/auth-context";
+import { supabase } from "@/integrations/supabase/client";
 import {
   boardQuery,
   customerLabel,
@@ -14,25 +15,11 @@ import {
 } from "@/lib/shop-data";
 import { operationsQuery } from "@/lib/operations";
 import { ActionButton, Field, Panel, inputClass } from "@/components/operations/ActionForm";
-import { Skeleton } from "@/components/ui/skeleton";
-import {
-  ArrowRight,
-  CheckCircle2,
-  Clock,
-  Layers,
-  MessageSquare,
-  Package,
-  Plus,
-  RefreshCw,
-  Wrench,
-} from "lucide-react";
-import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/work")({
   head: () => ({ meta: [{ title: "Work queues — ClaritAuto" }] }),
   component: Work,
 });
-
 function Work() {
   const { me, can } = useAuth();
   const [selectedQueue, setQueue] = useState<string | null>(null);
@@ -41,7 +28,6 @@ function Work() {
     (me?.role === "technician" ? "mine" : me?.role === "parts_specialist" ? "parts" : "handoffs");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
-
   const orders = useQuery(boardQuery);
   const statuses = useQuery(statusesQuery);
   const tasks = useQuery(operationsQuery("work_tasks", me?.shop?.id));
@@ -53,7 +39,6 @@ function Work() {
     operationsQuery("service_conversations", can("messages.send") ? me?.shop?.id : undefined),
   );
   const drafts = useQuery(operationsQuery("dvi_inspections", me?.shop?.id));
-
   const historical = useQuery({
     queryKey: ["board", "followup-records"],
     enabled: ["followups", "questions"].includes(queue) && can("messages.send"),
@@ -66,7 +51,6 @@ function Work() {
       }
     },
   });
-
   const qs = [
     orders,
     statuses,
@@ -76,28 +60,22 @@ function Work() {
     ...(["followups", "questions"].includes(queue) ? [historical] : []),
     ...(can("messages.send") ? [followups, conversations] : []),
   ];
-
   const active =
     orders.data?.filter(
       (o) => !statuses.data?.find((s) => s.id === o.current_status_id)?.is_terminal,
     ) ?? [];
-
   const latest = (id: string) =>
     drafts.data?.filter((d) => d.repair_order_id === id).sort((a, b) => b.version - a.version)[0];
-
   const openParts = (id: string) =>
     parts.data?.filter(
       (p) => p.repair_order_id === id && !["received", "returned", "cancelled"].includes(p.state),
     ) ?? [];
-
   const waiting = (id: string) =>
     followups.data?.filter((f) => f.repair_order_id === id && !f.completed_at) ?? [];
-
   const lastQuestion = (id: string) =>
     conversations.data
       ?.filter((m) => m.repair_order_id === id)
       .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
-
   const visible = (
     ["followups", "questions"].includes(queue) ? (historical.data ?? []) : active
   ).filter((o) =>
@@ -116,207 +94,132 @@ function Work() {
                 (!!latest(o.id!)?.customer_authorized_at &&
                   !latest(o.id!)?.advisor_acknowledged_at),
   );
-
-  const QUEUES = [
-    { id: "mine", label: "My Assigned Work", icon: Wrench },
-    { id: "handoffs", label: "Inspections & Approvals", icon: CheckCircle2 },
-    { id: "parts", label: "Parts Blockers", icon: Package },
-    { id: "qc", label: "QC Pending", icon: Layers },
-    ...(can("messages.send")
-      ? [
-          { id: "followups", label: "Follow-ups", icon: Clock },
-          { id: "questions", label: "Customer Inquiries", icon: MessageSquare },
-        ]
-      : []),
-  ];
-
   return (
-    <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6 pb-20 animate-fade-in">
-      {/* ── Page Header ── */}
+    <div className="mx-auto max-w-6xl space-y-6 p-5">
       <div>
-        <p className="label-caps text-primary">Floor Dispatch & Coordination</p>
-        <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-          Work Queues
-        </h1>
-        <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed">
-          Actionable task streams for technicians, service advisors, and parts specialists.
+        <p className="label-caps text-primary">Workshop operations</p>
+        <h1 className="mt-1 text-3xl font-bold">Work queues</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Every handoff has a next action. Open a service record to update work, parts, QC or
+          follow-ups.
         </p>
       </div>
-
-      {/* ── Queue Selection (Segmented Pills) ── */}
-      <div className="overflow-x-auto pb-1 scrollbar-none">
-        <div className="flex items-center gap-1.5 rounded-2xl border border-border/60 bg-card/40 p-1.5 w-max min-w-full sm:min-w-0">
-          {QUEUES.map((q) => {
-            const active = queue === q.id;
-            const Icon = q.icon;
-            return (
-              <button
-                key={q.id}
-                onClick={() => setQueue(q.id)}
-                aria-pressed={active}
-                className={cn(
-                  "flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all shrink-0 active:scale-95",
-                  active
-                    ? "bg-primary text-primary-foreground shadow-glow-primary/30"
-                    : "text-muted-foreground hover:bg-card/70 hover:text-foreground",
-                )}
-              >
-                <Icon className="h-3.5 w-3.5" />
-                <span>{q.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* ── Error Banner ── */}
-      {qs.some((q) => q.isError) && (
-        <div role="alert" className="flex items-center justify-between gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 p-3.5 text-xs text-destructive">
-          <span>Some queue items could not be refreshed.</span>
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Work queue">
+        {[
+          { id: "mine", label: "My assigned work" },
+          { id: "handoffs", label: "Inspection & approvals" },
+          { id: "parts", label: "Parts blockers" },
+          { id: "qc", label: "QC pending" },
+          ...(can("messages.send")
+            ? [
+                { id: "followups", label: "Follow-ups" },
+                { id: "questions", label: "Questions & feedback" },
+              ]
+            : []),
+        ].map((q) => (
           <button
-            className="flex items-center gap-1 rounded-lg border border-destructive/30 px-2 py-1 font-semibold hover:bg-destructive/20"
-            onClick={() => qs.forEach((q) => void q.refetch())}
+            key={q.id}
+            className={`rounded-md border px-4 py-2 text-sm ${queue === q.id ? "bg-primary text-primary-foreground" : "bg-card"}`}
+            onClick={() => setQueue(q.id)}
+            aria-pressed={queue === q.id}
           >
-            <RefreshCw className="h-3 w-3" /> Retry
+            {q.label}
           </button>
-        </div>
+        ))}
+      </div>
+      {qs.some((q) => q.isError) && (
+        <p role="alert" className="rounded border border-destructive p-3 text-sm">
+          Some queue data could not be loaded.{" "}
+          <button className="underline" onClick={() => qs.forEach((q) => void q.refetch())}>
+            Retry
+          </button>
+        </p>
       )}
-
-      {/* ── Queue Content ── */}
       {qs.some((q) => q.isPending && q.fetchStatus !== "idle") ? (
-        <div className="space-y-3">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <Skeleton key={i} className="h-28 rounded-2xl" />
-          ))}
-        </div>
+        <p>Loading work…</p>
       ) : (
-        <div className="space-y-3">
-          <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
-            <span>{visible.length} repair order{visible.length === 1 ? "" : "s"} in queue</span>
-          </div>
-
-          <div className="space-y-2.5">
+        <>
+          <p className="text-sm text-muted-foreground">
+            {visible.length} service records in this queue
+          </p>
+          <ul className="divide-y rounded-lg border bg-card">
             {visible.map((o) => {
               const d = latest(o.id!);
               const work =
                 tasks.data?.filter((t) => t.repair_order_id === o.id && t.state !== "superseded") ??
                 [];
-              const doneCount = work.filter((t) => t.state === "done").length;
-              const openP = openParts(o.id!).length;
-
               return (
-                <article
-                  key={o.id}
-                  className="group flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5 rounded-2xl border border-border/50 glass p-4 shadow-glass transition-all hover:border-primary/40"
-                >
-                  <div className="space-y-1.5 flex-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs font-bold text-primary">
-                        RO #{o.ro_number}
-                      </span>
-                      <span className="font-semibold text-sm text-foreground">
-                        {customerLabel(o)}
-                      </span>
-                      {o.license_plate && (
-                        <span className="rounded bg-muted/80 px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
-                          {o.license_plate}
-                        </span>
-                      )}
-                    </div>
-
-                    <p className="text-xs text-muted-foreground font-medium">
-                      {vehicleLabel(o)}
-                    </p>
-
-                    <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
-                      <span className="rounded-md bg-accent/60 px-2 py-0.5 text-[11px] font-semibold text-foreground">
-                        {statuses.data?.find((s) => s.id === o.current_status_id)?.label ?? "—"}
-                      </span>
-
-                      {work.length > 0 && (
-                        <span className="rounded-md bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
-                          {doneCount}/{work.length} tasks done
-                        </span>
-                      )}
-
-                      {openP > 0 && (
-                        <span className="rounded-md bg-warning/15 text-warning border border-warning/30 px-2 py-0.5 text-[11px] font-medium">
-                          {openP} parts pending
-                        </span>
-                      )}
-
-                      {d?.submitted_at && !d.sent_at && (
-                        <span className="rounded-md bg-secondary/15 text-secondary border border-secondary/30 px-2 py-0.5 text-[11px] font-medium">
-                          Inspection v{d.version} ready for review
-                        </span>
-                      )}
-
-                      {d?.customer_authorized_at && !d.advisor_acknowledged_at && (
-                        <span className="rounded-md bg-success/15 text-success border border-success/30 px-2 py-0.5 text-[11px] font-medium">
-                          Decisions ready to acknowledge
-                        </span>
-                      )}
-                    </div>
-
-                    {queue === "questions" && lastQuestion(o.id!)?.body && (
-                      <p className="mt-2 text-xs italic text-muted-foreground bg-card/60 p-2 rounded-lg border border-border/30">
-                        "{lastQuestion(o.id!)?.body}"
-                      </p>
-                    )}
-
-                    {waiting(o.id!).map((f) => (
-                      <p key={f.id} className="mt-1 text-xs text-warning flex items-center gap-1">
-                        <Clock className="h-3 w-3" />
-                        <span>{new Date(f.due_at) < new Date() ? "Overdue" : "Due"}: {f.title}</span>
-                      </p>
-                    ))}
-                  </div>
-
-                  <div className="shrink-0 pt-2 sm:pt-0">
+                <li key={o.id} className="grid gap-3 p-4 sm:grid-cols-[1fr_auto]">
+                  <div>
                     <Link
                       to="/ro/$orderId"
                       params={{ orderId: o.id! }}
-                      className="inline-flex h-9 w-full sm:w-auto items-center justify-center gap-1.5 rounded-xl bg-card border border-border/60 px-4 text-xs font-semibold text-foreground transition-all hover:bg-primary hover:text-primary-foreground hover:border-primary shadow-xs"
+                      className="font-bold text-primary"
                     >
-                      <span>Open Record</span>
-                      <ArrowRight className="h-3.5 w-3.5" />
+                      RO #{o.ro_number} · {customerLabel(o)}
                     </Link>
+                    <p className="text-sm">{vehicleLabel(o)}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {statuses.data?.find((s) => s.id === o.current_status_id)?.label} ·{" "}
+                      {work.filter((t) => t.state === "done").length}/{work.length} repair tasks
+                      complete · {openParts(o.id!).length} open parts
+                    </p>
+                    {d?.submitted_at && !d.sent_at && (
+                      <p className="mt-1 text-sm">
+                        Inspection version {d.version} ready for advisor review
+                      </p>
+                    )}
+                    {d?.customer_authorized_at && !d.advisor_acknowledged_at && (
+                      <p className="mt-1 text-sm">
+                        Customer decisions await advisor acknowledgment
+                      </p>
+                    )}
+                    {queue === "questions" && (
+                      <p className="mt-2 text-sm">{lastQuestion(o.id!)?.body}</p>
+                    )}
+                    {waiting(o.id!).map((f) => (
+                      <p key={f.id} className="mt-1 text-sm">
+                        {new Date(f.due_at) < new Date() ? "Overdue" : "Due"}{" "}
+                        {new Date(f.due_at).toLocaleString()} · {f.title}
+                      </p>
+                    ))}
                   </div>
-                </article>
+                  <Link
+                    to="/ro/$orderId"
+                    params={{ orderId: o.id! }}
+                    className="self-center text-sm font-medium underline"
+                  >
+                    Open service record
+                  </Link>
+                </li>
               );
             })}
-          </div>
-
+          </ul>
           {!visible.length && !qs.some((q) => q.isError) && (
-            <div className="rounded-2xl border border-dashed border-border/60 glass p-10 text-center text-xs text-muted-foreground">
-              No pending orders in this queue. Everything is currently dispatched or completed.
-            </div>
+            <p className="rounded border border-dashed p-8 text-center text-sm text-muted-foreground">
+              No work waiting in this queue.
+            </p>
           )}
-        </div>
+        </>
       )}
-
-      {/* ── Parts Stock & Supplier Section ── */}
       {can("parts.manage") && <StockPanel />}
-
       {can("parts.manage") && (
         <Panel
-          title="Add Parts Supplier"
-          description="Register local parts vendors and suppliers for expedited fulfillment."
+          title="Add a parts supplier"
+          description="Parts specialists can manage suppliers here without access to shop configuration."
         >
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Supplier Name">
+            <Field label="Supplier name">
               <input
                 className={inputClass}
-                placeholder="e.g. Acme Auto Parts"
                 value={name}
                 maxLength={100}
                 onChange={(e) => setName(e.target.value)}
               />
             </Field>
-            <Field label="Contact Phone">
+            <Field label="Phone">
               <input
                 className={inputClass}
-                placeholder="+1 555-0199"
                 value={phone}
                 maxLength={30}
                 onChange={(e) => setPhone(e.target.value)}
@@ -332,7 +235,7 @@ function Work() {
               setPhone("");
             }}
           >
-            Register Supplier
+            Add supplier
           </ActionButton>
         </Panel>
       )}

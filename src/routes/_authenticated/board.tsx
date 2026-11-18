@@ -1,16 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import {
-  ChevronDown,
-  ChevronRight,
-  Filter,
-  Layers,
-  Plus,
-  RefreshCw,
-  Search,
-  Sparkles,
-} from "lucide-react";
+import { Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -25,6 +16,8 @@ import {
   fetchBoardPage,
   BOARD_PAGE_SIZE,
   statusesQuery,
+  customerLabel,
+  vehicleLabel,
   type BoardOrder,
 } from "@/lib/shop-data";
 
@@ -55,13 +48,10 @@ function Board() {
   const [q, setQ] = useState("");
   const [search, setSearch] = useState("");
   const [wait, setWait] = useState<(typeof WAITS)[number]>("all");
-  const [collapsedSwimlanes, setCollapsedSwimlanes] = useState<Record<string, boolean>>({});
-
   useEffect(() => {
     const timer = setTimeout(() => setSearch(q.trim()), 250);
     return () => clearTimeout(timer);
   }, [q]);
-
   const inbox = useQuery({ ...approvalInboxQuery, enabled: can("dvi.send") });
   const statusesResult = useQuery(statusesQuery);
   const ordersResult = useInfiniteQuery({
@@ -85,129 +75,82 @@ function Board() {
 
   const byStatus = useMemo(() => {
     const m = new Map<string, BoardOrder[]>();
-    for (const o of orders) {
-      if (o.current_status_id) {
-        m.set(o.current_status_id, [...(m.get(o.current_status_id) ?? []), o]);
-      }
-    }
+    for (const o of orders)
+      m.set(o.current_status_id!, [...(m.get(o.current_status_id!) ?? []), o]);
     return m;
   }, [orders]);
   const bayById = useMemo(() => new Map(bays.map((b) => [b.id, b])), [bays]);
 
-  const totalMatching = ordersResult.data?.pages[0]?.total ?? 0;
-
-  const toggleSwimlane = (statusId: string) => {
-    setCollapsedSwimlanes((prev) => ({
-      ...prev,
-      [statusId]: !prev[statusId],
-    }));
-  };
-
   return (
-    <div className="flex h-full min-h-0 flex-col animate-fade-in">
-      {/* ── Control bar ─────────────────────────────────── */}
-      <div className="shrink-0 border-b border-border/60 bg-sidebar/50 px-4 py-3 backdrop-blur-md">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="font-display text-xl font-bold tracking-tight text-foreground lg:text-2xl">
-                  Live Board
-                </h1>
-                <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 font-mono text-xs font-semibold text-primary">
-                  {totalMatching} active
-                </span>
-              </div>
-              <p className="hidden text-xs text-muted-foreground sm:block">
-                {orders.length} vehicles loaded · Realtime floor sync active
-              </p>
-            </div>
-
-            {can("ro.create") && (
-              <Button
-                onClick={() => setAdding(true)}
-                className="hidden sm:inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground shadow-glow-primary transition-all active:scale-95"
-              >
-                <Plus className="h-4 w-4" />
-                Check in
-              </Button>
-            )}
-          </div>
-
-          {/* Search & Wait Type filters */}
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <div className="relative w-full sm:w-64">
-              <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                className="h-9 rounded-lg border-border/60 bg-card/60 pl-8 text-xs placeholder:text-muted-foreground/70 focus-visible:ring-1 focus-visible:ring-primary"
-                placeholder="RO #, customer, plate, phone…"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-              />
-            </div>
-
-            {/* Horizontally scrolling pill filters */}
-            <div className="flex items-center gap-1 overflow-x-auto pb-0.5 sm:pb-0 scrollbar-none">
-              {WAITS.map((w) => {
-                const active = wait === w;
-                return (
-                  <button
-                    key={w}
-                    onClick={() => setWait(w)}
-                    className={cn(
-                      "shrink-0 rounded-full px-3 py-1 text-xs font-medium capitalize transition-all active:scale-95",
-                      active
-                        ? "bg-primary text-primary-foreground shadow-glow-primary/40"
-                        : "border border-border/50 bg-card/40 text-muted-foreground hover:bg-card hover:text-foreground",
-                    )}
-                  >
-                    {w === "dropoff" ? "Drop-off" : w}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex flex-wrap items-center gap-3 border-b px-4 py-3">
+        <h1 className="mr-2 text-2xl font-bold">Live board</h1>
+        <span className="font-mono text-sm text-muted-foreground">
+          {ordersResult.data?.pages[0]?.total ?? 0} matching · {orders.length} loaded
+        </span>
+        <div className="relative ml-4 w-64">
+          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Input
+            className="pl-8"
+            placeholder="RO, name, plate, phone…"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
         </div>
+        <div className="flex gap-1">
+          {WAITS.map((w) => (
+            <button
+              key={w}
+              onClick={() => setWait(w)}
+              className={cn(
+                "rounded px-2.5 py-1 text-xs capitalize transition-colors",
+                wait === w
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-secondary text-secondary-foreground hover:bg-accent",
+              )}
+            >
+              {w === "dropoff" ? "drop-off" : w}
+            </button>
+          ))}
+        </div>
+        <Link to="/history" className="text-sm text-primary underline">
+          Search all records
+        </Link>
+        {can("ro.create") && (
+          <Button className="ml-auto" onClick={() => setAdding(true)}>
+            <Plus /> Check in
+          </Button>
+        )}
       </div>
 
-      {/* ── Approval notification banner ────────────────── */}
       {!!inbox.data?.count && (
-        <div className="shrink-0 border-b border-secondary/30 bg-secondary/10 px-4 py-2.5 text-xs">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-secondary">
-              <Sparkles className="h-4 w-4 shrink-0" />
-              <span className="font-semibold">
-                {inbox.data.count} customer decision{inbox.data.count === 1 ? "" : "s"} ready for review
-              </span>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {inbox.data.items.slice(0, 4).map((item) => (
-                <Link
-                  key={item.id}
-                  to="/ro/$orderId"
-                  params={{ orderId: item.repair_order_id }}
-                  search={{ inspectionId: item.id }}
-                  className="rounded-md border border-secondary/40 bg-secondary/20 px-2 py-0.5 font-medium text-foreground transition-colors hover:bg-secondary/30"
-                >
-                  RO #{item.repair_order_id.slice(0, 6)} (v{item.version})
-                </Link>
-              ))}
-            </div>
-          </div>
+        <div className="flex flex-wrap items-center gap-3 border-b bg-primary/10 px-4 py-3 text-sm">
+          <strong>
+            {inbox.data.count} customer approval{inbox.data.count === 1 ? "" : "s"} awaiting review
+          </strong>
+          {inbox.data.items.slice(0, 5).map((item) => (
+            <Link
+              className="text-primary underline"
+              key={item.id}
+              to="/ro/$orderId"
+              params={{ orderId: item.repair_order_id }}
+              search={{ inspectionId: item.id }}
+            >
+              Review version {item.version}
+            </Link>
+          ))}
+          {inbox.data.count > 5 && <span>More appear as you acknowledge these approvals.</span>}
         </div>
       )}
-
-      {/* ── Load error banner ───────────────────────────── */}
       {loadError && (
         <div
           role="alert"
-          className="flex shrink-0 items-center justify-between gap-3 border-b border-destructive/40 bg-destructive/10 px-4 py-2 text-xs text-destructive"
+          className="flex items-center justify-between gap-3 border-b border-destructive/40 bg-destructive/10 px-4 py-2 text-sm"
         >
-          <span>Could not sync with shop floor. Some orders may be temporarily unavailable.</span>
+          <span>Could not load shop data. The board may be incomplete.</span>
           <Button
             size="sm"
             variant="secondary"
-            className="h-7 text-xs"
             onClick={() =>
               void Promise.all([
                 statusesResult.refetch(),
@@ -216,116 +159,76 @@ function Board() {
               ])
             }
           >
-            <RefreshCw className="mr-1 h-3 w-3" />
             Retry
           </Button>
         </div>
       )}
 
-      {/* ── Kanban Columns / Responsive View ────────────── */}
-      <div className="flex-1 min-h-0 overflow-auto p-3 sm:p-4">
+      <div className="flex flex-1 gap-3 overflow-x-auto p-4">
         {ls || lo ? (
-          <div className="flex gap-4">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <div
-                key={i}
-                className="flex w-72 shrink-0 flex-col gap-3 rounded-2xl border border-border/40 bg-card/30 p-3"
-              >
-                <Skeleton className="h-8 w-full rounded-lg" />
-                <Skeleton className="h-28 w-full rounded-xl" />
-                <Skeleton className="h-28 w-full rounded-xl" />
-              </div>
-            ))}
-          </div>
+          Array.from({ length: 5 }).map((_, i) => (
+            <Skeleton key={i} className="h-full w-72 shrink-0" />
+          ))
         ) : loadError && !statuses.length ? (
-          <div className="flex h-64 flex-col items-center justify-center text-center">
-            <p role="alert" className="text-sm font-medium text-destructive">
-              Status columns could not be loaded.
-            </p>
-          </div>
+          <p role="alert" className="text-sm text-destructive">
+            Status columns could not be loaded.
+          </p>
         ) : (
-          <div className="flex flex-col lg:flex-row lg:items-start gap-4 pb-12 lg:pb-0">
-            {statuses.map((s) => {
-              const list = byStatus.get(s.id) ?? [];
-              const isCollapsed = !!collapsedSwimlanes[s.id];
-
-              return (
-                <section
-                  key={s.id}
-                  className="flex w-full lg:w-80 shrink-0 flex-col rounded-2xl border border-border/50 glass shadow-glass overflow-hidden transition-all duration-200"
-                >
-                  {/* Column Header */}
-                  <header
-                    onClick={() => toggleSwimlane(s.id)}
-                    className="flex cursor-pointer lg:cursor-default items-center gap-2.5 border-b border-border/40 bg-surface/80 px-3.5 py-3 select-none"
-                  >
-                    <span
-                      className="h-3 w-3 shrink-0 rounded-full shadow-sm"
-                      style={{ backgroundColor: s.color_hex || "var(--primary)" }}
+          statuses.map((s) => {
+            const list = byStatus.get(s.id) ?? [];
+            return (
+              <section key={s.id} className="flex w-72 shrink-0 flex-col rounded-lg bg-surface">
+                <header className="flex items-center gap-2 border-b px-3 py-2.5">
+                  <span
+                    className="h-2.5 w-2.5 rounded-full"
+                    style={{ backgroundColor: s.color_hex }}
+                  />
+                  <h2 className="flex-1 truncate text-base font-semibold uppercase tracking-wide">
+                    {s.label}
+                  </h2>
+                  <span className="font-mono text-sm text-muted-foreground">{list.length}</span>
+                </header>
+                <div className="flex-1 space-y-2 overflow-y-auto p-2">
+                  {list.map((o) => (
+                    <OrderCard
+                      key={o.id}
+                      order={o}
+                      bay={o.bay_id ? bayById.get(o.bay_id) : undefined}
+                      onMove={setMoving}
+                      canMove={can("ro.transition")}
                     />
-                    <h2 className="flex-1 font-display text-sm font-bold uppercase tracking-wider text-foreground">
-                      {s.label}
-                    </h2>
-                    <span className="rounded-full bg-accent px-2 py-0.5 font-mono text-xs font-semibold text-muted-foreground">
-                      {list.length}
-                    </span>
-
-                    {/* Mobile toggle arrow */}
-                    <span className="text-muted-foreground lg:hidden">
-                      {isCollapsed ? (
-                        <ChevronRight className="h-4 w-4" />
-                      ) : (
-                        <ChevronDown className="h-4 w-4" />
-                      )}
-                    </span>
-                  </header>
-
-                  {/* Card Container (collapsible on mobile, always visible on desktop) */}
-                  <div
-                    className={cn(
-                      "flex-1 space-y-2.5 p-2.5 overflow-y-auto max-h-[calc(100vh-210px)] scrollbar-thin",
-                      isCollapsed && "hidden lg:block",
-                    )}
-                  >
-                    {list.map((o) => (
-                      <OrderCard
-                        key={o.id}
-                        order={o}
-                        bay={o.bay_id ? bayById.get(o.bay_id) : undefined}
-                        onMove={setMoving}
-                        canMove={can("ro.transition")}
-                      />
-                    ))}
-
-                    {!list.length && (
-                      <div className="rounded-xl border border-dashed border-border/40 p-6 text-center text-xs text-muted-foreground/70">
-                        No vehicles in {s.label}
-                      </div>
-                    )}
-                  </div>
-                </section>
-              );
-            })}
-
-            {/* Next page loader */}
-            {ordersResult.hasNextPage && (
-              <div className="flex shrink-0 items-center justify-center p-4">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={ordersResult.isFetchingNextPage}
-                  onClick={() => void ordersResult.fetchNextPage()}
-                  className="rounded-xl border border-border/60 text-xs font-semibold"
-                >
-                  {ordersResult.isFetchingNextPage ? "Loading..." : "Load more orders"}
-                </Button>
-              </div>
-            )}
-          </div>
+                  ))}
+                  {!list.length && (
+                    <p className="px-1 py-6 text-center text-xs text-muted-foreground">
+                      No vehicles
+                    </p>
+                  )}
+                </div>
+              </section>
+            );
+          })
+        )}
+        {ordersResult.isFetchNextPageError && (
+          <p role="alert" className="w-64 shrink-0 self-start text-sm text-destructive">
+            Could not load more orders.
+          </p>
+        )}
+        {ordersResult.hasNextPage && (
+          <Button
+            className="h-fit shrink-0"
+            variant="secondary"
+            disabled={ordersResult.isFetchingNextPage}
+            onClick={() => void ordersResult.fetchNextPage()}
+          >
+            {ordersResult.isFetchingNextPage
+              ? "Loading…"
+              : ordersResult.isFetchNextPageError
+                ? "Retry loading more"
+                : "Load more orders"}
+          </Button>
         )}
       </div>
 
-      {/* Floating Dialogs */}
       <TransitionDialog order={moving} onClose={() => setMoving(null)} />
       <QuickAddDialog open={adding} onClose={() => setAdding(false)} />
     </div>

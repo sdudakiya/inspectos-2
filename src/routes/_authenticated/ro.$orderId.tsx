@@ -7,24 +7,7 @@ import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-quer
 import { z } from "zod";
 import { useState } from "react";
 import { toast } from "sonner";
-import {
-  Archive,
-  ArrowLeft,
-  ArrowRight,
-  Car,
-  CheckCircle2,
-  Clock,
-  FileText,
-  History,
-  Layers,
-  MessageSquare,
-  Package,
-  Phone,
-  Receipt,
-  User,
-  Warehouse,
-  Wrench,
-} from "lucide-react";
+import { Archive, ArrowLeft, ArrowRight } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -35,7 +18,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { TransitionDialog } from "@/components/board/TransitionDialog";
 import { InspectionPanel } from "@/components/ro/InspectionPanel";
 import { DocumentsPanel } from "@/components/ro/DocumentsPanel";
@@ -55,7 +37,6 @@ import {
   customerLabel,
   vehicleLabel,
 } from "@/lib/shop-data";
-import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/ro/$orderId")({
   validateSearch: (search) =>
@@ -84,18 +65,15 @@ function OrderPage() {
   const { inspectionId } = Route.useSearch();
   const [pendingEdits, setPendingEdits] = useState(false);
   const [tab, setTab] = useState("inspection");
-
   useBlocker({
     shouldBlockFn: () =>
       pendingEdits && !confirm("Leave this order and discard unsaved changes or pending uploads?"),
     enableBeforeUnload: pendingEdits,
   });
-
   const { can } = useAuth();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const now = useNow();
-
   const orderResult = useQuery(orderQuery(orderId));
   const statusesResult = useQuery(statusesQuery);
   const baysResult = useQuery(baysQuery);
@@ -107,7 +85,6 @@ function OrderPage() {
     getNextPageParam: (lastPage, pages) =>
       lastPage.length === ACTIVITY_PAGE_SIZE ? pages.length : undefined,
   });
-
   const { data: order, isLoading } = orderResult;
   const { data: statuses = [] } = statusesResult;
   const { data: bays = [] } = baysResult;
@@ -117,26 +94,12 @@ function OrderPage() {
     orderResult.isError || statusesResult.isError || baysResult.isError || staffResult.isError;
   const [moving, setMoving] = useState(false);
 
-  if (isLoading) {
-    return (
-      <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6 animate-pulse">
-        <Skeleton className="h-6 w-32 rounded-lg" />
-        <Skeleton className="h-32 w-full rounded-2xl" />
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-16 rounded-xl" />
-          ))}
-        </div>
-        <Skeleton className="h-96 w-full rounded-2xl" />
-      </div>
-    );
-  }
-
+  if (isLoading) return <div className="p-6 text-muted-foreground">Loading…</div>;
   if (loadError) {
     return (
       <div
         role="alert"
-        className="m-6 flex items-center justify-between gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 p-4 text-xs text-destructive"
+        className="m-6 flex items-center justify-between gap-3 rounded-md border border-destructive/40 bg-destructive/10 p-4 text-sm"
       >
         <span>Could not load this repair order or its related shop data.</span>
         <Button
@@ -157,23 +120,15 @@ function OrderPage() {
       </div>
     );
   }
-
-  if (!order) {
+  if (!order)
     return (
-      <div className="flex h-96 flex-col items-center justify-center p-6 text-center">
-        <h2 className="font-display text-2xl font-bold">Repair order not found</h2>
-        <p className="mt-2 text-xs text-muted-foreground">
-          The requested record may have been archived or removed.
-        </p>
-        <Link
-          to="/board"
-          className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
-        >
-          <ArrowLeft className="h-4 w-4" /> Return to Board
+      <div className="p-6">
+        Repair order not found.{" "}
+        <Link to="/board" className="text-primary">
+          Back to board
         </Link>
       </div>
     );
-  }
 
   const status = statuses.find((s) => s.id === order.current_status_id);
   const statusName = (id: unknown) => statuses.find((s) => s.id === id)?.label ?? "—";
@@ -181,153 +136,70 @@ function OrderPage() {
   const techs = staff.filter((s) => s.is_active && (s.role === "technician" || s.role === "owner"));
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5 p-4 sm:p-6 pb-20 animate-fade-in">
-      {/* ── Top back link & breadcrumbs ── */}
-      <div className="flex items-center justify-between">
-        <Link
-          to="/board"
-          className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-card hover:text-foreground"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          <span>Back to Board</span>
-        </Link>
-        <span className="font-mono text-xs text-muted-foreground">
-          Updated {new Date(order.status_updated_at ?? order.created_at ?? Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-        </span>
+    <div className="mx-auto max-w-5xl p-6">
+      <Link
+        to="/board"
+        className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+      >
+        <ArrowLeft className="h-4 w-4" /> Board
+      </Link>
+      <div className="flex flex-wrap items-start gap-4">
+        <div className="flex-1">
+          <div className="font-mono text-sm font-bold text-primary">RO #{order.ro_number}</div>
+          <h1 className="text-4xl font-bold">{customerLabel(order)}</h1>
+          <p className="text-muted-foreground">
+            {vehicleLabel(order)} {order.license_plate && `· ${order.license_plate}`}{" "}
+            {order.vin && `· VIN ${order.vin}`} · {formatPhone(order.customer_phone)}
+          </p>
+          <div className="mt-2 flex gap-4 text-sm text-primary">
+            <Link to="/history" search={{ vehicleId: order.vehicle_id! }} className="underline">
+              Vehicle history
+            </Link>
+            <Link to="/history" search={{ customerId: order.customer_id! }} className="underline">
+              Customer history
+            </Link>
+          </div>
+          {order.concern && <p className="mt-2 max-w-2xl">{order.concern}</p>}
+        </div>
+        <div className="flex gap-2">
+          {can("ro.transition") && (
+            <Button onClick={() => setMoving(true)}>
+              <ArrowRight /> Move
+            </Button>
+          )}
+          {can("ro.archive") && (
+            <Button
+              variant="secondary"
+              onClick={async () => {
+                if (!confirm(`Archive RO #${order.ro_number}? It will leave the board.`)) return;
+                const { error } = await supabase.rpc("archive_order", { p_order: order.id! });
+                if (error) return toast.error(parseAppError(error).message);
+                qc.invalidateQueries({ queryKey: ["board"] });
+                navigate({ to: "/board" });
+              }}
+            >
+              <Archive /> Archive
+            </Button>
+          )}
+        </div>
       </div>
 
-      {/* ── RO Header Hero Card ── */}
-      <section className="relative overflow-hidden rounded-2xl border border-border/60 glass p-5 shadow-glass">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center rounded-md border border-primary/30 bg-primary/10 px-2.5 py-0.5 font-mono text-xs font-bold text-primary">
-                RO #{order.ro_number}
-              </span>
-              <span className="rounded-full bg-secondary/15 border border-secondary/30 px-2.5 py-0.5 text-xs font-semibold text-secondary">
-                {order.wait_type}
-              </span>
-              {order.keytag && (
-                <span className="rounded-full bg-muted/70 px-2 py-0.5 font-mono text-xs text-muted-foreground">
-                  Key: {order.keytag}
-                </span>
-              )}
-            </div>
-
-            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-              {customerLabel(order)}
-            </h1>
-
-            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-              <span className="font-semibold text-foreground">{vehicleLabel(order)}</span>
-              {order.license_plate && (
-                <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground/90">
-                  {order.license_plate}
-                </span>
-              )}
-              {order.vin && <span className="font-mono">· VIN {order.vin}</span>}
-              <span>· {formatPhone(order.customer_phone)}</span>
-            </div>
-
-            {/* Quick history links */}
-            <div className="flex flex-wrap gap-3 pt-1 text-xs text-primary">
-              <Link
-                to="/history"
-                search={{ vehicleId: order.vehicle_id! }}
-                className="hover:underline flex items-center gap-1 font-medium"
-              >
-                <Car className="h-3 w-3" /> Vehicle service history
-              </Link>
-              <Link
-                to="/history"
-                search={{ customerId: order.customer_id! }}
-                className="hover:underline flex items-center gap-1 font-medium"
-              >
-                <User className="h-3 w-3" /> Customer history
-              </Link>
-            </div>
-
-            {order.concern && (
-              <div className="mt-3 rounded-xl border border-border/40 bg-card/40 p-3 text-xs leading-relaxed text-muted-foreground">
-                <span className="font-semibold text-foreground/90">Customer Concern: </span>
-                {order.concern}
-              </div>
-            )}
-          </div>
-
-          {/* Action CTAs */}
-          <div className="flex flex-wrap items-center gap-2">
-            {can("ro.transition") && (
-              <Button
-                onClick={() => setMoving(true)}
-                className="h-9 gap-1.5 rounded-xl bg-primary px-4 text-xs font-semibold text-primary-foreground shadow-glow-primary transition-all active:scale-95"
-              >
-                <span>Move Status</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Button>
-            )}
-
-            {can("ro.archive") && (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={async () => {
-                  if (!confirm(`Archive RO #${order.ro_number}? It will leave the board.`)) return;
-                  const { error } = await supabase.rpc("archive_order", { p_order: order.id! });
-                  if (error) return toast.error(parseAppError(error).message);
-                  qc.invalidateQueries({ queryKey: ["board"] });
-                  navigate({ to: "/board" });
-                }}
-                className="h-9 gap-1.5 rounded-xl border border-border/50 text-xs font-medium text-muted-foreground hover:text-foreground"
-              >
-                <Archive className="h-3.5 w-3.5" />
-                <span>Archive</span>
-              </Button>
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* ── Floor Metrics & Assignment Controls ── */}
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-        {/* Status */}
-        <Stat label="Current Status">
-          <span className="inline-flex items-center gap-1.5">
+      <div className="mt-6 grid gap-3 sm:grid-cols-4">
+        <Stat label="Status">
+          <span className="inline-flex items-center gap-2">
             <span
-              className="h-2.5 w-2.5 shrink-0 rounded-full"
-              style={{ backgroundColor: status?.color_hex || "var(--primary)" }}
+              className="h-2.5 w-2.5 rounded-full"
+              style={{ backgroundColor: status?.color_hex }}
             />
-            <span className="truncate font-semibold">{status?.label}</span>
+            {status?.label}
           </span>
         </Stat>
-
-        {/* Time in Status */}
-        <Stat label="Time in Status">
-          <span className="font-mono font-medium">
-            {formatDuration((now - new Date(order.status_updated_at!).getTime()) / 1000)}
-          </span>
+        <Stat label="In status">
+          {formatDuration((now - new Date(order.status_updated_at!).getTime()) / 1000)}
         </Stat>
-
-        {/* Promised ETA */}
-        <Stat label="Promised ETA">
-          <span
-            className={cn(
-              "font-mono font-medium",
-              eta?.tone === "late" && "text-destructive",
-              eta?.tone === "soon" && "text-warning",
-            )}
-          >
-            {eta ? eta.label : "Not confirmed"}
-          </span>
-        </Stat>
-
-        {/* QC Status */}
-        <Stat label="Quality Check">
-          <span className="font-medium text-foreground">{order.qc_status}</span>
-        </Stat>
-
-        {/* Assigned Bay */}
-        <Stat label="Assigned Bay">
+        <Stat label="Promised">{eta ? eta.label : "—"}</Stat>
+        <Stat label="QC">{order.qc_status}</Stat>
+        <Stat label="Bay">
           <Select
             value={order.bay_id ?? "none"}
             disabled={!can("ro.assign_bay")}
@@ -341,10 +213,10 @@ function OrderPage() {
               qc.invalidateQueries({ queryKey: ["order", orderId] });
             }}
           >
-            <SelectTrigger className="h-7 w-full border-border/40 bg-card/60 text-xs">
+            <SelectTrigger className="h-8">
               <SelectValue />
             </SelectTrigger>
-            <SelectContent className="glass-raised">
+            <SelectContent>
               <SelectItem value="none">No bay</SelectItem>
               {bays.map((b) => (
                 <SelectItem key={b.id} value={b.id}>
@@ -354,8 +226,6 @@ function OrderPage() {
             </SelectContent>
           </Select>
         </Stat>
-
-        {/* Assigned Technician */}
         <Stat label="Technician">
           <Select
             value={order.assigned_technician_id ?? "none"}
@@ -369,10 +239,10 @@ function OrderPage() {
               qc.invalidateQueries({ queryKey: ["order", orderId] });
             }}
           >
-            <SelectTrigger className="h-7 w-full border-border/40 bg-card/60 text-xs">
+            <SelectTrigger className="h-8">
               <SelectValue />
             </SelectTrigger>
-            <SelectContent className="glass-raised">
+            <SelectContent>
               <SelectItem value="none">Unassigned</SelectItem>
               {techs.map((t) => (
                 <SelectItem key={t.id} value={t.id}>
@@ -382,19 +252,10 @@ function OrderPage() {
             </SelectContent>
           </Select>
         </Stat>
-
-        {/* Wait Type */}
-        <Stat label="Visit Type">
-          <span className="capitalize font-medium">{order.wait_type}</span>
-        </Stat>
-
-        {/* Key tag */}
-        <Stat label="Floor Tag">
-          <span className="font-mono">{order.keytag ?? "None"}</span>
-        </Stat>
+        <Stat label="Wait">{order.wait_type}</Stat>
+        <Stat label="Key tag">{order.keytag ?? "—"}</Stat>
       </div>
 
-      {/* ── Sub-panels Tabs ── */}
       <Tabs
         value={tab}
         onValueChange={(value) => {
@@ -405,51 +266,19 @@ function OrderPage() {
             return;
           setTab(value);
         }}
-        className="mt-6"
+        className="mt-8"
       >
-        <div className="overflow-x-auto pb-1 scrollbar-none">
-          <TabsList className="h-auto gap-1 rounded-2xl border border-border/60 bg-card/40 p-1.5">
-            <TabsTrigger value="inspection" className="h-8 gap-1.5 rounded-xl px-3 text-xs font-semibold">
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              Inspection
-            </TabsTrigger>
-            <TabsTrigger value="work" className="h-8 gap-1.5 rounded-xl px-3 text-xs font-semibold">
-              <Wrench className="h-3.5 w-3.5" />
-              Work & QC
-            </TabsTrigger>
-            <TabsTrigger value="parts" className="h-8 gap-1.5 rounded-xl px-3 text-xs font-semibold">
-              <Package className="h-3.5 w-3.5" />
-              Parts
-            </TabsTrigger>
-            <TabsTrigger value="coordination" className="h-8 gap-1.5 rounded-xl px-3 text-xs font-semibold">
-              <Clock className="h-3.5 w-3.5" />
-              Follow-ups
-            </TabsTrigger>
-            {can("reports.shop") && (
-              <TabsTrigger value="billing" className="h-8 gap-1.5 rounded-xl px-3 text-xs font-semibold">
-                <Receipt className="h-3.5 w-3.5" />
-                Billing
-              </TabsTrigger>
-            )}
-            <TabsTrigger value="documents" className="h-8 gap-1.5 rounded-xl px-3 text-xs font-semibold">
-              <FileText className="h-3.5 w-3.5" />
-              Documents
-            </TabsTrigger>
-            <TabsTrigger value="service" className="h-8 gap-1.5 rounded-xl px-3 text-xs font-semibold">
-              <Car className="h-3.5 w-3.5" />
-              Customer View
-            </TabsTrigger>
-            <TabsTrigger value="messages" className="h-8 gap-1.5 rounded-xl px-3 text-xs font-semibold">
-              <MessageSquare className="h-3.5 w-3.5" />
-              Messages
-            </TabsTrigger>
-            <TabsTrigger value="history" className="h-8 gap-1.5 rounded-xl px-3 text-xs font-semibold">
-              <History className="h-3.5 w-3.5" />
-              Audit Trail
-            </TabsTrigger>
-          </TabsList>
-        </div>
-
+        <TabsList className="h-auto flex-wrap justify-start">
+          <TabsTrigger value="inspection">Inspection</TabsTrigger>
+          <TabsTrigger value="work">Repair work & QC</TabsTrigger>
+          <TabsTrigger value="parts">Parts</TabsTrigger>
+          <TabsTrigger value="coordination">Follow-ups & questions</TabsTrigger>
+          {can("reports.shop") && <TabsTrigger value="billing">Billing</TabsTrigger>}
+          <TabsTrigger value="documents">Documents</TabsTrigger>
+          <TabsTrigger value="service">Customer page</TabsTrigger>
+          <TabsTrigger value="messages">Messages</TabsTrigger>
+          <TabsTrigger value="history">History</TabsTrigger>
+        </TabsList>
         <TabsContent value="inspection" className="mt-4">
           <InspectionPanel
             key={`${order.id}:${inspectionId ?? "latest"}`}
@@ -458,42 +287,34 @@ function OrderPage() {
             onPendingChange={setPendingEdits}
           />
         </TabsContent>
-
         <TabsContent value="work" className="mt-4">
           <RepairWorkPanel order={order} />
         </TabsContent>
-
         <TabsContent value="parts" className="mt-4">
           <PartsPanel order={order} />
         </TabsContent>
-
         <TabsContent value="coordination" className="mt-4">
           <CoordinationPanel order={order} />
         </TabsContent>
-
         {can("reports.shop") && (
           <TabsContent value="billing" className="mt-4">
             <BillingPanel order={order} />
           </TabsContent>
         )}
-
         <TabsContent value="documents" className="mt-4">
           <DocumentsPanel key={order.id} order={order} />
         </TabsContent>
-
         <TabsContent value="service" className="mt-4">
           <ServicePanel key={order.id} order={order} />
         </TabsContent>
-
         <TabsContent value="messages" className="mt-4">
           <MessagesPanel key={order.id} order={order} />
         </TabsContent>
-
         <TabsContent value="history" className="mt-4">
           {historyResult.isError && !historyResult.data && (
             <div
               role="alert"
-              className="flex items-center justify-between gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 p-4 text-xs text-destructive"
+              className="flex items-center justify-between gap-3 rounded-md border border-destructive/40 bg-destructive/10 p-4 text-sm"
             >
               <span>Could not load repair-order history.</span>
               <Button size="sm" variant="secondary" onClick={() => void historyResult.refetch()}>
@@ -501,23 +322,19 @@ function OrderPage() {
               </Button>
             </div>
           )}
-
           <ol className="space-y-2">
             {history.map((h) => {
               const p = h.payload as Record<string, unknown>;
               return (
-                <li
-                  key={h.id}
-                  className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-xl border border-border/50 glass px-4 py-2.5 text-xs shadow-glass"
-                >
-                  <span className="w-44 shrink-0 font-mono text-[11px] text-muted-foreground">
+                <li key={h.id} className="flex gap-3 rounded-md border bg-card px-3 py-2 text-sm">
+                  <span className="w-40 shrink-0 font-mono text-xs text-muted-foreground">
                     {new Date(h.created_at).toLocaleString()}
                   </span>
-                  <span className="flex-1 font-medium text-foreground">
+                  <span className="flex-1">
                     {h.event_type === "STATUS_TRANSITION" ? (
                       <>
-                        Moved from <b className="text-primary">{statusName(p.fromStatusId)}</b> to{" "}
-                        <b className="text-primary">{statusName(p.toStatusId)}</b> after{" "}
+                        Moved from <b>{statusName(p.fromStatusId)}</b> to{" "}
+                        <b>{statusName(p.toStatusId)}</b> after{" "}
                         {formatDuration(Number(p.durationSeconds ?? 0))}
                         {p.notes ? ` — ${p.notes}` : ""}
                       </>
@@ -529,22 +346,27 @@ function OrderPage() {
               );
             })}
           </ol>
-
           {!history.length && !historyResult.isError && (
-            <p className="py-6 text-center text-xs text-muted-foreground">
-              No audit trail events recorded yet.
+            <p className="text-sm text-muted-foreground">No history recorded yet.</p>
+          )}
+          {historyResult.isFetchNextPageError && (
+            <p role="alert" className="mt-3 text-sm text-destructive">
+              Could not load older history.
             </p>
           )}
-
           {historyResult.hasNextPage && (
             <Button
-              className="mt-4 rounded-xl text-xs"
+              className="mt-3"
               size="sm"
               variant="secondary"
               disabled={historyResult.isFetchingNextPage}
               onClick={() => void historyResult.fetchNextPage()}
             >
-              {historyResult.isFetchingNextPage ? "Loading…" : "Load older activity"}
+              {historyResult.isFetchingNextPage
+                ? "Loading…"
+                : historyResult.isFetchNextPageError
+                  ? "Retry loading older history"
+                  : "Load older history"}
             </Button>
           )}
         </TabsContent>
@@ -557,9 +379,9 @@ function OrderPage() {
 
 function Stat({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-xl border border-border/50 glass p-3 shadow-glass flex flex-col justify-between">
+    <div className="rounded-md border bg-surface p-3">
       <div className="label-caps">{label}</div>
-      <div className="mt-1 text-xs text-foreground flex items-center min-h-[28px]">{children}</div>
+      <div className="mt-1 text-sm capitalize">{children}</div>
     </div>
   );
 }

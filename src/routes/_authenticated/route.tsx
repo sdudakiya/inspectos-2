@@ -1,43 +1,10 @@
 import { OfflineInspectionQueue } from "@/components/operations/OfflineInspectionQueue";
-import {
-  createFileRoute,
-  Link,
-  Outlet,
-  redirect,
-  useNavigate,
-  useMatches,
-} from "@tanstack/react-router";
-import {
-  CalendarDays,
-  ChevronLeft,
-  ChevronRight,
-  ClipboardList,
-  History,
-  LayoutGrid,
-  LogOut,
-  Menu,
-  MoreHorizontal,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Plus,
-  Settings,
-  TrendingUp,
-  Warehouse,
-  Wrench,
-  X,
-} from "lucide-react";
-import { useState } from "react";
+import { createFileRoute, Link, Outlet, redirect, useNavigate } from "@tanstack/react-router";
+import { LayoutGrid, LogOut, Settings, Warehouse } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { ROLE_LABELS } from "@/lib/permissions";
 import { useBoardRealtime } from "@/lib/shop-data";
-import { useIsMobile } from "@/hooks/use-mobile";
-import { cn } from "@/lib/utils";
-import { QuickAddDialog } from "@/components/board/QuickAddDialog";
-import { ThemeSwitcher } from "@/components/ui/ThemeSwitcher";
-import { useTheme } from "@/lib/theme";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Palette } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -51,78 +18,70 @@ export const Route = createFileRoute("/_authenticated")({
   component: AppShell,
 });
 
-/*
- * Navigation items — icons are semantically chosen, not all LayoutGrid.
- * `bottom` controls which items appear in the mobile bottom bar (max 4 + FAB).
- */
-const NAV_ITEMS = [
-  { to: "/board", label: "Board", icon: LayoutGrid, bottom: true, perm: null },
-  { to: "/work", label: "Work", icon: Wrench, bottom: true, perm: null },
-  { to: "/schedule", label: "Schedule", icon: CalendarDays, bottom: true, perm: null },
-  { to: "/bays", label: "BayWatch", icon: Warehouse, bottom: false, perm: null },
-  { to: "/history", label: "History", icon: History, bottom: true, perm: null },
-  { to: "/reports", label: "Reports", icon: TrendingUp, bottom: false, perm: "reports.shop" as const },
-  { to: "/branches", label: "Branches", icon: ClipboardList, bottom: false, perm: "staff.manage" as const },
-  { to: "/settings", label: "Settings", icon: Settings, bottom: false, perm: "settings.shop||staff.manage" as const },
-] as const;
-
 function AppShell() {
   const { me, can, signOut } = useAuth();
-  const { currentThemeConfig } = useTheme();
   const navigate = useNavigate();
-  const isMobile = useIsMobile();
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [moreOpen, setMoreOpen] = useState(false);
-  const [quickAdd, setQuickAdd] = useState(false);
   useBoardRealtime(me?.shop?.id);
 
-  const matches = useMatches();
-  const activePath = matches[matches.length - 1]?.pathname ?? "";
+  const nav = [
+    { to: "/board", label: "Board", icon: LayoutGrid, show: true },
+    { to: "/work", label: "Work", icon: LayoutGrid, show: true },
+    { to: "/schedule", label: "Schedule", icon: LayoutGrid, show: true },
+    { to: "/reports", label: "Reports", icon: LayoutGrid, show: can("reports.shop") },
+    { to: "/branches", label: "Branches", icon: Warehouse, show: can("staff.manage") },
+    { to: "/history", label: "History", icon: LayoutGrid, show: true },
+    { to: "/bays", label: "BayWatch", icon: Warehouse, show: true },
+    {
+      to: "/settings",
+      label: "Settings",
+      icon: Settings,
+      show: can("settings.shop") || can("staff.manage"),
+    },
+  ] as const;
 
-  const checkPerm = (perm: string | null) => {
-    if (!perm) return true;
-    if (perm.includes("||")) return perm.split("||").some((p) => can(p.trim() as never));
-    return can(perm as never);
-  };
-
-  const visibleNav = NAV_ITEMS.filter((n) => checkPerm(n.perm));
-  const bottomNav = visibleNav.filter((n) => n.bottom);
-  const overflowNav = visibleNav.filter((n) => !n.bottom);
-  const displayName = [me?.firstName, me?.lastName].filter(Boolean).join(" ") || me?.email;
-
-  /* ══ Mobile layout ══════════════════════════════════════ */
-  if (isMobile) {
-    return (
-      <div className="flex h-dvh flex-col overflow-hidden">
-        {/* ── Mobile top bar ── */}
-        <header className="z-30 flex shrink-0 items-center gap-3 border-b border-border/60 bg-sidebar/90 px-4 py-2.5 backdrop-blur-xl safe-top">
-          <Link to="/board" className="flex items-center gap-2.5">
-            <div className="grid h-8 w-8 place-items-center rounded-lg bg-primary font-display text-sm font-bold text-primary-foreground shadow-glow-primary">
+  return (
+    <div className="flex h-dvh flex-col overflow-hidden">
+      <header className="z-30 shrink-0 border-b bg-sidebar/95 backdrop-blur">
+        <div className="flex min-h-14 flex-wrap items-center gap-3 px-3 py-2">
+          <Link to="/board" className="flex items-center gap-2">
+            <div className="grid h-8 w-8 place-items-center rounded bg-primary font-display text-base font-bold text-primary-foreground">
               C
             </div>
             <div className="leading-tight">
-              <div className="font-display text-base font-bold">{me?.shop?.name ?? "ClaritAuto"}</div>
-              {me?.role && (
-                <div className="text-xs text-muted-foreground">{ROLE_LABELS[me.role]}</div>
-              )}
+              <div className="font-display text-lg font-bold tracking-wide">ClaritAuto</div>
+              <div className="-mt-1 text-[11px] text-muted-foreground">{me?.shop?.name ?? "…"}</div>
             </div>
           </Link>
-          <div className="ml-auto flex items-center gap-1">
-            <ThemeSwitcher
-              className="h-8 w-8 rounded-lg p-0 border-0 bg-transparent text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
-              trigger={
-                <button
-                  type="button"
-                  aria-label="Change theme"
-                  className="rounded-lg p-2 text-muted-foreground active:bg-accent active:text-foreground"
+          <nav
+            aria-label="Primary navigation"
+            className="order-3 flex w-full min-w-0 items-center gap-1 overflow-x-auto"
+          >
+            {nav
+              .filter((n) => n.show)
+              .map((n) => (
+                <Link
+                  key={n.to}
+                  to={n.to}
+                  className="flex shrink-0 items-center gap-2 rounded-md px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
+                  activeProps={{ className: "bg-sidebar-accent text-foreground" }}
                 >
-                  <Palette className="h-4 w-4" />
-                </button>
-              }
-            />
+                  <n.icon className="h-4 w-4" />
+                  {n.label}
+                </Link>
+              ))}
+          </nav>
+          <div className="ml-auto flex items-center gap-3">
+            <div className="hidden text-right leading-tight sm:block">
+              <div className="text-sm">
+                {[me?.firstName, me?.lastName].filter(Boolean).join(" ") || me?.email}
+              </div>
+              <div className="text-[11px] text-muted-foreground">
+                {me?.role ? ROLE_LABELS[me.role] : ""}
+              </div>
+            </div>
             <button
               aria-label="Sign out"
-              className="rounded-lg p-2 text-muted-foreground active:bg-accent active:text-foreground"
+              className="rounded-md p-2 text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
               onClick={async () => {
                 await signOut();
                 navigate({ to: "/" });
@@ -131,356 +90,21 @@ function AppShell() {
               <LogOut className="h-4 w-4" />
             </button>
           </div>
-        </header>
-
-        {/* ── Setup banner ── */}
-        {can("settings.shop") && me?.shop && !me.shop.setup_completed_at && (
-          <div className="shrink-0 border-b bg-primary/10 px-4 py-2 text-sm animate-slide-down">
-            Finish setting up your shop.{" "}
-            <Link to="/settings" className="font-semibold text-primary underline">
-              Open setup
-            </Link>
-          </div>
-        )}
-
-        <OfflineInspectionQueue />
-
-        {/* ── Main content ── */}
-        <main className="min-h-0 flex-1 overflow-auto">
-          <Outlet />
-        </main>
-
-        {/* ── Bottom tab bar ── */}
-        <nav
-          data-bottombar
-          aria-label="Primary navigation"
-          className="z-30 shrink-0 border-t border-border/60 bg-sidebar/95 backdrop-blur-xl safe-bottom"
-        >
-          <div className="mx-auto flex max-w-lg items-end justify-around px-1 pb-1 pt-1.5">
-            {bottomNav.slice(0, 2).map((n) => (
-              <BottomTab key={n.to} item={n} active={activePath.startsWith(n.to)} />
-            ))}
-
-            {/* Center FAB — Quick Add */}
-            <button
-              aria-label="Check in a vehicle"
-              className="relative -mt-4 grid h-12 w-12 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-glow-primary transition-transform active:scale-95"
-              onClick={() => setQuickAdd(true)}
-            >
-              <Plus className="h-5 w-5" strokeWidth={2.5} />
-            </button>
-
-            {bottomNav.slice(2, 4).map((n) => (
-              <BottomTab key={n.to} item={n} active={activePath.startsWith(n.to)} />
-            ))}
-
-            {/* More button */}
-            {overflowNav.length > 0 && (
-              <button
-                aria-label="More pages"
-                className={cn(
-                  "flex min-h-[44px] min-w-[44px] flex-col items-center justify-center gap-0.5 rounded-lg text-muted-foreground transition-colors active:text-foreground",
-                  moreOpen && "text-primary",
-                )}
-                onClick={() => setMoreOpen(true)}
-              >
-                <MoreHorizontal className="h-5 w-5" />
-                <span className="text-[10px] font-medium leading-none">More</span>
-              </button>
-            )}
-          </div>
-        </nav>
-
-        {/* ── More drawer (bottom sheet) ── */}
-        {moreOpen && (
-          <div className="fixed inset-0 z-50 flex flex-col justify-end" onClick={() => setMoreOpen(false)}>
-            <div className="absolute inset-0 bg-black/60 animate-fade-in" />
-            <div
-              className="relative z-10 glass-raised rounded-t-2xl pb-6 safe-bottom animate-slide-up"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="mx-auto my-3 h-1 w-10 rounded-full bg-muted-foreground/30" />
-              <div className="px-4 pb-2">
-                <div className="mb-3 flex items-center justify-between">
-                  <h2 className="font-display text-lg font-bold">More</h2>
-                  <button
-                    aria-label="Close"
-                    className="rounded-lg p-2 text-muted-foreground active:bg-accent"
-                    onClick={() => setMoreOpen(false)}
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-                <div className="grid grid-cols-3 gap-2">
-                  {overflowNav.map((n) => (
-                    <Link
-                      key={n.to}
-                      to={n.to}
-                      className={cn(
-                        "flex flex-col items-center gap-2 rounded-xl p-4 text-muted-foreground transition-colors active:bg-accent",
-                        activePath.startsWith(n.to) && "bg-accent text-foreground",
-                      )}
-                      onClick={() => setMoreOpen(false)}
-                    >
-                      <n.icon className="h-6 w-6" />
-                      <span className="text-xs font-medium">{n.label}</span>
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {quickAdd && <QuickAddDialog open onClose={() => setQuickAdd(false)} />}
-      </div>
-    );
-  }
-
-  /* ══ Desktop layout ═════════════════════════════════════ */
-  return (
-    <TooltipProvider delayDuration={300}>
-      <div className="flex h-dvh overflow-hidden">
-        {/* ── Sidebar ── */}
-        <aside
-          data-nav
-          className={cn(
-            "z-30 flex shrink-0 flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-200 ease-out",
-            sidebarOpen ? "w-56" : "w-16",
-          )}
-        >
-          {/* Logo */}
-          <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-sidebar-border px-3">
-            <Link to="/board" className="flex items-center gap-2.5 overflow-hidden">
-              <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary font-display text-sm font-bold text-primary-foreground shadow-glow-primary">
-                C
-              </div>
-              {sidebarOpen && (
-                <div className="min-w-0 animate-fade-in leading-tight">
-                  <div className="font-display text-base font-bold tracking-tight">ClaritAuto</div>
-                  <div className="truncate text-xs text-muted-foreground">{me?.shop?.name ?? "…"}</div>
-                </div>
-              )}
-            </Link>
-          </div>
-
-          {/* Nav items */}
-          <nav aria-label="Primary navigation" className="flex-1 space-y-1 overflow-y-auto px-2 py-3">
-            {visibleNav.map((n) => {
-              const isActive = activePath.startsWith(n.to);
-              const link = (
-                <Link
-                  key={n.to}
-                  to={n.to}
-                  className={cn(
-                    "group flex h-10 items-center gap-3 rounded-lg px-2.5 text-sm font-medium transition-colors",
-                    isActive
-                      ? "bg-sidebar-accent text-foreground"
-                      : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
-                  )}
-                >
-                  <n.icon
-                    className={cn(
-                      "h-[18px] w-[18px] shrink-0 transition-colors",
-                      isActive && "text-primary",
-                    )}
-                  />
-                  {sidebarOpen && (
-                    <span className="truncate animate-fade-in">{n.label}</span>
-                  )}
-                  {isActive && !sidebarOpen && (
-                    <span className="sr-only">{n.label} (current)</span>
-                  )}
-                </Link>
-              );
-
-              if (sidebarOpen) return <div key={n.to}>{link}</div>;
-
-              return (
-                <Tooltip key={n.to}>
-                  <TooltipTrigger asChild>{link}</TooltipTrigger>
-                  <TooltipContent side="right" className="font-medium">
-                    {n.label}
-                  </TooltipContent>
-                </Tooltip>
-              );
-            })}
-
-            {/* Quick Add button */}
-            <div className="pt-2">
-              {sidebarOpen ? (
-                <button
-                  className="flex h-10 w-full items-center gap-3 rounded-lg bg-primary/10 px-2.5 text-sm font-medium text-primary transition-colors hover:bg-primary/20"
-                  onClick={() => setQuickAdd(true)}
-                >
-                  <Plus className="h-[18px] w-[18px] shrink-0" />
-                  <span className="animate-fade-in">Check in vehicle</span>
-                </button>
-              ) : (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button
-                      className="flex h-10 w-full items-center justify-center rounded-lg bg-primary/10 text-primary transition-colors hover:bg-primary/20"
-                      onClick={() => setQuickAdd(true)}
-                      aria-label="Check in a vehicle"
-                    >
-                      <Plus className="h-[18px] w-[18px]" />
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent side="right" className="font-medium">
-                    Check in vehicle
-                  </TooltipContent>
-                </Tooltip>
-              )}
-            </div>
-          </nav>
-
-          {/* Bottom: theme switcher + user + collapse toggle */}
-          <div className="shrink-0 space-y-1.5 border-t border-sidebar-border px-2 py-3">
-            {/* Theme switcher */}
-            {sidebarOpen ? (
-              <ThemeSwitcher
-                trigger={
-                  <button className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground">
-                    <Palette className="h-4 w-4 shrink-0" />
-                    <span className="truncate">Theme: {currentThemeConfig.name}</span>
-                  </button>
-                }
-              />
-            ) : (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <ThemeSwitcher
-                    trigger={
-                      <button
-                        aria-label="Change theme"
-                        className="flex h-9 w-full items-center justify-center rounded-lg text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
-                      >
-                        <Palette className="h-4 w-4" />
-                      </button>
-                    }
-                  />
-                </TooltipTrigger>
-                <TooltipContent side="right">
-                  Theme: {currentThemeConfig.name}
-                </TooltipContent>
-              </Tooltip>
-            )}
-
-            {/* User info */}
-            {sidebarOpen ? (
-              <div className="flex items-center gap-2.5 rounded-lg px-2.5 py-2">
-                <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent font-medium text-xs text-accent-foreground">
-                  {(me?.firstName?.[0] ?? me?.email?.[0] ?? "?").toUpperCase()}
-                </div>
-                <div className="min-w-0 animate-fade-in leading-tight">
-                  <div className="truncate text-sm font-medium">{displayName}</div>
-                  <div className="truncate text-xs text-muted-foreground">
-                    {me?.role ? ROLE_LABELS[me.role] : ""}
-                  </div>
-                </div>
-                <button
-                  aria-label="Sign out"
-                  className="ml-auto shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
-                  onClick={async () => {
-                    await signOut();
-                    navigate({ to: "/" });
-                  }}
-                >
-                  <LogOut className="h-4 w-4" />
-                </button>
-              </div>
-            ) : (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    aria-label="Sign out"
-                    className="flex h-10 w-full items-center justify-center rounded-lg text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
-                    onClick={async () => {
-                      await signOut();
-                      navigate({ to: "/" });
-                    }}
-                  >
-                    <LogOut className="h-4 w-4" />
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent side="right">
-                  Sign out ({displayName})
-                </TooltipContent>
-              </Tooltip>
-            )}
-
-            {/* Collapse toggle */}
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  aria-label={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
-                  className="flex h-9 w-full items-center justify-center rounded-lg text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
-                  onClick={() => setSidebarOpen((v) => !v)}
-                >
-                  {sidebarOpen ? (
-                    <PanelLeftClose className="h-4 w-4" />
-                  ) : (
-                    <PanelLeftOpen className="h-4 w-4" />
-                  )}
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side="right">
-                {sidebarOpen ? "Collapse" : "Expand"}
-              </TooltipContent>
-            </Tooltip>
-          </div>
-        </aside>
-
-        {/* ── Main area ── */}
-        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-          {/* Setup banner */}
-          {can("settings.shop") && me?.shop && !me.shop.setup_completed_at && (
-            <div className="shrink-0 border-b bg-primary/10 px-5 py-2.5 text-sm animate-slide-down">
-              Finish setting up {me.shop.name}: choose regional settings, review your inspection
-              template and invite your team.{" "}
-              <Link to="/settings" className="font-semibold text-primary underline">
-                Open setup
-              </Link>
-            </div>
-          )}
-
-          <OfflineInspectionQueue />
-
-          <main className="min-h-0 flex-1 overflow-auto">
-            <Outlet />
-          </main>
         </div>
-
-        {quickAdd && <QuickAddDialog open onClose={() => setQuickAdd(false)} />}
-      </div>
-    </TooltipProvider>
-  );
-}
-
-/* ═══════════════════════════════════════════════════════
-   Bottom tab (mobile)
-   ═══════════════════════════════════════════════════════ */
-
-function BottomTab({
-  item,
-  active,
-}: {
-  item: (typeof NAV_ITEMS)[number];
-  active: boolean;
-}) {
-  return (
-    <Link
-      to={item.to}
-      className={cn(
-        "flex min-h-[44px] min-w-[44px] flex-col items-center justify-center gap-0.5 rounded-lg transition-colors",
-        active ? "text-primary" : "text-muted-foreground active:text-foreground",
+      </header>
+      {can("settings.shop") && me?.shop && !me.shop.setup_completed_at && (
+        <div className="shrink-0 border-b bg-primary/10 px-4 py-2 text-sm">
+          Finish setting up {me.shop.name}: choose regional settings, review your inspection
+          template and invite your team.{" "}
+          <Link to="/settings" className="font-semibold text-primary underline">
+            Open setup
+          </Link>
+        </div>
       )}
-    >
-      <item.icon className={cn("h-5 w-5", active && "drop-shadow-[0_0_6px_oklch(0.82_0.165_75/40%)]")} />
-      <span className={cn("text-[10px] font-medium leading-none", active && "font-semibold")}>
-        {item.label}
-      </span>
-    </Link>
+      <OfflineInspectionQueue />
+      <main className="min-h-0 flex-1 overflow-auto">
+        <Outlet />
+      </main>
+    </div>
   );
 }
