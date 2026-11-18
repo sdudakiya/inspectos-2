@@ -45,6 +45,7 @@ import { useAuth } from "@/lib/auth-context";
 import { parseAppError } from "@/lib/errors";
 import { formatPhone } from "@/lib/phone";
 import { etaState, formatDuration, useNow } from "@/lib/time";
+import { assignAdvisor } from "@/api/shop.functions";
 import {
   ACTIVITY_PAGE_SIZE,
   baysQuery,
@@ -179,6 +180,7 @@ function OrderPage() {
   const statusName = (id: unknown) => statuses.find((s) => s.id === id)?.label ?? "—";
   const eta = etaState(order.eta_due_at, now);
   const techs = staff.filter((s) => s.is_active && (s.role === "technician" || s.role === "owner"));
+  const advisors = staff.filter((s) => s.is_active);
 
   return (
     <div className="mx-auto max-w-5xl space-y-5 p-4 sm:p-6 pb-20 animate-fade-in">
@@ -324,6 +326,38 @@ function OrderPage() {
         {/* QC Status */}
         <Stat label="Quality Check">
           <span className="font-medium text-foreground">{order.qc_status}</span>
+        </Stat>
+
+        {/* Service Advisor */}
+        <Stat label="Service Advisor">
+          <Select
+            value={order.service_advisor_id ?? "none"}
+            disabled={!can("ro.transition")}
+            onValueChange={async (v) => {
+              const res = await assignAdvisor({
+                data: {
+                  orderId: order.id!,
+                  advisorId: v === "none" ? null : v,
+                },
+              });
+              if (!res.ok) return toast.error(parseAppError(res.error).message);
+              qc.invalidateQueries({ queryKey: ["order", orderId] });
+              qc.invalidateQueries({ queryKey: ["board"] });
+              toast.success("Service advisor updated");
+            }}
+          >
+            <SelectTrigger className="h-7 w-full border-border/40 bg-card/60 text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent className="glass-raised">
+              <SelectItem value="none">Unassigned</SelectItem>
+              {advisors.map((a) => (
+                <SelectItem key={a.id} value={a.id}>
+                  {a.first_name} {a.last_name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </Stat>
 
         {/* Assigned Bay */}

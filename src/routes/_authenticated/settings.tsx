@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Building2, Check, ClipboardCheck, GitBranch, Moon, Palette, Store, Sun, Trash2, Users, Warehouse } from "lucide-react";
+import { Building2, Check, ClipboardCheck, GitBranch, Loader2, Moon, Palette, ShieldCheck, Store, Sun, Trash2, User, Users, Warehouse } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,7 +33,7 @@ import {
 } from "@/lib/shop-data";
 import { THEMES, useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
-import { inviteStaff } from "@/api/shop.functions";
+import { inviteStaff, updateProfile } from "@/api/shop.functions";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   head: () => ({
@@ -71,9 +71,13 @@ function Settings() {
         </p>
       </div>
 
-      <Tabs defaultValue={can("settings.shop") ? "shop" : "staff"} className="space-y-6">
+      <Tabs defaultValue={can("settings.shop") ? "shop" : "profile"} className="space-y-6">
         <div className="overflow-x-auto pb-1 scrollbar-none">
           <TabsList className="h-auto gap-1 rounded-2xl border border-border/60 bg-card/40 p-1.5 w-max min-w-full sm:min-w-0">
+            <TabsTrigger value="profile" className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold">
+              <User className="h-3.5 w-3.5" />
+              <span>My Profile</span>
+            </TabsTrigger>
             {can("settings.shop") && (
               <TabsTrigger value="shop" className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold">
                 <Store className="h-3.5 w-3.5" />
@@ -98,10 +102,12 @@ function Settings() {
                 <span>Bays & Vendors</span>
               </TabsTrigger>
             )}
-            <TabsTrigger value="staff" className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold">
-              <Users className="h-3.5 w-3.5" />
-              <span>Staff & Roles</span>
-            </TabsTrigger>
+            {can("staff.manage") && (
+              <TabsTrigger value="staff" className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold">
+                <Users className="h-3.5 w-3.5" />
+                <span>Staff & Roles</span>
+              </TabsTrigger>
+            )}
             <TabsTrigger value="appearance" className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold">
               <Palette className="h-3.5 w-3.5" />
               <span>Appearance</span>
@@ -109,25 +115,151 @@ function Settings() {
           </TabsList>
         </div>
 
-        <TabsContent value="shop" className="space-y-4">
-          <ShopTab />
+        <TabsContent value="profile" className="space-y-4">
+          <ProfileTab />
         </TabsContent>
-        <TabsContent value="pipeline" className="space-y-4">
-          <PipelineTab />
-        </TabsContent>
-        <TabsContent value="dvi" className="space-y-4">
-          <DviTemplatesTab />
-        </TabsContent>
-        <TabsContent value="bays" className="space-y-4">
-          <BaysTab />
-        </TabsContent>
-        <TabsContent value="staff" className="space-y-4">
-          <StaffTab />
-        </TabsContent>
+        {can("settings.shop") && (
+          <TabsContent value="shop" className="space-y-4">
+            <ShopTab />
+          </TabsContent>
+        )}
+        {can("settings.pipeline") && (
+          <TabsContent value="pipeline" className="space-y-4">
+            <PipelineTab />
+          </TabsContent>
+        )}
+        {can("settings.shop") && (
+          <TabsContent value="dvi" className="space-y-4">
+            <DviTemplatesTab />
+          </TabsContent>
+        )}
+        {can("settings.shop") && (
+          <TabsContent value="bays" className="space-y-4">
+            <BaysTab />
+          </TabsContent>
+        )}
+        {can("staff.manage") && (
+          <TabsContent value="staff" className="space-y-4">
+            <StaffTab />
+          </TabsContent>
+        )}
         <TabsContent value="appearance" className="space-y-4">
           <AppearanceTab />
         </TabsContent>
       </Tabs>
+    </div>
+  );
+}
+
+function ProfileTab() {
+  const { me, refresh } = useAuth();
+  const qc = useQueryClient();
+  const [firstName, setFirstName] = useState(me?.firstName ?? "");
+  const [lastName, setLastName] = useState(me?.lastName ?? "");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setFirstName(me?.firstName ?? "");
+    setLastName(me?.lastName ?? "");
+  }, [me?.firstName, me?.lastName]);
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!firstName.trim()) return toast.error("First name is required");
+    setBusy(true);
+    try {
+      const res = await updateProfile({
+        data: {
+          firstName: firstName.trim(),
+          lastName: lastName.trim(),
+        },
+      });
+      if (!res.ok) {
+        toast.error(parseAppError(res.error).message);
+        return;
+      }
+      await refresh();
+      await qc.invalidateQueries({ queryKey: ["staff"] });
+      toast.success("Profile name updated successfully");
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="rounded-2xl border border-border/60 glass p-5 shadow-glass space-y-4">
+        <div>
+          <h2 className="font-display text-lg font-bold text-foreground">My Profile</h2>
+          <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
+            Your name and contact identity displayed on repair orders, digital inspections, and customer portal communications.
+          </p>
+        </div>
+
+        <form onSubmit={handleSave} className="space-y-4 max-w-xl">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">First Name</Label>
+              <Input
+                className="h-9 rounded-xl border-border/60 bg-card/60 text-xs"
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value)}
+                placeholder="First name"
+                required
+                maxLength={100}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">Last Name</Label>
+              <Input
+                className="h-9 rounded-xl border-border/60 bg-card/60 text-xs"
+                value={lastName}
+                onChange={(e) => setLastName(e.target.value)}
+                placeholder="Last name"
+                maxLength={100}
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2 pt-1">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">Email Address</Label>
+              <div className="flex h-9 items-center rounded-xl border border-border/40 bg-card/30 px-3 text-xs text-muted-foreground font-mono">
+                {me?.email}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">Current Role</Label>
+              <div className="flex h-9 items-center gap-1.5 rounded-xl border border-border/40 bg-card/30 px-3 text-xs font-semibold text-primary">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                <span>{me?.role ? ROLE_LABELS[me.role as Role] : "Member"}</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex justify-end pt-2">
+            <Button
+              type="submit"
+              size="sm"
+              disabled={busy || !firstName.trim()}
+              className="gap-1.5 rounded-xl bg-primary text-xs font-semibold text-primary-foreground shadow-glow-primary active:scale-95"
+            >
+              {busy ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <span>Saving…</span>
+                </>
+              ) : (
+                <span>Save Profile Name</span>
+              )}
+            </Button>
+          </div>
+        </form>
+      </div>
     </div>
   );
 }

@@ -35,9 +35,10 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import { QuickAddDialog } from "@/components/board/QuickAddDialog";
 import { ThemeSwitcher } from "@/components/ui/ThemeSwitcher";
+import { EditProfileDialog } from "@/components/profile/EditProfileDialog";
 import { useTheme } from "@/lib/theme";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Palette } from "lucide-react";
+import { Palette, User } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -63,7 +64,7 @@ const NAV_ITEMS = [
   { to: "/history", label: "History", icon: History, bottom: true, perm: null },
   { to: "/reports", label: "Reports", icon: TrendingUp, bottom: false, perm: "reports.shop" as const },
   { to: "/branches", label: "Branches", icon: ClipboardList, bottom: false, perm: "staff.manage" as const },
-  { to: "/settings", label: "Settings", icon: Settings, bottom: false, perm: "settings.shop||staff.manage" as const },
+  { to: "/settings", label: "Settings", icon: Settings, bottom: false, perm: null },
 ] as const;
 
 function AppShell() {
@@ -107,7 +108,19 @@ function AppShell() {
               )}
             </div>
           </Link>
-          <div className="ml-auto flex items-center gap-1">
+          <div className="ml-auto flex items-center gap-1.5">
+            <EditProfileDialog
+              trigger={
+                <button
+                  type="button"
+                  aria-label="Edit profile name"
+                  className="grid h-8 w-8 place-items-center rounded-xl bg-primary/10 text-xs font-bold text-primary active:scale-95 transition-transform"
+                  title={`Signed in as ${displayName} · Click to edit name`}
+                >
+                  {(me?.firstName?.[0] ?? me?.email?.[0] ?? "?").toUpperCase()}
+                </button>
+              }
+            />
             <ThemeSwitcher
               className="h-8 w-8 rounded-lg p-0 border-0 bg-transparent text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
               trigger={
@@ -369,19 +382,31 @@ function AppShell() {
 
             {/* User info */}
             {sidebarOpen ? (
-              <div className="flex items-center gap-2.5 rounded-lg px-2.5 py-2">
-                <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent font-medium text-xs text-accent-foreground">
-                  {(me?.firstName?.[0] ?? me?.email?.[0] ?? "?").toUpperCase()}
-                </div>
-                <div className="min-w-0 animate-fade-in leading-tight">
-                  <div className="truncate text-sm font-medium">{displayName}</div>
-                  <div className="truncate text-xs text-muted-foreground">
-                    {me?.role ? ROLE_LABELS[me.role] : ""}
-                  </div>
-                </div>
+              <div className="flex items-center gap-2 rounded-lg px-2 py-1.5">
+                <EditProfileDialog
+                  trigger={
+                    <button
+                      type="button"
+                      className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-1 text-left transition-colors hover:bg-sidebar-accent group cursor-pointer"
+                      title="Click to edit profile name"
+                    >
+                      <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent font-medium text-xs text-accent-foreground group-hover:ring-1 group-hover:ring-primary transition-all">
+                        {(me?.firstName?.[0] ?? me?.email?.[0] ?? "?").toUpperCase()}
+                      </div>
+                      <div className="min-w-0 animate-fade-in leading-tight">
+                        <div className="truncate text-sm font-medium group-hover:text-primary transition-colors">
+                          {displayName}
+                        </div>
+                        <div className="truncate text-xs text-muted-foreground">
+                          {me?.role ? ROLE_LABELS[me.role] : ""}
+                        </div>
+                      </div>
+                    </button>
+                  }
+                />
                 <button
                   aria-label="Sign out"
-                  className="ml-auto shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
+                  className="shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
                   onClick={async () => {
                     await signOut();
                     navigate({ to: "/" });
@@ -393,19 +418,21 @@ function AppShell() {
             ) : (
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <button
-                    aria-label="Sign out"
-                    className="flex h-10 w-full items-center justify-center rounded-lg text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
-                    onClick={async () => {
-                      await signOut();
-                      navigate({ to: "/" });
-                    }}
-                  >
-                    <LogOut className="h-4 w-4" />
-                  </button>
+                  <EditProfileDialog
+                    trigger={
+                      <button
+                        aria-label="Edit profile"
+                        className="flex h-10 w-full items-center justify-center rounded-lg text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
+                      >
+                        <div className="grid h-7 w-7 place-items-center rounded-full bg-accent font-medium text-xs text-accent-foreground">
+                          {(me?.firstName?.[0] ?? me?.email?.[0] ?? "?").toUpperCase()}
+                        </div>
+                      </button>
+                    }
+                  />
                 </TooltipTrigger>
                 <TooltipContent side="right">
-                  Sign out ({displayName})
+                  {displayName} (Click to edit)
                 </TooltipContent>
               </Tooltip>
             )}

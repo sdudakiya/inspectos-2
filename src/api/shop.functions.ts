@@ -272,3 +272,73 @@ export const createServiceLink = createServerFn({ method: "POST" })
     const { token } = result as { token: string };
     return { ok: true, data: { portalUrl: `${new URL(getRequest().url).origin}/portal/${token}` } };
   });
+
+const assignAdvisorInput = z.object({
+  orderId: z.string().uuid(),
+  advisorId: z.string().uuid().nullable(),
+});
+
+export const assignAdvisor = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: z.infer<typeof assignAdvisorInput>) => assignAdvisorInput.parse(d))
+  .handler(async ({ data, context }): Promise<FnResult<null>> => {
+    const shopId = await shopOf(context.supabase, context.userId);
+    if (!shopId) return { ok: false, error: { message: "UNAUTHENTICATED" } };
+
+    const { data: allowed, error: permError } = await context.supabase.rpc("has_permission", {
+      _perm: "ro.transition",
+    });
+    if (permError) return fail(permError);
+    if (!allowed) return { ok: false, error: { message: "FORBIDDEN" } };
+
+    if (data.advisorId) {
+      const { data: adv, error: advErr } = await context.supabase
+        .from("profiles")
+        .select("id")
+        .eq("id", data.advisorId)
+        .eq("shop_id", shopId)
+        .eq("is_active", true)
+        .maybeSingle();
+      if (advErr) return fail(advErr);
+      if (!adv) return { ok: false, error: { message: "NOT_FOUND", details: "Advisor not found" } };
+    }
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error: updErr } = await supabaseAdmin
+      .from("repair_orders")
+      .update({ service_advisor_id: data.advisorId })
+      .eq("id", data.orderId)
+      .eq("shop_id", shopId);
+    if (updErr) return fail(updErr);
+
+    await supabaseAdmin.from("audit_events").insert({
+      shop_id: shopId,
+      repair_order_id: data.orderId,
+      user_id: context.userId,
+      event_type: "ADVISOR_ASSIGNED",
+      payload: { advisorId: data.advisorId },
+    });
+
+    return { ok: true, data: null };
+  });
+
+const updateProfileInput = z.object({
+  firstName: z.string().trim().min(1, "First name cannot be empty").max(100),
+  lastName: z.string().trim().max(100).optional().default(""),
+});
+
+export const updateProfile = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: z.infer<typeof updateProfileInput>) => updateProfileInput.parse(d))
+  .handler(async ({ data, context }): Promise<FnResult<{ firstName: string; lastName: string }>> => {
+    const { error } = await context.supabase
+      .from("profiles")
+      .update({
+        first_name: data.firstName,
+        last_name: data.lastName ?? "",
+      })
+      .eq("id", context.userId);
+    if (error) return fail(error);
+    return { ok: true, data: { firstName: data.firstName, lastName: data.lastName ?? "" } };
+  });
+
