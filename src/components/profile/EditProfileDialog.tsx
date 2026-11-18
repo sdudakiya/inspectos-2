@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth-context";
 import { updateProfile } from "@/api/shop.functions";
+import { supabase } from "@/integrations/supabase/client";
 import { parseAppError } from "@/lib/errors";
 import { ROLE_LABELS, type Role } from "@/lib/permissions";
 import { Loader2, User, ShieldCheck, Mail, Building2 } from "lucide-react";
@@ -51,15 +52,24 @@ export function EditProfileDialog({
     }
     setBusy(true);
     try {
-      const res = await updateProfile({
-        data: {
-          firstName: firstName.trim(),
-          lastName: lastName.trim(),
-        },
-      });
-      if (!res.ok) {
-        toast.error(parseAppError(res.error).message);
-        return;
+      if (me?.userId) {
+        const { error: profileError } = await supabase
+          .from("profiles")
+          .update({
+            first_name: firstName.trim(),
+            last_name: lastName.trim(),
+          })
+          .eq("id", me.userId);
+
+        if (profileError) {
+          const res = await updateProfile({
+            data: {
+              firstName: firstName.trim(),
+              lastName: lastName.trim(),
+            },
+          });
+          if (!res.ok) throw new Error(parseAppError(res.error).message);
+        }
       }
       await refresh();
       await qc.invalidateQueries({ queryKey: ["staff"] });

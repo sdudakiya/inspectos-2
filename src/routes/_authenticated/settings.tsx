@@ -84,30 +84,22 @@ function Settings() {
                 <span>Shop Profile</span>
               </TabsTrigger>
             )}
-            {can("settings.pipeline") && (
-              <TabsTrigger value="pipeline" className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold">
-                <GitBranch className="h-3.5 w-3.5" />
-                <span>Pipeline</span>
-              </TabsTrigger>
-            )}
-            {can("settings.shop") && (
-              <TabsTrigger value="dvi" className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold">
-                <ClipboardCheck className="h-3.5 w-3.5" />
-                <span>DVI Templates</span>
-              </TabsTrigger>
-            )}
-            {can("settings.shop") && (
-              <TabsTrigger value="bays" className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold">
-                <Warehouse className="h-3.5 w-3.5" />
-                <span>Bays & Vendors</span>
-              </TabsTrigger>
-            )}
-            {can("staff.manage") && (
-              <TabsTrigger value="staff" className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold">
-                <Users className="h-3.5 w-3.5" />
-                <span>Staff & Roles</span>
-              </TabsTrigger>
-            )}
+            <TabsTrigger value="staff" className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold">
+              <Users className="h-3.5 w-3.5" />
+              <span>Staff & Roles</span>
+            </TabsTrigger>
+            <TabsTrigger value="bays" className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold">
+              <Warehouse className="h-3.5 w-3.5" />
+              <span>Bays & Vendors</span>
+            </TabsTrigger>
+            <TabsTrigger value="pipeline" className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold">
+              <GitBranch className="h-3.5 w-3.5" />
+              <span>Pipeline</span>
+            </TabsTrigger>
+            <TabsTrigger value="dvi" className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold">
+              <ClipboardCheck className="h-3.5 w-3.5" />
+              <span>DVI Templates</span>
+            </TabsTrigger>
             <TabsTrigger value="appearance" className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold">
               <Palette className="h-3.5 w-3.5" />
               <span>Appearance</span>
@@ -123,26 +115,18 @@ function Settings() {
             <ShopTab />
           </TabsContent>
         )}
-        {can("settings.pipeline") && (
-          <TabsContent value="pipeline" className="space-y-4">
-            <PipelineTab />
-          </TabsContent>
-        )}
-        {can("settings.shop") && (
-          <TabsContent value="dvi" className="space-y-4">
-            <DviTemplatesTab />
-          </TabsContent>
-        )}
-        {can("settings.shop") && (
-          <TabsContent value="bays" className="space-y-4">
-            <BaysTab />
-          </TabsContent>
-        )}
-        {can("staff.manage") && (
-          <TabsContent value="staff" className="space-y-4">
-            <StaffTab />
-          </TabsContent>
-        )}
+        <TabsContent value="staff" className="space-y-4">
+          <StaffTab />
+        </TabsContent>
+        <TabsContent value="bays" className="space-y-4">
+          <BaysTab />
+        </TabsContent>
+        <TabsContent value="pipeline" className="space-y-4">
+          <PipelineTab />
+        </TabsContent>
+        <TabsContent value="dvi" className="space-y-4">
+          <DviTemplatesTab />
+        </TabsContent>
         <TabsContent value="appearance" className="space-y-4">
           <AppearanceTab />
         </TabsContent>
@@ -168,15 +152,24 @@ function ProfileTab() {
     if (!firstName.trim()) return toast.error("First name is required");
     setBusy(true);
     try {
-      const res = await updateProfile({
-        data: {
-          firstName: firstName.trim(),
-          lastName: lastName.trim(),
-        },
-      });
-      if (!res.ok) {
-        toast.error(parseAppError(res.error).message);
-        return;
+      if (me?.userId) {
+        const { error: profileError } = await supabase
+          .from("profiles")
+          .update({
+            first_name: firstName.trim(),
+            last_name: lastName.trim(),
+          })
+          .eq("id", me.userId);
+
+        if (profileError) {
+          const res = await updateProfile({
+            data: {
+              firstName: firstName.trim(),
+              lastName: lastName.trim(),
+            },
+          });
+          if (!res.ok) throw new Error(parseAppError(res.error).message);
+        }
       }
       await refresh();
       await qc.invalidateQueries({ queryKey: ["staff"] });
