@@ -17,10 +17,16 @@ if (mode === "build") {
       "VITE_SUPABASE_PUBLISHABLE_KEY must be a publishable/anon key, never an admin key",
     );
 } else if (mode === "runtime") {
+  const bridgeSecret = process.env.HOSTINGER_BACKEND_SECRET;
+  if (bridgeSecret && bridgeSecret.length < 32)
+    failures.push("HOSTINGER_BACKEND_SECRET must contain at least 32 characters");
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.SUPABASE_SECRET_KEY ?? "";
-  if (!key || (!key.startsWith("sb_secret_") && role(key) !== "service_role"))
+  if (
+    !process.env.HOSTINGER_BACKEND_SECRET &&
+    (!key || (!key.startsWith("sb_secret_") && role(key) !== "service_role"))
+  )
     failures.push(
-      "A server-only SUPABASE_SERVICE_ROLE_KEY or SUPABASE_SECRET_KEY is required for portal access, rate limits and documents",
+      "Set HOSTINGER_BACKEND_SECRET for Lovable Cloud, or a server-only SUPABASE_SERVICE_ROLE_KEY / SUPABASE_SECRET_KEY for an independently managed Supabase backend",
     );
 } else failures.push("Use build or runtime mode");
 for (const name of required.filter((name) => name.endsWith("_URL"))) {

@@ -6,7 +6,27 @@ This is a source release for the owner to deploy. No hosted database, storage, e
 
 Use Node 22 and Bun 1.3.11. Back up the database and storage objects separately and confirm your restore procedure. Keep the previous application build available. Arrange a maintenance window: the new database boundary intentionally removes public access to legacy approval RPCs, so the old portal cannot remain in service during the database/application switch.
 
-Set real public Supabase values from `.env.example` before building. `VITE_` values are embedded in browser files; never put a service or secret key there. Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` only on the server. The portal and document endpoints require that server credential. Set the direct database connection as `LOVABLE_DB_MIGRATION_URL` for migrations.
+Set real public Supabase values from `.env.example` before building. `VITE_` values are embedded in browser files; never put a service or secret key there. For Hostinger + Lovable Cloud, follow the managed backend instructions below. The direct admin-key and database-connection instructions in this runbook apply only to an independently managed Supabase project; Lovable Cloud does not export those credentials.
+
+## Hostinger + Lovable Cloud
+
+Hostinger serves the Node application. The `customer-portal` Edge Function runs privileged portal reads, approval, document uploads, staff invitations, and WhatsApp link-opening records inside Lovable Cloud. Hostinger does not need the managed database's admin key. Customer tokens are still checked by the database, and staff actions verify the user's JWT and shop permissions inside Cloud.
+
+1. Generate a random shared secret locally, for example with `openssl rand -hex 32`. Keep the value private and do not commit it.
+2. In Lovable, add a custom secret named `HOSTINGER_BACKEND_SECRET` with that value. Add `APP_ORIGIN=https://inspectos.kalindimarketing.com` for staff invite redirects. Leave Lovable's built-in `SUPABASE_*` credentials managed by Lovable.
+3. Sync the repository changes to the Lovable-connected branch without rewriting its history. Ask Lovable: "Deploy the existing supabase/functions/customer-portal Edge Function, including its _shared dependencies. Keep verify_jwt=false as configured; the handler must verify x-backend-secret before doing any work and validate staff JWTs for staff actions. Use the managed credentials only inside Cloud. Do not make portal RPCs executable by anon or authenticated."
+4. Confirm the Cloud database has the schema/functions through migration 0015. Ask Lovable to inspect and apply any missing migrations through its managed backend tooling; do not run direct database migration commands against Lovable Cloud.
+5. Set Hostinger runtime variables `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `HOSTINGER_BACKEND_SECRET`. Use the same project URL as the frontend and the exact same shared secret as Cloud. Keep the existing public `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` for builds. Do not add any `VITE_` version of the shared secret.
+6. Rebuild and restart Hostinger with the updated source. Use `npm run start:node` so the runtime configuration check runs. Setting the secret on an older build does not enable the bridge.
+7. Reopen an existing customer link and verify it renders. Confirm an unknown token is rejected, an incorrect bridge secret returns HTTP 401, and staff actions without a valid user JWT are denied. Check Cloud logs if the bridge returns 401 (mismatched secret), 404 (function not deployed), or 503 (missing/short Cloud secret). Test approvals only with a synthetic inspection.
+
+The `verify_jwt=false` setting allows customers without staff accounts to reach the handler; the shared-secret check remains mandatory. This is a server-to-server endpoint, and the browser must never receive the shared secret. Database portal and rate-limit RPCs remain service-only.
+
+The separate provider-send code in `src/api/whatsapp.server.ts` and the incoming webhook route still use a local admin client. They are not migrated by this portal bridge. Before enabling real Meta sending/webhooks with this hosting arrangement, move those paths into managed Cloud functions too; the current release uses click-to-chat and simulated provider delivery.
+
+Reference: [Lovable Edge Functions](https://docs.lovable.dev/features/edge-functions) and [Lovable secrets](https://docs.lovable.dev/features/secrets). The deployment and live acceptance checks must be completed in the connected accounts; local tests do not deploy the function or set hosting secrets.
+
+Run `npm test -- src/test/portal-server.test.ts src/test/cloud-backend.test.ts` and `npm run test:edge` to check the Hostinger bridge and Cloud handler locally. The handler tests use mocked database calls; live database grants, migrations, and storage still need the hosted checks above.
 
 The local verification build uses public placeholders. Rebuild the source with your actual public project settings; do not deploy the workspace `.output` directory.
 

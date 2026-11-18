@@ -20,6 +20,10 @@ export const getPortal = createServerFn({ method: "GET" })
     setResponseHeader("Cache-Control", "private, no-store");
     setResponseHeader("Referrer-Policy", "no-referrer");
     const request = getRequest();
+    if (process.env.HOSTINGER_BACKEND_SECRET) {
+      const { callCloudPortal } = await import("./cloud-backend.server");
+      return callCloudPortal("read", data, request);
+    }
     const { checkRequestRateLimit } = await import("./rate-limit.server");
     const rateLimit = await checkRequestRateLimit({
       request,
@@ -147,6 +151,10 @@ export const authorizePortal = createServerFn({ method: "POST" })
     setResponseHeader("Cache-Control", "private, no-store");
     setResponseHeader("Referrer-Policy", "no-referrer");
     const request = getRequest();
+    if (process.env.HOSTINGER_BACKEND_SECRET) {
+      const { callCloudPortal } = await import("./cloud-backend.server");
+      return callCloudPortal("approve", data, request);
+    }
     const { checkRequestRateLimit } = await import("./rate-limit.server");
     const rateLimit = await checkRequestRateLimit({
       request,

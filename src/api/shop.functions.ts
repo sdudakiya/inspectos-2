@@ -125,6 +125,10 @@ export const recordWhatsAppOpening = createServerFn({ method: "POST" })
     });
     if (permissionError) return fail(permissionError);
     if (!allowed) return { ok: false, error: { message: "FORBIDDEN" } };
+    if (process.env.HOSTINGER_BACKEND_SECRET) {
+      const { callCloudPortal } = await import("./cloud-backend.server");
+      return callCloudPortal("opening", data, getRequest());
+    }
     const shopId = await shopOf(context.supabase, context.userId);
     if (!shopId) return { ok: false, error: { message: "UNAUTHENTICATED" } };
     // Resolve the order with the caller's RLS before using the admin writer.
@@ -215,6 +219,10 @@ export const inviteStaff = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: z.infer<typeof inviteInput>) => inviteInput.parse(d))
   .handler(async ({ data, context }): Promise<FnResult<{ emailed: boolean }>> => {
+    if (process.env.HOSTINGER_BACKEND_SECRET) {
+      const { callCloudPortal } = await import("./cloud-backend.server");
+      return callCloudPortal("invite", data, getRequest());
+    }
     const shopId = await shopOf(context.supabase, context.userId);
     if (!shopId) return { ok: false, error: { message: "UNAUTHENTICATED" } };
     // RLS only allows this insert for people with staff.manage in their own shop.

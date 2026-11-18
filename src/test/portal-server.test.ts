@@ -21,11 +21,66 @@ import { serviceRecord } from "./fixtures/service-record";
 import { APPROVAL_CONSENT } from "@/lib/portal";
 const token = "a".repeat(43);
 beforeEach(() => {
+  vi.stubEnv("HOSTINGER_BACKEND_SECRET", "");
   rpc.mockReset();
   sign.mockReset();
   rate.mockReset().mockResolvedValue("allowed");
 });
 describe("server portal boundary", () => {
+  it("loads the portal through Cloud without initializing a local admin client", async () => {
+    vi.stubEnv("SUPABASE_URL", "https://cloud.invalid");
+    vi.stubEnv("HOSTINGER_BACKEND_SECRET", "x".repeat(64));
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
+    vi.stubEnv("SUPABASE_SECRET_KEY", "");
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ ok: true, ...serviceRecord }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      expect((await getPortal({ data: { token } })).ok).toBe(true);
+      expect(fetchMock).toHaveBeenCalledWith(
+        "https://cloud.invalid/functions/v1/customer-portal",
+        expect.objectContaining({
+          method: "POST",
+          body: JSON.stringify({ action: "read", data: { token } }),
+          headers: expect.objectContaining({ "x-backend-secret": "x".repeat(64) }),
+        }),
+      );
+      expect(rate).not.toHaveBeenCalled();
+      expect(rpc).not.toHaveBeenCalled();
+      expect(sign).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
+  });
+  it("submits approvals through Cloud without a local admin key", async () => {
+    vi.stubEnv("SUPABASE_URL", "https://cloud.invalid");
+    vi.stubEnv("HOSTINGER_BACKEND_SECRET", "x".repeat(64));
+    const data = {
+      token,
+      inspectionId: serviceRecord.inspectionId!,
+      decisions: [],
+      signatureDataUrl: "typed:Asha Kumar",
+      consentText: APPROVAL_CONSENT as typeof APPROVAL_CONSENT,
+    };
+    const result = { ok: true, approvedTotalCents: 0, declinedCount: 0 };
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => result });
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      expect(await authorizePortal({ data })).toEqual(result);
+      expect(fetchMock).toHaveBeenCalledWith(
+        "https://cloud.invalid/functions/v1/customer-portal",
+        expect.objectContaining({ body: JSON.stringify({ action: "approve", data }) }),
+      );
+      expect(rate).not.toHaveBeenCalled();
+      expect(rpc).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
+  });
   it("signs only token-resolved media and strips internal keys from the public payload", async () => {
     const raw = {
       ...serviceRecord,

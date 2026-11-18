@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { DOCUMENT_TYPES, MAX_DOCUMENT_BYTES, validDocumentBytes } from "@/lib/document-file";
@@ -17,6 +18,10 @@ export const uploadServiceDocument = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((data: z.infer<typeof input>) => input.parse(data))
   .handler(async ({ data, context }) => {
+    if (process.env.HOSTINGER_BACKEND_SECRET) {
+      const { callCloudPortal } = await import("./cloud-backend.server");
+      return callCloudPortal("document", data, getRequest());
+    }
     const { data: allowed, error: permissionError } = await context.supabase.rpc("has_permission", {
       _perm: "dvi.edit",
     });
