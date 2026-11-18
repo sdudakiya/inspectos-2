@@ -127,6 +127,13 @@
       "when": 1794993000000,
       "tag": "0017_profile_name_and_advisor",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1794994000000,
+      "tag": "0018_appointment_duration_and_promised_eta",
+      "breakpoints": true
     }
   ]
 }

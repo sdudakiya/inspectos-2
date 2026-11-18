@@ -40,6 +40,11 @@ export function validateCheckin(
       e.vin = "VIN must be 17 letters/numbers (no I, O, Q)";
     if (f.odometer.trim() && !/^\d+$/.test(f.odometer.trim())) e.odometer = "Whole number only";
   }
-  if (f.eta.trim() && !/^\d+$/.test(f.eta.trim())) e.eta = "Minutes as a whole number";
+  if (f.eta.trim() && !/^\d+$/.test(f.eta.trim())) {
+    const parsed = Date.parse(f.eta.trim());
+    if (isNaN(parsed)) {
+      e.eta = "Enter a valid promised date and time";
+    }
+  }
   return e;
 }

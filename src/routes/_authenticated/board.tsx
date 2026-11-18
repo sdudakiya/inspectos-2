@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import {
+  Calendar,
   ChevronDown,
   ChevronRight,
   Filter,
@@ -15,9 +16,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { OrderCard } from "@/components/board/OrderCard";
+import { AppointmentCard } from "@/components/board/AppointmentCard";
 import { TransitionDialog } from "@/components/board/TransitionDialog";
-import { QuickAddDialog } from "@/components/board/QuickAddDialog";
+import { QuickAddDialog, type QuickAddInitialData } from "@/components/board/QuickAddDialog";
 import { useAuth } from "@/lib/auth-context";
+import { operationsQuery, type Row } from "@/lib/operations";
 import { cn } from "@/lib/utils";
 import {
   baysQuery,
@@ -51,7 +54,7 @@ export const Route = createFileRoute("/_authenticated/board")({
 const WAITS = ["all", "waiting", "dropoff", "shuttle", "loaner", "tow"] as const;
 
 function Board() {
-  const { can } = useAuth();
+  const { me, can } = useAuth();
   const [q, setQ] = useState("");
   const [search, setSearch] = useState("");
   const [wait, setWait] = useState<(typeof WAITS)[number]>("all");
@@ -72,6 +75,8 @@ function Board() {
       pages.length * BOARD_PAGE_SIZE < lastPage.total ? pages.length : undefined,
   });
   const baysResult = useQuery(baysQuery);
+  const appointmentsResult = useQuery(operationsQuery("appointments", me?.shop?.id));
+
   const { data: statuses = [], isLoading: ls } = statusesResult;
   const orders = useMemo(
     () => ordersResult.data?.pages.flatMap((page) => page.items) ?? [],
@@ -82,6 +87,49 @@ function Board() {
   const loadError = statusesResult.isError || ordersResult.isError || baysResult.isError;
   const [moving, setMoving] = useState<BoardOrder | null>(null);
   const [adding, setAdding] = useState(false);
+  const [quickAddInitial, setQuickAddInitial] = useState<QuickAddInitialData | null>(null);
+
+  // Active appointments: booked or arrived, not cancelled/completed
+  const appointments = useMemo(() => {
+    const list = appointmentsResult.data ?? [];
+    return list.filter((a) => a.state === "booked" || a.state === "arrived");
+  }, [appointmentsResult.data]);
+
+  // Filter appointments according to user search and wait type
+  const filteredAppointments = useMemo(() => {
+    return appointments.filter((a) => {
+      if (search) {
+        const s = search.toLowerCase();
+        const matches =
+          a.title.toLowerCase().includes(s) ||
+          a.phone.includes(s) ||
+          (a.note && a.note.toLowerCase().includes(s));
+        if (!matches) return false;
+      }
+      if (wait !== "all") {
+        if (wait === "dropoff" && a.kind !== "service") return false;
+        if (wait !== "dropoff") return false;
+      }
+      return true;
+    });
+  }, [appointments, search, wait]);
+
+  const handleCheckInAppointment = (a: Row<"appointments">) => {
+    const parts = a.title.trim().split(/\s+/);
+    const firstName = parts[0] ?? "";
+    const lastName = parts.slice(1).join(" ") ?? "";
+
+    setQuickAddInitial({
+      appointmentId: a.id,
+      firstName,
+      lastName,
+      phone: a.phone,
+      concern: a.note ?? `Appointment: ${a.title}`,
+      bayId: a.bay_id ?? undefined,
+      promisedDate: a.ends_at,
+    });
+    setAdding(true);
+  };
 
   const byStatus = useMemo(() => {
     const m = new Map<string, BoardOrder[]>();
@@ -94,7 +142,7 @@ function Board() {
   }, [orders]);
   const bayById = useMemo(() => new Map(bays.map((b) => [b.id, b])), [bays]);
 
-  const totalMatching = ordersResult.data?.pages[0]?.total ?? 0;
+  const totalMatching = (ordersResult.data?.pages[0]?.total ?? 0) + filteredAppointments.length;
 
   const toggleSwimlane = (statusId: string) => {
     setCollapsedSwimlanes((prev) => ({
@@ -123,15 +171,27 @@ function Board() {
               </p>
             </div>
 
-            {can("ro.create") && (
-              <Button
-                onClick={() => setAdding(true)}
-                className="hidden sm:inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground shadow-glow-primary transition-all active:scale-95"
+            <div className="flex items-center gap-2">
+              <Link
+                to="/schedule"
+                className="hidden sm:inline-flex h-9 items-center gap-1.5 rounded-lg border border-border/60 bg-card/60 px-3 text-xs font-semibold text-foreground hover:bg-card hover:text-primary transition-all active:scale-95"
               >
-                <Plus className="h-4 w-4" />
-                Check in
-              </Button>
-            )}
+                <Calendar className="h-4 w-4 text-primary" />
+                Schedule
+              </Link>
+              {can("ro.create") && (
+                <Button
+                  onClick={() => {
+                    setQuickAddInitial(null);
+                    setAdding(true);
+                  }}
+                  className="hidden sm:inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground shadow-glow-primary transition-all active:scale-95"
+                >
+                  <Plus className="h-4 w-4" />
+                  Check in
+                </Button>
+              )}
+            </div>
           </div>
 
           {/* Search & Wait Type filters */}
@@ -246,7 +306,10 @@ function Board() {
         ) : (
           <div className="flex flex-col lg:flex-row lg:items-start gap-4 pb-12 lg:pb-0">
             {statuses.map((s) => {
+              const isApptColumn = s.status_code === "APPT" || s.step_order === 1;
               const list = byStatus.get(s.id) ?? [];
+              const apptList = isApptColumn ? filteredAppointments : [];
+              const columnTotal = list.length + apptList.length;
               const isCollapsed = !!collapsedSwimlanes[s.id];
 
               return (
@@ -266,8 +329,19 @@ function Board() {
                     <h2 className="flex-1 font-display text-sm font-bold uppercase tracking-wider text-foreground">
                       {s.label}
                     </h2>
+
+                    {isApptColumn && can("ro.create") && (
+                      <Link
+                        to="/schedule"
+                        onClick={(e) => e.stopPropagation()}
+                        className="rounded-md border border-primary/40 bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary hover:bg-primary/20 transition-colors"
+                      >
+                        + Book
+                      </Link>
+                    )}
+
                     <span className="rounded-full bg-accent px-2 py-0.5 font-mono text-xs font-semibold text-muted-foreground">
-                      {list.length}
+                      {columnTotal}
                     </span>
 
                     {/* Mobile toggle arrow */}
@@ -287,6 +361,18 @@ function Board() {
                       isCollapsed && "hidden lg:block",
                     )}
                   >
+                    {/* Render active booked/arrived appointments in the appointment column */}
+                    {apptList.map((a) => (
+                      <AppointmentCard
+                        key={`appt-${a.id}`}
+                        appointment={a}
+                        bayName={a.bay_id ? bayById.get(a.bay_id)?.name : undefined}
+                        onCheckIn={handleCheckInAppointment}
+                        canCheckIn={can("ro.create")}
+                      />
+                    ))}
+
+                    {/* Render repair orders */}
                     {list.map((o) => (
                       <OrderCard
                         key={o.id}
@@ -297,7 +383,7 @@ function Board() {
                       />
                     ))}
 
-                    {!list.length && (
+                    {!columnTotal && (
                       <div className="rounded-xl border border-dashed border-border/40 p-6 text-center text-xs text-muted-foreground/70">
                         No vehicles in {s.label}
                       </div>
@@ -327,7 +413,14 @@ function Board() {
 
       {/* Floating Dialogs */}
       <TransitionDialog order={moving} onClose={() => setMoving(null)} />
-      <QuickAddDialog open={adding} onClose={() => setAdding(false)} />
+      <QuickAddDialog
+        open={adding}
+        onClose={() => {
+          setAdding(false);
+          setQuickAddInitial(null);
+        }}
+        initialData={quickAddInitial}
+      />
     </div>
   );
 }

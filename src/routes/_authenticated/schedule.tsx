@@ -61,11 +61,14 @@ function getDefaultSlot(targetDayStr: string) {
   };
 }
 
-const QUICK_DURATIONS = [
-  { label: "30m", ms: 30 * 60 * 1000 },
-  { label: "1h", ms: 60 * 60 * 1000 },
-  { label: "2h", ms: 2 * 60 * 60 * 1000 },
-  { label: "4h", ms: 4 * 60 * 60 * 1000 },
+const QUICK_PROMISED_PRESETS = [
+  { label: "+2 Hours", ms: 2 * 60 * 60 * 1000 },
+  { label: "+4 Hours", ms: 4 * 60 * 60 * 1000 },
+  { label: "Today 5 PM", type: "today5pm" as const },
+  { label: "Tomorrow 12 PM", type: "tomorrow12pm" as const },
+  { label: "Tomorrow 5 PM", type: "tomorrow5pm" as const },
+  { label: "In 2 Days", type: "in2days" as const },
+  { label: "Next Week", type: "nextweek" as const },
 ];
 
 function Schedule() {
@@ -111,27 +114,44 @@ function Schedule() {
     if (!val) return;
     const sTime = new Date(val).getTime();
     const eTime = ends ? new Date(ends).getTime() : NaN;
-    // Auto-update ends if empty, past, earlier than start, or > 12h
-    if (isNaN(eTime) || eTime <= sTime || eTime > sTime + 12 * 60 * 60 * 1000) {
-      setEnds(localInput(new Date(sTime + 60 * 60 * 1000)));
+    if (isNaN(eTime) || eTime <= sTime) {
+      setEnds(localInput(new Date(sTime + 2 * 60 * 60 * 1000)));
     }
   };
 
-  // Quick duration setter
-  const setQuickDuration = (durationMs: number) => {
+  // Quick promised time setter
+  const setQuickPromised = (preset: (typeof QUICK_PROMISED_PRESETS)[number]) => {
     const sTime = starts ? new Date(starts).getTime() : new Date().getTime();
-    setEnds(localInput(new Date(sTime + durationMs)));
+    if ("ms" in preset && preset.ms) {
+      setEnds(localInput(new Date(sTime + preset.ms)));
+      return;
+    }
+    const d = new Date(sTime);
+    if (preset.type === "today5pm") {
+      d.setHours(17, 0, 0, 0);
+      if (d.getTime() <= sTime) d.setDate(d.getDate() + 1);
+    } else if (preset.type === "tomorrow12pm") {
+      d.setDate(d.getDate() + 1);
+      d.setHours(12, 0, 0, 0);
+    } else if (preset.type === "tomorrow5pm") {
+      d.setDate(d.getDate() + 1);
+      d.setHours(17, 0, 0, 0);
+    } else if (preset.type === "in2days") {
+      d.setDate(d.getDate() + 2);
+      d.setHours(17, 0, 0, 0);
+    } else if (preset.type === "nextweek") {
+      d.setDate(d.getDate() + 7);
+    }
+    setEnds(localInput(d));
   };
 
   // Validation calculations
   const sTime = starts ? new Date(starts).getTime() : NaN;
   const eTime = ends ? new Date(ends).getTime() : NaN;
   const durationMs = eTime - sTime;
-  const durationHours = durationMs / (1000 * 60 * 60);
 
   const isPast = !isNaN(sTime) && sTime <= Date.now();
   const isInvalidRange = !isNaN(durationMs) && durationMs <= 0;
-  const exceeds12Hours = !isNaN(durationMs) && durationHours > 12;
 
   const isBookingValid =
     Boolean(title.trim()) &&
@@ -140,7 +160,7 @@ function Schedule() {
     Boolean(ends) &&
     !isNaN(durationMs) &&
     durationMs > 0 &&
-    durationHours <= 12 &&
+    durationMs <= 90 * 24 * 3600 * 1000 &&
     !isPast &&
     (kind !== "collection" || Boolean(orderId));
 
@@ -284,7 +304,7 @@ function Schedule() {
 
             {/* Start Time Field */}
             <div className="space-y-1.5">
-              <Field label="Start Time">
+              <Field label="Drop-off / Arrival Time">
                 <input
                   className={cn(
                     inputClass,
@@ -306,37 +326,37 @@ function Schedule() {
             {/* End Time Field & Quick Duration */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-foreground/90">End Time</span>
-                {!isNaN(durationMs) && durationMs > 0 && durationHours <= 12 && (
-                  <span className="text-[11px] font-mono text-primary flex items-center gap-1">
+                <span className="text-xs font-semibold text-foreground/90">Promised Ready / Pick-up Date</span>
+                {!isNaN(durationMs) && durationMs > 0 && (
+                  <span className="text-[11px] font-mono text-primary flex items-center gap-1 font-semibold">
                     <Clock className="h-3 w-3" />
-                    {formatDuration(durationMs)}
+                    {formatDuration(durationMs)} stay
                   </span>
                 )}
               </div>
               <input
                 className={cn(
                   inputClass,
-                  (isInvalidRange || exceeds12Hours) && "border-destructive/60 focus:ring-destructive",
+                  isInvalidRange && "border-destructive/60 focus:ring-destructive",
                 )}
                 type="datetime-local"
                 value={ends}
                 onChange={(e) => setEnds(e.target.value)}
               />
 
-              {/* Quick Duration Pills */}
+              {/* Quick Promised Pick-up Presets */}
               <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                 <span className="text-[11px] text-muted-foreground mr-1 flex items-center gap-1">
-                  <Sparkles className="h-3 w-3 text-primary" /> Duration:
+                  <Sparkles className="h-3 w-3 text-primary" /> Presets:
                 </span>
-                {QUICK_DURATIONS.map((qd) => (
+                {QUICK_PROMISED_PRESETS.map((preset) => (
                   <button
-                    key={qd.label}
+                    key={preset.label}
                     type="button"
-                    onClick={() => setQuickDuration(qd.ms)}
+                    onClick={() => setQuickPromised(preset)}
                     className="rounded-md border border-border/60 bg-card/60 px-2 py-0.5 text-[11px] font-medium text-foreground hover:bg-primary/10 hover:text-primary transition-colors"
                   >
-                    +{qd.label}
+                    {preset.label}
                   </button>
                 ))}
               </div>
@@ -363,34 +383,16 @@ function Schedule() {
               />
             </Field>
 
-            {/* Duration / Exceeded 12 Hours Error Banner */}
-            {exceeds12Hours && (
-              <div className="sm:col-span-2 rounded-xl border border-destructive/40 bg-destructive/10 p-3.5 text-xs text-destructive space-y-1.5 animate-slide-down">
-                <div className="flex items-center gap-2 font-bold">
-                  <AlertCircle className="h-4 w-4 shrink-0 text-destructive" />
-                  <span>Exceeds maximum appointment duration (12 hours)</span>
-                </div>
-                <p className="leading-relaxed text-destructive/90">
-                  Selected appointment spans <strong>{Math.round(durationHours * 10) / 10} hours</strong>. ClaritAuto appointments are designed for same-day arrival, drop-off, or vehicle pickup slots (up to 12 hours max).
-                </p>
-                <p className="text-muted-foreground flex items-center gap-1.5">
-                  <Info className="h-3.5 w-3.5 text-primary shrink-0" />
-                  For multi-day repair stays spanning several days, create the drop-off appointment here and manage ongoing work via a <strong>Repair Order</strong> on the Board.
-                </p>
-                <div className="pt-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (starts) {
-                        const s = new Date(starts).getTime();
-                        setEnds(localInput(new Date(s + 60 * 60 * 1000)));
-                      }
-                    }}
-                    className="inline-flex items-center gap-1 text-xs font-semibold underline text-primary hover:text-foreground"
-                  >
-                    Reset end time to standard 1-hour slot
-                  </button>
-                </div>
+            {/* Duration / Stay summary */}
+            {durationMs > 0 && (
+              <div className="sm:col-span-2 rounded-xl border border-primary/20 bg-primary/5 p-3 text-xs text-foreground flex flex-wrap items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 font-medium">
+                  <Clock className="h-4 w-4 text-primary shrink-0" />
+                  Vehicle stay duration: <strong>{formatDuration(durationMs)}</strong>
+                </span>
+                <span className="text-muted-foreground text-[11px]">
+                  Drop-off arrival to promised pickup
+                </span>
               </div>
             )}
 
@@ -398,7 +400,7 @@ function Schedule() {
             {isInvalidRange && (
               <div className="sm:col-span-2 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive flex items-center gap-2">
                 <AlertCircle className="h-4 w-4 shrink-0" />
-                <span>End time must be after the start time.</span>
+                <span>Promised pick-up date must be after the drop-off arrival time.</span>
               </div>
             )}
           </div>
@@ -502,18 +504,16 @@ function AppointmentCard({
     if (!val) return;
     const sTime = new Date(val).getTime();
     const eTime = ends ? new Date(ends).getTime() : NaN;
-    if (isNaN(eTime) || eTime <= sTime || eTime > sTime + 12 * 60 * 60 * 1000) {
-      setEnds(localInput(new Date(sTime + 60 * 60 * 1000)));
+    if (isNaN(eTime) || eTime <= sTime) {
+      setEnds(localInput(new Date(sTime + 2 * 60 * 60 * 1000)));
     }
   };
 
   const sTime = starts ? new Date(starts).getTime() : NaN;
   const eTime = ends ? new Date(ends).getTime() : NaN;
   const durationMs = eTime - sTime;
-  const durationHours = durationMs / (1000 * 60 * 60);
 
   const isInvalidRange = !isNaN(durationMs) && durationMs <= 0;
-  const exceeds12Hours = !isNaN(durationMs) && durationHours > 12;
   const isPast = !isNaN(sTime) && sTime <= Date.now();
 
   const isRescheduleValid =
@@ -521,7 +521,7 @@ function AppointmentCard({
     Boolean(ends) &&
     !isNaN(durationMs) &&
     durationMs > 0 &&
-    durationHours <= 12 &&
+    durationMs <= 90 * 24 * 3600 * 1000 &&
     !isPast;
 
   return (
@@ -603,7 +603,7 @@ function AppointmentCard({
       {reschedule && (
         <div className="grid gap-3 sm:grid-cols-2 rounded-xl border border-primary/30 bg-card/60 p-3.5 animate-slide-down">
           <div className="space-y-1">
-            <Field label="New Start Time">
+            <Field label="New Drop-off Time">
               <input
                 className={inputClass}
                 type="datetime-local"
@@ -621,8 +621,8 @@ function AppointmentCard({
 
           <div className="space-y-1">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-foreground/90">New End Time</span>
-              {!isNaN(durationMs) && durationMs > 0 && durationHours <= 12 && (
+              <span className="text-xs font-semibold text-foreground/90">New Promised Pick-up Date</span>
+              {!isNaN(durationMs) && durationMs > 0 && (
                 <span className="text-[11px] font-mono text-primary flex items-center gap-1">
                   <Clock className="h-3 w-3" />
                   {formatDuration(durationMs)}
@@ -637,17 +637,10 @@ function AppointmentCard({
             />
           </div>
 
-          {exceeds12Hours && (
-            <div className="sm:col-span-2 rounded-xl border border-destructive/40 bg-destructive/10 p-2.5 text-xs text-destructive flex items-center gap-2">
-              <AlertCircle className="h-4 w-4 shrink-0" />
-              <span>Duration is {Math.round(durationHours * 10) / 10} hours. Appointments cannot exceed 12 hours.</span>
-            </div>
-          )}
-
           {isInvalidRange && (
             <div className="sm:col-span-2 rounded-xl border border-destructive/40 bg-destructive/10 p-2.5 text-xs text-destructive flex items-center gap-2">
               <AlertCircle className="h-4 w-4 shrink-0" />
-              <span>End time must be after the start time.</span>
+              <span>Promised pick-up date must be after the drop-off time.</span>
             </div>
           )}
 

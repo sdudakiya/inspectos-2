@@ -75,6 +75,51 @@ function useDebounced<T>(v: T, ms = 250) {
   return d;
 }
 
+function toLocalDatetimeInput(date: Date) {
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
+function getPresetDatetime(type: "2h" | "4h" | "today5pm" | "tomorrow12pm" | "tomorrow5pm" | "in2days") {
+  const now = new Date();
+  if (type === "2h") return toLocalDatetimeInput(new Date(now.getTime() + 2 * 3600 * 1000));
+  if (type === "4h") return toLocalDatetimeInput(new Date(now.getTime() + 4 * 3600 * 1000));
+  if (type === "today5pm") {
+    const d = new Date(now);
+    d.setHours(17, 0, 0, 0);
+    if (d.getTime() <= now.getTime()) d.setDate(d.getDate() + 1);
+    return toLocalDatetimeInput(d);
+  }
+  if (type === "tomorrow12pm") {
+    const d = new Date(now);
+    d.setDate(d.getDate() + 1);
+    d.setHours(12, 0, 0, 0);
+    return toLocalDatetimeInput(d);
+  }
+  if (type === "tomorrow5pm") {
+    const d = new Date(now);
+    d.setDate(d.getDate() + 1);
+    d.setHours(17, 0, 0, 0);
+    return toLocalDatetimeInput(d);
+  }
+  if (type === "in2days") {
+    const d = new Date(now);
+    d.setDate(d.getDate() + 2);
+    d.setHours(17, 0, 0, 0);
+    return toLocalDatetimeInput(d);
+  }
+  return "";
+}
+
+export type QuickAddInitialData = {
+  appointmentId?: string;
+  firstName?: string;
+  lastName?: string;
+  phone?: string;
+  concern?: string;
+  bayId?: string;
+  promisedDate?: string;
+};
+
 function Field({
   id,
   label,
@@ -101,7 +146,15 @@ function Field({
   );
 }
 
-export function QuickAddDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function QuickAddDialog({
+  open,
+  onClose,
+  initialData,
+}: {
+  open: boolean;
+  onClose: () => void;
+  initialData?: QuickAddInitialData | null;
+}) {
   const { me } = useAuth();
   const shopId = me?.shop?.id;
   const [f, setF] = useState<Form>(empty);
@@ -114,6 +167,28 @@ export function QuickAddDialog({ open, onClose }: { open: boolean; onClose: () =
   const qc = useQueryClient();
   const navigate = useNavigate();
   const term = useDebounced(search.trim());
+
+  useEffect(() => {
+    if (open) {
+      if (initialData) {
+        setF({
+          ...empty,
+          firstName: initialData.firstName ?? "",
+          lastName: initialData.lastName ?? "",
+          phone: initialData.phone ?? "",
+          concern: initialData.concern ?? "",
+          eta: initialData.promisedDate
+            ? toLocalDatetimeInput(new Date(initialData.promisedDate))
+            : getPresetDatetime("today5pm"),
+        });
+      } else {
+        setF((prev) => ({
+          ...prev,
+          eta: prev.eta || getPresetDatetime("today5pm"),
+        }));
+      }
+    }
+  }, [open, initialData]);
 
   const { data: matches = [] } = useQuery({
     queryKey: ["customer-search", shopId, term],
@@ -187,6 +262,17 @@ export function QuickAddDialog({ open, onClose }: { open: boolean; onClose: () =
       }),
     [f, customer, vehicleId, me?.shop?.country_code],
   );
+
+  const etaSummary = useMemo(() => {
+    if (!f.eta) return null;
+    const t = new Date(f.eta).getTime();
+    if (isNaN(t)) return null;
+    const diffHours = (t - Date.now()) / (3600 * 1000);
+    if (diffHours <= 0) return "Promised date is in the past";
+    if (diffHours < 24) return `Target: in ~${Math.round(diffHours * 10) / 10} hrs`;
+    const days = Math.round((diffHours / 24) * 10) / 10;
+    return `Target: in ~${days} days (${new Date(t).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })})`;
+  }, [f.eta]);
   const show = (k: keyof Form) =>
     submitted || touched[k] ? (errors as Record<string, string | undefined>)[k] : undefined;
   const set = (k: keyof Form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
@@ -241,10 +327,33 @@ export function QuickAddDialog({ open, onClose }: { open: boolean; onClose: () =
           concern: f.concern.trim() || undefined,
           keytag: f.keytag.trim() || undefined,
           waitType: f.waitType as "dropoff",
-          etaMinutes: f.eta ? Number(f.eta) : undefined,
+          etaMinutes:
+            f.eta && !isNaN(new Date(f.eta).getTime()) && new Date(f.eta).getTime() > Date.now()
+              ? Math.max(1, Math.round((new Date(f.eta).getTime() - Date.now()) / (60 * 1000)))
+              : f.eta && !isNaN(Number(f.eta)) && Number(f.eta) > 0
+                ? Number(f.eta)
+                : undefined,
+          etaDueAt:
+            f.eta && !isNaN(new Date(f.eta).getTime())
+              ? new Date(f.eta).toISOString()
+              : undefined,
         },
       });
       if (!res.ok) return toast.error(parseAppError(res.error).message);
+
+      if (initialData?.appointmentId) {
+        try {
+          await supabase.rpc("operations_action", {
+            p_action: "appointment_state",
+            p_order: res.data.orderId,
+            p_data: { id: initialData.appointmentId, state: "arrived" } as never,
+          });
+          qc.invalidateQueries({ queryKey: ["operations", "appointments"] });
+        } catch {
+          // Non-blocking if appointment update fails
+        }
+      }
+
       toast.success("Vehicle checked in", {
         description: "Open the order’s Messages tab to share a WhatsApp check-in update.",
       });
@@ -487,9 +596,77 @@ export function QuickAddDialog({ open, onClose }: { open: boolean; onClose: () =
               <Label htmlFor="qa-k">Key tag</Label>
               <Input id="qa-k" value={f.keytag} onChange={set("keytag")} />
             </div>
-            <Field id="qa-eta" label="Promised in (min)" error={show("eta")}>
-              <Input {...inp("eta")} inputMode="numeric" />
-            </Field>
+            <div className="col-span-3 space-y-1.5 pt-1">
+              <div className="flex flex-wrap items-center justify-between gap-1">
+                <Label htmlFor="qa-eta" className="font-semibold text-foreground">
+                  Promised Completion (Date & Time)
+                </Label>
+                {etaSummary && (
+                  <span className="text-xs font-mono font-semibold text-primary">
+                    {etaSummary}
+                  </span>
+                )}
+              </div>
+              <Input
+                id="qa-eta"
+                type="datetime-local"
+                value={f.eta}
+                onChange={set("eta")}
+                aria-invalid={!!show("eta")}
+                className={cn(show("eta") && "border-destructive focus-visible:ring-destructive")}
+              />
+              {/* Preset quick buttons */}
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                <span className="text-[11px] text-muted-foreground mr-1">Presets:</span>
+                <button
+                  type="button"
+                  onClick={() => setF({ ...f, eta: getPresetDatetime("today5pm") })}
+                  className="rounded-md border border-border/60 bg-card/60 px-2 py-0.5 text-[11px] font-medium text-foreground hover:bg-primary/10 hover:text-primary transition-colors"
+                >
+                  Today 5 PM
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setF({ ...f, eta: getPresetDatetime("tomorrow12pm") })}
+                  className="rounded-md border border-border/60 bg-card/60 px-2 py-0.5 text-[11px] font-medium text-foreground hover:bg-primary/10 hover:text-primary transition-colors"
+                >
+                  Tomorrow 12 PM
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setF({ ...f, eta: getPresetDatetime("tomorrow5pm") })}
+                  className="rounded-md border border-border/60 bg-card/60 px-2 py-0.5 text-[11px] font-medium text-foreground hover:bg-primary/10 hover:text-primary transition-colors"
+                >
+                  Tomorrow 5 PM
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setF({ ...f, eta: getPresetDatetime("in2days") })}
+                  className="rounded-md border border-border/60 bg-card/60 px-2 py-0.5 text-[11px] font-medium text-foreground hover:bg-primary/10 hover:text-primary transition-colors"
+                >
+                  In 2 Days
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setF({ ...f, eta: getPresetDatetime("2h") })}
+                  className="rounded-md border border-border/60 bg-card/60 px-2 py-0.5 text-[11px] font-medium text-foreground hover:bg-primary/10 hover:text-primary transition-colors"
+                >
+                  +2 Hours
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setF({ ...f, eta: getPresetDatetime("4h") })}
+                  className="rounded-md border border-border/60 bg-card/60 px-2 py-0.5 text-[11px] font-medium text-foreground hover:bg-primary/10 hover:text-primary transition-colors"
+                >
+                  +4 Hours
+                </button>
+              </div>
+              {show("eta") && (
+                <p id="qa-eta-err" className="text-xs text-destructive">
+                  {show("eta")}
+                </p>
+              )}
+            </div>
           </fieldset>
           {submitted && Object.keys(errors).length > 0 && (
             <p role="alert" className="text-sm text-destructive">

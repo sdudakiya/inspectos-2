@@ -35,6 +35,10 @@ import {
 } from "@/lib/shop-data";
 import { transitionOrder } from "@/api/shop.functions";
 
+function toLocalDatetimeInput(date: Date) {
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
 export function TransitionDialog({
   order,
   onClose,
@@ -97,12 +101,20 @@ export function TransitionDialog({
     if (!order?.id || !tgt) return;
     setBusy(true);
     try {
+      const etaTime = eta ? new Date(eta).getTime() : NaN;
+      const etaMinutes =
+        !isNaN(etaTime) && etaTime > Date.now()
+          ? Math.max(1, Math.round((etaTime - Date.now()) / (60 * 1000)))
+          : !isNaN(Number(eta)) && Number(eta) > 0
+            ? Number(eta)
+            : undefined;
+
       const res = await transitionOrder({
         data: {
           orderId: order.id,
           statusId: tgt.id,
           expectedVersion: order.row_version ?? undefined,
-          etaMinutes: eta ? Number(eta) : undefined,
+          etaMinutes,
           partsVendorId: vendor || undefined,
           qcSignoff: qc_ || undefined,
           notes: notes || undefined,
@@ -260,18 +272,70 @@ export function TransitionDialog({
             </label>
           )}
           {askEta && (
-            <div>
-              <Label htmlFor="eta">Time estimate (minutes)</Label>
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-1">
+                <Label htmlFor="eta">Promised Ready (Date & Time)</Label>
+                {eta && !isNaN(new Date(eta).getTime()) && (
+                  <span className="text-[11px] font-mono text-primary font-semibold">
+                    Target: {new Date(eta).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+                  </span>
+                )}
+              </div>
               <Input
                 id="eta"
-                type="number"
-                min={0}
-                placeholder={
-                  tgt?.default_duration_minutes ? String(tgt.default_duration_minutes) : "Optional"
-                }
+                type="datetime-local"
                 value={eta}
                 onChange={(e) => setEta(e.target.value)}
               />
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                <span className="text-[11px] text-muted-foreground mr-1">Presets:</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const now = new Date();
+                    now.setMinutes(now.getMinutes() + (tgt?.default_duration_minutes || 30));
+                    setEta(toLocalDatetimeInput(now));
+                  }}
+                  className="rounded-md border border-border/60 bg-card/60 px-2 py-0.5 text-[11px] font-medium text-foreground hover:bg-primary/10 hover:text-primary transition-colors"
+                >
+                  +{tgt?.default_duration_minutes || 30} min
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const now = new Date();
+                    now.setHours(now.getHours() + 2);
+                    setEta(toLocalDatetimeInput(now));
+                  }}
+                  className="rounded-md border border-border/60 bg-card/60 px-2 py-0.5 text-[11px] font-medium text-foreground hover:bg-primary/10 hover:text-primary transition-colors"
+                >
+                  +2 Hours
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const now = new Date();
+                    now.setHours(17, 0, 0, 0);
+                    if (now.getTime() <= Date.now()) now.setDate(now.getDate() + 1);
+                    setEta(toLocalDatetimeInput(now));
+                  }}
+                  className="rounded-md border border-border/60 bg-card/60 px-2 py-0.5 text-[11px] font-medium text-foreground hover:bg-primary/10 hover:text-primary transition-colors"
+                >
+                  Today 5 PM
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const now = new Date();
+                    now.setDate(now.getDate() + 1);
+                    now.setHours(17, 0, 0, 0);
+                    setEta(toLocalDatetimeInput(now));
+                  }}
+                  className="rounded-md border border-border/60 bg-card/60 px-2 py-0.5 text-[11px] font-medium text-foreground hover:bg-primary/10 hover:text-primary transition-colors"
+                >
+                  Tomorrow 5 PM
+                </button>
+              </div>
             </div>
           )}
           <div>
