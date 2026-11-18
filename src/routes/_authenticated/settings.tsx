@@ -152,24 +152,15 @@ function ProfileTab() {
     if (!firstName.trim()) return toast.error("First name is required");
     setBusy(true);
     try {
-      if (me?.userId) {
-        const { error: profileError } = await supabase
-          .from("profiles")
-          .update({
-            first_name: firstName.trim(),
-            last_name: lastName.trim(),
-          })
-          .eq("id", me.userId);
-
-        if (profileError) {
-          const res = await updateProfile({
-            data: {
-              firstName: firstName.trim(),
-              lastName: lastName.trim(),
-            },
-          });
-          if (!res.ok) throw new Error(parseAppError(res.error).message);
-        }
+      const res = await updateProfile({
+        data: {
+          firstName: firstName.trim(),
+          lastName: lastName.trim(),
+        },
+      });
+      if (!res.ok) {
+        toast.error(parseAppError(res.error).message);
+        return;
       }
       await refresh();
       await qc.invalidateQueries({ queryKey: ["staff"] });

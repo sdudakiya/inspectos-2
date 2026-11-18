@@ -331,7 +331,8 @@ export const updateProfile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: z.infer<typeof updateProfileInput>) => updateProfileInput.parse(d))
   .handler(async ({ data, context }): Promise<FnResult<{ firstName: string; lastName: string }>> => {
-    const { error } = await context.supabase
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin
       .from("profiles")
       .update({
         first_name: data.firstName,
@@ -339,6 +340,19 @@ export const updateProfile = createServerFn({ method: "POST" })
       })
       .eq("id", context.userId);
     if (error) return fail(error);
+
+    try {
+      await supabaseAdmin.auth.admin.updateUserById(context.userId, {
+        user_metadata: {
+          first_name: data.firstName,
+          last_name: data.lastName ?? "",
+          full_name: `${data.firstName} ${data.lastName ?? ""}`.trim(),
+        },
+      });
+    } catch {
+      // Non-critical if auth metadata sync is delayed
+    }
+
     return { ok: true, data: { firstName: data.firstName, lastName: data.lastName ?? "" } };
   });
 
