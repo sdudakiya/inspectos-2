@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Building2, ClipboardCheck, GitBranch, Store, Trash2, Users, Warehouse } from "lucide-react";
+import { Building2, Check, ClipboardCheck, GitBranch, Moon, Palette, Store, Sun, Trash2, Users, Warehouse } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,6 +31,8 @@ import {
   vendorsQuery,
   type Status,
 } from "@/lib/shop-data";
+import { THEMES, useTheme } from "@/lib/theme";
+import { cn } from "@/lib/utils";
 import { inviteStaff } from "@/api/shop.functions";
 
 export const Route = createFileRoute("/_authenticated/settings")({
@@ -100,6 +102,10 @@ function Settings() {
               <Users className="h-3.5 w-3.5" />
               <span>Staff & Roles</span>
             </TabsTrigger>
+            <TabsTrigger value="appearance" className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold">
+              <Palette className="h-3.5 w-3.5" />
+              <span>Appearance</span>
+            </TabsTrigger>
           </TabsList>
         </div>
 
@@ -118,7 +124,96 @@ function Settings() {
         <TabsContent value="staff" className="space-y-4">
           <StaffTab />
         </TabsContent>
+        <TabsContent value="appearance" className="space-y-4">
+          <AppearanceTab />
+        </TabsContent>
       </Tabs>
+    </div>
+  );
+}
+
+function AppearanceTab() {
+  const { theme, setTheme } = useTheme();
+
+  return (
+    <div className="space-y-6">
+      <div className="rounded-2xl border border-border/60 glass p-5 shadow-glass space-y-4">
+        <div>
+          <h2 className="font-display text-lg font-bold text-foreground">Workshop Themes & Display</h2>
+          <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
+            Choose your preferred color theme. Changes take effect across all workshop boards, service queues, and management screens on this device.
+          </p>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 pt-2">
+          {THEMES.map((t) => {
+            const isSelected = t.id === theme;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTheme(t.id)}
+                className={cn(
+                  "flex flex-col justify-between gap-3 rounded-2xl border p-4 text-left transition-all active:scale-[0.98]",
+                  isSelected
+                    ? "border-primary bg-primary/10 shadow-glow-primary/20 ring-1 ring-primary/40"
+                    : "border-border/40 bg-card/40 hover:border-border/80 hover:bg-card/70",
+                )}
+              >
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-display text-base font-bold text-foreground">{t.name}</span>
+                    <span className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      {t.mode === "light" ? (
+                        <>
+                          <Sun className="h-2.5 w-2.5" /> Light
+                        </>
+                      ) : (
+                        <>
+                          <Moon className="h-2.5 w-2.5" /> Dark
+                        </>
+                      )}
+                    </span>
+                  </div>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    {t.tagline}
+                  </p>
+                </div>
+
+                <div className="flex items-center justify-between pt-2 border-t border-border/30">
+                  <div className="flex -space-x-1.5 overflow-hidden p-0.5 rounded-full border border-border/50 bg-background/50">
+                    <span
+                      className="inline-block h-4 w-4 rounded-full shadow-xs"
+                      style={{ backgroundColor: t.primaryColor }}
+                      title="Primary"
+                    />
+                    <span
+                      className="inline-block h-4 w-4 rounded-full shadow-xs"
+                      style={{ backgroundColor: t.accentColor }}
+                      title="Accent"
+                    />
+                    <span
+                      className="inline-block h-4 w-4 rounded-full border border-border/50 shadow-xs"
+                      style={{ backgroundColor: t.bgColor }}
+                      title="Background"
+                    />
+                  </div>
+
+                  {isSelected ? (
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-primary">
+                      <Check className="h-3.5 w-3.5" /> Active
+                    </span>
+                  ) : (
+                    <span className="text-xs font-medium text-muted-foreground group-hover:text-foreground">
+                      Activate
+                    </span>
+                  )}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
     </div>
   );
 }

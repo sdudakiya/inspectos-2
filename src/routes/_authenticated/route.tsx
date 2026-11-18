@@ -34,7 +34,10 @@ import { useBoardRealtime } from "@/lib/shop-data";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import { QuickAddDialog } from "@/components/board/QuickAddDialog";
+import { ThemeSwitcher } from "@/components/ui/ThemeSwitcher";
+import { useTheme } from "@/lib/theme";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Palette } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -65,6 +68,7 @@ const NAV_ITEMS = [
 
 function AppShell() {
   const { me, can, signOut } = useAuth();
+  const { currentThemeConfig } = useTheme();
   const navigate = useNavigate();
   const isMobile = useIsMobile();
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -103,7 +107,19 @@ function AppShell() {
               )}
             </div>
           </Link>
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-1">
+            <ThemeSwitcher
+              className="h-8 w-8 rounded-lg p-0 border-0 bg-transparent text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
+              trigger={
+                <button
+                  type="button"
+                  aria-label="Change theme"
+                  className="rounded-lg p-2 text-muted-foreground active:bg-accent active:text-foreground"
+                >
+                  <Palette className="h-4 w-4" />
+                </button>
+              }
+            />
             <button
               aria-label="Sign out"
               className="rounded-lg p-2 text-muted-foreground active:bg-accent active:text-foreground"
@@ -319,8 +335,38 @@ function AppShell() {
             </div>
           </nav>
 
-          {/* Bottom: user + collapse toggle */}
-          <div className="shrink-0 space-y-1 border-t border-sidebar-border px-2 py-3">
+          {/* Bottom: theme switcher + user + collapse toggle */}
+          <div className="shrink-0 space-y-1.5 border-t border-sidebar-border px-2 py-3">
+            {/* Theme switcher */}
+            {sidebarOpen ? (
+              <ThemeSwitcher
+                trigger={
+                  <button className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground">
+                    <Palette className="h-4 w-4 shrink-0" />
+                    <span className="truncate">Theme: {currentThemeConfig.name}</span>
+                  </button>
+                }
+              />
+            ) : (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <ThemeSwitcher
+                    trigger={
+                      <button
+                        aria-label="Change theme"
+                        className="flex h-9 w-full items-center justify-center rounded-lg text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
+                      >
+                        <Palette className="h-4 w-4" />
+                      </button>
+                    }
+                  />
+                </TooltipTrigger>
+                <TooltipContent side="right">
+                  Theme: {currentThemeConfig.name}
+                </TooltipContent>
+              </Tooltip>
+            )}
+
             {/* User info */}
             {sidebarOpen ? (
               <div className="flex items-center gap-2.5 rounded-lg px-2.5 py-2">

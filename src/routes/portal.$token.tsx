@@ -9,6 +9,7 @@ import { useState } from "react";
 import { isPortalTokenValid } from "@/lib/portal-token";
 import { authorizePortal, getPortal } from "@/api/portal.functions";
 import { CustomerServicePage } from "@/components/portal/CustomerServicePage";
+import { ThemeSwitcher } from "@/components/ui/ThemeSwitcher";
 import { ClipboardCheck, MessageSquare, Receipt, ShieldX } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -86,8 +87,11 @@ function Portal() {
               <span className="block text-[11px] text-muted-foreground">Digital Service Portal</span>
             </div>
           </div>
-          <div className="rounded-full bg-accent px-2.5 py-0.5 font-mono text-xs font-semibold text-muted-foreground">
-            RO #{data.roNumber}
+          <div className="flex items-center gap-2">
+            <ThemeSwitcher className="h-7 w-7 rounded-lg border-0 bg-accent/60 p-0 text-muted-foreground hover:text-foreground" />
+            <div className="rounded-full bg-accent px-2.5 py-0.5 font-mono text-xs font-semibold text-muted-foreground">
+              RO #{data.roNumber}
+            </div>
           </div>
         </div>
 
