@@ -73,6 +73,7 @@ export function PhotoMarkupDialog({
   onDone: (img: Blob) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [imageError, setImageError] = useState(false);
   const [bmp, setBmp] = useState<ImageBitmap | null>(null);
   const [shapes, setShapes] = useState<Shape[]>([]);
   const [draft, setDraft] = useState<Shape | null>(null);
@@ -83,18 +84,29 @@ export function PhotoMarkupDialog({
     setShapes([]);
     setDraft(null);
     setBmp(null);
+    setImageError(false);
     if (!file) return;
     let alive = true;
-    createImageBitmap(file).then((b) => {
-      if (!alive) return;
-      const scale = Math.min(1, 1600 / Math.max(b.width, b.height));
-      createImageBitmap(b, {
-        resizeWidth: Math.round(b.width * scale),
-        resizeHeight: Math.round(b.height * scale),
-      }).then((r) => alive && setBmp(r));
+    let resized: ImageBitmap | undefined;
+    void (async () => {
+      const original = await createImageBitmap(file);
+      try {
+        const scale = Math.min(1, 1600 / Math.max(original.width, original.height));
+        resized = await createImageBitmap(original, {
+          resizeWidth: Math.round(original.width * scale),
+          resizeHeight: Math.round(original.height * scale),
+        });
+        if (alive) setBmp(resized);
+        else resized.close();
+      } finally {
+        original.close();
+      }
+    })().catch(() => {
+      if (alive) setImageError(true);
     });
     return () => {
       alive = false;
+      resized?.close();
     };
   }, [file]);
 
@@ -201,6 +213,10 @@ export function PhotoMarkupDialog({
                 setDraft(null);
               }}
             />
+          ) : imageError ? (
+            <p role="alert" className="p-6">
+              This photo could not be opened. Cancel and choose another image.
+            </p>
           ) : (
             <div className="h-64 w-full animate-pulse" />
           )}
@@ -209,7 +225,12 @@ export function PhotoMarkupDialog({
           <Button type="button" variant="ghost" onClick={onCancel}>
             Cancel
           </Button>
-          <Button type="button" variant="secondary" onClick={() => file && onDone(file)}>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={imageError}
+            onClick={() => file && onDone(file)}
+          >
             Use without markup
           </Button>
           <Button type="button" onClick={save} disabled={!bmp}>

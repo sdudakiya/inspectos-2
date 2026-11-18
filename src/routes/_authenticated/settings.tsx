@@ -1,8 +1,9 @@
+import { ActionButton } from "@/components/operations/ActionForm";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Trash2 } from "lucide-react";
+import { Building2, ClipboardCheck, GitBranch, Store, Trash2, Users, Warehouse } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,6 +19,7 @@ import {
 } from "@/components/ui/select";
 import { useAuth } from "@/lib/auth-context";
 import { parseAppError } from "@/lib/errors";
+import { getCountries, type CountryCode } from "libphonenumber-js";
 import { toE164 } from "@/lib/phone";
 import { ROLE_LABELS, type Role } from "@/lib/permissions";
 import {
@@ -34,12 +36,12 @@ import { inviteStaff } from "@/api/shop.functions";
 export const Route = createFileRoute("/_authenticated/settings")({
   head: () => ({
     meta: [
-      { title: "Shop settings — ShopOS" },
+      { title: "Shop settings — ClaritAuto" },
       {
         name: "description",
         content: "Configure your shop, status pipeline, bays, parts vendors and staff.",
       },
-      { property: "og:title", content: "Shop settings — ShopOS" },
+      { property: "og:title", content: "Shop settings — ClaritAuto" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       {
@@ -56,49 +58,64 @@ const err = (e: unknown) => toast.error(parseAppError(e).message);
 function Settings() {
   const { can } = useAuth();
   return (
-    <div className="mx-auto max-w-4xl p-3 sm:p-6">
-      <h1 className="mb-4 text-2xl font-bold sm:mb-6 sm:text-3xl">Settings</h1>
-      <Tabs defaultValue={can("settings.shop") ? "shop" : "staff"}>
-        <TabsList
-          className="flex h-auto w-full justify-start gap-1 overflow-x-auto rounded-none bg-transparent p-0 pb-1 md:inline-flex md:w-auto md:rounded-lg md:bg-muted md:p-1"
-        >
-          {can("settings.shop") && (
-            <TabsTrigger className="min-h-11 shrink-0 px-3 md:min-h-9" value="shop">
-              Shop
+    <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6 pb-20 animate-fade-in">
+      <div>
+        <p className="label-caps text-primary">System Configuration</p>
+        <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+          Shop Settings
+        </h1>
+        <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed">
+          Configure workshop identity, pipeline statuses, inspection checklists, stalls, and staff access.
+        </p>
+      </div>
+
+      <Tabs defaultValue={can("settings.shop") ? "shop" : "staff"} className="space-y-6">
+        <div className="overflow-x-auto pb-1 scrollbar-none">
+          <TabsList className="h-auto gap-1 rounded-2xl border border-border/60 bg-card/40 p-1.5 w-max min-w-full sm:min-w-0">
+            {can("settings.shop") && (
+              <TabsTrigger value="shop" className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold">
+                <Store className="h-3.5 w-3.5" />
+                <span>Shop Profile</span>
+              </TabsTrigger>
+            )}
+            {can("settings.pipeline") && (
+              <TabsTrigger value="pipeline" className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold">
+                <GitBranch className="h-3.5 w-3.5" />
+                <span>Pipeline</span>
+              </TabsTrigger>
+            )}
+            {can("settings.shop") && (
+              <TabsTrigger value="dvi" className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold">
+                <ClipboardCheck className="h-3.5 w-3.5" />
+                <span>DVI Templates</span>
+              </TabsTrigger>
+            )}
+            {can("settings.shop") && (
+              <TabsTrigger value="bays" className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold">
+                <Warehouse className="h-3.5 w-3.5" />
+                <span>Bays & Vendors</span>
+              </TabsTrigger>
+            )}
+            <TabsTrigger value="staff" className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold">
+              <Users className="h-3.5 w-3.5" />
+              <span>Staff & Roles</span>
             </TabsTrigger>
-          )}
-          {can("settings.pipeline") && (
-            <TabsTrigger className="min-h-11 shrink-0 px-3 md:min-h-9" value="pipeline">
-              Pipeline
-            </TabsTrigger>
-          )}
-          {can("settings.shop") && (
-            <TabsTrigger className="min-h-11 shrink-0 px-3 md:min-h-9" value="dvi">
-              DVI templates
-            </TabsTrigger>
-          )}
-          {can("settings.shop") && (
-            <TabsTrigger className="min-h-11 shrink-0 px-3 md:min-h-9" value="bays">
-              Bays & vendors
-            </TabsTrigger>
-          )}
-          <TabsTrigger className="min-h-11 shrink-0 px-3 md:min-h-9" value="staff">
-            Staff
-          </TabsTrigger>
-        </TabsList>
-        <TabsContent value="shop" className="mt-6">
+          </TabsList>
+        </div>
+
+        <TabsContent value="shop" className="space-y-4">
           <ShopTab />
         </TabsContent>
-        <TabsContent value="pipeline" className="mt-6">
+        <TabsContent value="pipeline" className="space-y-4">
           <PipelineTab />
         </TabsContent>
-        <TabsContent value="dvi" className="mt-6">
+        <TabsContent value="dvi" className="space-y-4">
           <DviTemplatesTab />
         </TabsContent>
-        <TabsContent value="bays" className="mt-6">
+        <TabsContent value="bays" className="space-y-4">
           <BaysTab />
         </TabsContent>
-        <TabsContent value="staff" className="mt-6">
+        <TabsContent value="staff" className="space-y-4">
           <StaffTab />
         </TabsContent>
       </Tabs>
@@ -111,21 +128,75 @@ function ShopTab() {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [tz, setTz] = useState("");
+  const [country, setCountry] = useState("");
+  const [currency, setCurrency] = useState("");
+  const [locale, setLocale] = useState("");
+  const [distance, setDistance] = useState("");
+  const currencies = Intl.supportedValuesOf("currency");
+  const countryNames = new Intl.DisplayNames(undefined, { type: "region" });
   const [flags, setFlags] = useState<Record<string, unknown>>({});
   useEffect(() => {
     if (!me?.shop) return;
     setName(me.shop.name);
     setPhone(me.shop.phone_number ?? "");
-    setTz(me.shop.timezone);
+    setTz(me.shop.country_code ? me.shop.timezone : "");
+    setCountry(me.shop.country_code ?? "");
+    setCurrency(me.shop.currency_code ?? "");
+    setLocale(me.shop.locale ?? "");
+    setDistance(me.shop.distance_unit ?? "");
     setFlags(me.shop.feature_flags);
   }, [me?.shop]);
 
   async function save() {
-    const e164 = phone ? toE164(phone) : null;
+    if (!name.trim() || name.trim() === "My Repair Shop")
+      return toast.error("Enter your shop's name");
+    if (
+      !getCountries().includes(country as CountryCode) ||
+      !currencies.includes(currency) ||
+      !["km", "mi"].includes(distance) ||
+      !locale.trim() ||
+      !tz.trim()
+    )
+      return toast.error("Choose your country, currency, locale, time zone and distance unit");
+    try {
+      new Intl.DateTimeFormat(locale, { timeZone: tz }).format();
+    } catch {
+      return toast.error("Enter a valid locale and time zone");
+    }
+    if (
+      me?.shop?.currency_code &&
+      currency !== me.shop.currency_code &&
+      !confirm(
+        "Changing currency applies to draft and future estimates without converting their prices. Published versions keep their original currency. Continue?",
+      )
+    )
+      return;
+    if (
+      !Number.isInteger(Number(flags.appointment_capacity ?? 4)) ||
+      Number(flags.appointment_capacity ?? 4) < 1 ||
+      Number(flags.appointment_capacity ?? 4) > 100 ||
+      Number(flags.opening_hour ?? 9) < 0 ||
+      Number(flags.closing_hour ?? 18) > 24 ||
+      Number(flags.opening_hour ?? 9) >= Number(flags.closing_hour ?? 18)
+    )
+      return toast.error(
+        "Use capacity 1–100 and opening hours between 0 and 24, with closing after opening",
+      );
+    const e164 = phone ? toE164(phone, country as CountryCode) : null;
     if (phone && !e164) return toast.error("Enter a valid shop phone number");
     const { error } = await supabase
       .from("shops")
-      .update({ name, phone_number: e164, timezone: tz, feature_flags: flags as never })
+      .update({
+        name: name.trim(),
+        phone_number: e164,
+        timezone: tz,
+        feature_flags: flags as never,
+        country_code: country,
+        currency_code: currency,
+        locale,
+        distance_unit: distance,
+        setup_completed_at: new Date().toISOString(),
+      })
       .eq("id", me!.shop!.id);
     if (error) return err(error);
     toast.success("Shop saved");
@@ -134,6 +205,72 @@ function ShopTab() {
 
   return (
     <div className="max-w-lg space-y-4">
+      {!me?.shop?.setup_completed_at && (
+        <div className="space-y-2 rounded-lg border bg-primary/5 p-4">
+          <h2 className="font-bold">Set up your shop</h2>
+          <ol className="list-decimal space-y-1 pl-5 text-sm">
+            <li>Choose your shop name, contact details and regional settings below.</li>
+            <li>Review your inspection checklist in DVI templates.</li>
+            <li>Invite your team from Staff, if you work with others.</li>
+            <li>
+              Share a service link from an order. WhatsApp opens a draft; review it and press Send.
+            </li>
+          </ol>
+        </div>
+      )}
+      <label className="block space-y-1 text-sm">
+        <span>Country</span>
+        <select
+          aria-label="Shop country"
+          className="block w-full rounded border bg-background p-2"
+          value={country}
+          onChange={(e) => setCountry(e.target.value)}
+        >
+          <option value="">Choose your country</option>
+          {getCountries().map((code) => (
+            <option key={code} value={code}>
+              {countryNames.of(code)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="block space-y-1 text-sm">
+        <span>Currency</span>
+        <select
+          aria-label="Shop currency"
+          className="block w-full rounded border bg-background p-2"
+          value={currency}
+          onChange={(e) => setCurrency(e.target.value)}
+        >
+          <option value="">Choose your currency</option>
+          {currencies.map((code) => (
+            <option key={code} value={code}>
+              {code}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="block space-y-1 text-sm">
+        <span>Number and date locale</span>
+        <Input
+          value={locale}
+          onChange={(e) => setLocale(e.target.value)}
+          placeholder="For example, en-IN or en-GB"
+        />
+      </label>
+      <label className="block space-y-1 text-sm">
+        <span>Distance unit</span>
+        <select
+          aria-label="Shop distance unit"
+          className="block w-full rounded border bg-background p-2"
+          value={distance}
+          onChange={(e) => setDistance(e.target.value)}
+        >
+          <option value="">Choose distance unit</option>
+          <option value="km">Kilometres</option>
+          <option value="mi">Miles</option>
+        </select>
+      </label>
       <div>
         <Label htmlFor="sn">Shop name</Label>
         <Input
@@ -168,16 +305,50 @@ function ShopTab() {
           onCheckedChange={(v) => setFlags({ ...flags, require_dvi: v })}
         />
       </label>
-      <label className="flex items-center justify-between rounded-md border p-3 text-sm">
-        <span>Send automatic WhatsApp messages at check-in and when the vehicle is ready</span>
-        <Switch
-          checked={flags.whatsapp_milestones !== false}
-          onCheckedChange={(v) => setFlags({ ...flags, whatsapp_milestones: v })}
-        />
-      </label>
-      <Button className="min-h-11 w-full md:min-h-9 sm:w-auto" onClick={save}>
-        Save
-      </Button>
+      <p className="rounded-md border p-3 text-sm text-muted-foreground">
+        WhatsApp updates open from an order’s Messages tab. Staff review and send each message using
+        their active WhatsApp account. Delivery and read receipts are not tracked.
+      </p>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <label className="grid gap-1 text-sm">
+          Concurrent appointments
+          <input
+            className="rounded border bg-background p-2"
+            type="number"
+            min={1}
+            max={100}
+            value={Number(flags.appointment_capacity ?? 4)}
+            onChange={(e) => setFlags({ ...flags, appointment_capacity: Number(e.target.value) })}
+          />
+        </label>
+        <label className="grid gap-1 text-sm">
+          Collection opening hour (shop time)
+          <input
+            className="rounded border bg-background p-2"
+            type="number"
+            min={0}
+            max={23}
+            value={Number(flags.opening_hour ?? 9)}
+            onChange={(e) => setFlags({ ...flags, opening_hour: Number(e.target.value) })}
+          />
+        </label>
+        <label className="grid gap-1 text-sm">
+          Collection closing hour (shop time)
+          <input
+            className="rounded border bg-background p-2"
+            type="number"
+            min={1}
+            max={24}
+            value={Number(flags.closing_hour ?? 18)}
+            onChange={(e) => setFlags({ ...flags, closing_hour: Number(e.target.value) })}
+          />
+        </label>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Collection slots are offered daily during these hours for the next seven days. Starting
+        repair labor always requires customer approval and advisor acknowledgment.
+      </p>
+      <Button onClick={save}>Save</Button>
     </div>
   );
 }
@@ -310,7 +481,7 @@ function DviTemplatesTab() {
     }
     if (!selectedId || !templates.some((tpl) => tpl.id === selectedId)) {
       const preferred = templates.find((tpl) => tpl.is_default) ?? templates[0];
-      setSelectedId(preferred.id);
+      setSelectedId(preferred!.id);
     }
   }, [selectedId, templates]);
 
@@ -739,7 +910,11 @@ function StaffTab() {
               {s.first_name} {s.last_name}{" "}
               <span className="text-muted-foreground">· {s.email}</span>
             </span>
-            <span className="label-caps">{s.role ? ROLE_LABELS[s.role as Role] : ""}</span>
+            {can("staff.manage") && s.id !== me?.userId ? (
+              <StaffRole userId={s.id} current={s.role as Role} />
+            ) : (
+              <span className="label-caps">{s.role ? ROLE_LABELS[s.role as Role] : ""}</span>
+            )}
             {can("staff.manage") && s.id !== me?.userId && (
               <Switch
                 checked={s.is_active}
@@ -765,6 +940,41 @@ function StaffTab() {
               {i.first_name} {i.last_name} · {i.email}
             </span>
             <span className="label-caps">invited · {ROLE_LABELS[i.role as Role]}</span>
+            <ActionButton action="invite_cancel" data={{ id: i.id }}>
+              Cancel invitation
+            </ActionButton>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={inviteBusy}
+              onClick={async () => {
+                setInviteBusy(true);
+                try {
+                  const result = await inviteStaff({
+                    data: {
+                      email: i.email,
+                      firstName: i.first_name,
+                      lastName: i.last_name,
+                      role: i.role as InviteRole,
+                      resend: true,
+                    },
+                  });
+                  if (!result.ok) err(result.error);
+                  else
+                    toast.success(
+                      result.data.emailed
+                        ? "Invitation resent"
+                        : "Email could not be sent — ask the team member to sign up with this email",
+                    );
+                } catch (error) {
+                  err(error);
+                } finally {
+                  setInviteBusy(false);
+                }
+              }}
+            >
+              Resend
+            </Button>
           </div>
         ))}
       </div>
@@ -829,6 +1039,31 @@ function StaffTab() {
           </Button>
         </form>
       )}
+    </div>
+  );
+}
+
+function StaffRole({ userId, current }: { userId: string; current: Role }) {
+  const [role, setRole] = useState(current);
+  return (
+    <div className="flex gap-2">
+      <select
+        aria-label="Staff role"
+        className="rounded border bg-background p-1 text-sm"
+        value={role}
+        onChange={(e) => setRole(e.target.value as Role)}
+      >
+        {(["advisor", "technician", "parts_specialist", "owner", "mso_admin"] as Role[]).map(
+          (r) => (
+            <option key={r} value={r} disabled={r === "mso_admin"}>
+              {ROLE_LABELS[r]}
+            </option>
+          ),
+        )}
+      </select>
+      <ActionButton action="staff_role" data={{ userId, role }} disabled={role === current}>
+        Save role
+      </ActionButton>
     </div>
   );
 }

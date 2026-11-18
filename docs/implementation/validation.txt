@@ -1,0 +1,26 @@
+ClaritAuto source release verification — 17 November 2026
+
+PASS: 53 Vitest tests, 11 files.
+PASS: npm run lint -- --max-warnings 0.
+PASS: npm run typecheck.
+PASS: git diff --check.
+PASS: npm run test:db — 16 migrations bootstrap in disposable PostgreSQL;
+      SQL approval/evidence/tenant/document/search/totals regressions;
+      concurrent save/publication and double authorization;
+      catalog regenerated: 24 relations, 36 functions;
+      generated types and function hashes match checked-in contracts.
+PASS: Node production build with public placeholder project settings.
+PASS: frozen Bun 1.3.11 installation (no production dependency upgrades intended).
+PASS: component fixture browser checks at desktop/mobile widths, photo enlargement,
+      explicit decisions and receipt reload (synthetic fixture, not hosted backend).
+PASS: sample approval receipt PDF rendered and both pages visually inspected;
+      photo, decisions, amounts, consent and timeline legible.
+
+Scope limits:
+- No production modifications or deployment were performed.
+- Build again with actual public Supabase values before deployment.
+- Hosted Supabase Storage, PostgREST, Realtime, auth, proxy, backups and monitoring
+  require operator verification using DEPLOYMENT.md.
+- SQL fixtures stub Supabase auth/storage surfaces; they do not emulate hosted APIs.
+- CI workflow is supplied; remote CI and branch protection were not configured.
+- Existing production migration history must be reconciled before applying SQL.

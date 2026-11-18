@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Check, CheckCheck, Clock, X } from "lucide-react";
+import { Check, CheckCheck, Clock, ExternalLink, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,14 +9,15 @@ import { Switch } from "@/components/ui/switch";
 import { useAuth } from "@/lib/auth-context";
 import { parseAppError } from "@/lib/errors";
 import { formatPhone } from "@/lib/phone";
-import { renderPreview } from "@/lib/whatsapp-templates";
+import { renderPreview, TEMPLATES, type TemplateKey } from "@/lib/whatsapp-templates";
+import { isWhatsAppLinkOpening } from "@/lib/whatsapp-links";
+import { WhatsAppLinkButton } from "@/components/ro/WhatsAppLinkButton";
 import {
   ACTIVITY_PAGE_SIZE,
   fetchMessagesPage,
   vehicleLabel,
   type BoardOrder,
 } from "@/lib/shop-data";
-import { sendStatusUpdate } from "@/api/shop.functions";
 
 const STATUS_ICON = {
   queued: Clock,
@@ -40,15 +41,16 @@ export function MessagesPanel({ order }: { order: BoardOrder }) {
   });
   const messages = messagesResult.data?.pages.flat() ?? [];
   const [update, setUpdate] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [template, setTemplate] = useState<TemplateKey>("status_update");
 
-  const preview = renderPreview("status_update", {
+  const vars = {
     customer_name: order.customer_first_name ?? "",
     shop_name: me?.shop?.name ?? "",
     vehicle: vehicleLabel(order),
-    update,
-    shop_phone: me?.shop?.phone_number ?? "the shop",
-  });
+    update: update.trim(),
+    shop_phone: me?.shop?.phone_number || "the shop",
+  };
+  const preview = renderPreview(template, vars);
 
   async function toggleConsent(v: boolean) {
     const { error } = await supabase.rpc("set_whatsapp_consent", {
@@ -59,28 +61,6 @@ export function MessagesPanel({ order }: { order: BoardOrder }) {
     if (error) return toast.error(parseAppError(error).message);
     qc.invalidateQueries({ queryKey: ["order", order.id] });
     qc.invalidateQueries({ queryKey: ["board"] });
-  }
-
-  async function send() {
-    setBusy(true);
-    try {
-      const res = await sendStatusUpdate({
-        data: { customerId: order.customer_id!, repairOrderId: order.id!, update },
-      });
-      if (!res.ok) return toast.error(parseAppError(res.error).message);
-      if (res.data.status === "sent") {
-        toast.success("Update sent");
-        setUpdate("");
-      } else if (res.data.status === "simulated") {
-        toast.message(res.data.reason ?? "Simulation recorded; no WhatsApp message was sent.");
-        setUpdate("");
-      } else toast.error(res.data.reason ?? "Message not sent");
-      qc.invalidateQueries({ queryKey: ["messages", order.customer_id] });
-    } catch (error) {
-      toast.error(parseAppError(error).message);
-    } finally {
-      setBusy(false);
-    }
   }
 
   if (!can("messages.view"))
@@ -121,28 +101,46 @@ export function MessagesPanel({ order }: { order: BoardOrder }) {
 
       {can("messages.send") && (
         <div className="space-y-2 rounded-lg border p-4">
-          <div className="label-caps">Send a status update</div>
-          <Input
-            className="min-h-11 md:min-h-9"
-            maxLength={300}
-            placeholder="e.g. brakes are done, starting the alignment now"
-            value={update}
-            onChange={(e) => setUpdate(e.target.value)}
-          />
-          <p className="rounded bg-muted p-3 text-sm text-muted-foreground">{preview}</p>
-          <Button
-            className="min-h-11 w-full md:min-h-9 sm:w-auto"
-            onClick={send}
-            disabled={busy || !update.trim() || !order.whatsapp_opt_in}
+          <label htmlFor="whatsapp-template" className="label-caps">
+            Customer update
+          </label>
+          <select
+            id="whatsapp-template"
+            className="h-9 w-full rounded-md border bg-background px-3 text-sm"
+            value={template}
+            onChange={(e) => setTemplate(e.target.value as TemplateKey)}
           >
-            Send on WhatsApp
-          </Button>
+            {(["status_update", "checked_in", "vehicle_ready"] as const).map((key) => (
+              <option key={key} value={key}>
+                {TEMPLATES[key].label}
+              </option>
+            ))}
+          </select>
+          {template === "status_update" && (
+            <Input
+              aria-label="Status update"
+              maxLength={300}
+              placeholder="e.g. brakes are done, starting the alignment now"
+              value={update}
+              onChange={(e) => setUpdate(e.target.value)}
+            />
+          )}
+          <p className="rounded bg-muted p-3 text-sm text-muted-foreground">{preview}</p>
+          <WhatsAppLinkButton
+            order={order}
+            template={template}
+            vars={vars}
+            disabled={template === "status_update" && !update.trim()}
+          />
         </div>
       )}
 
       <div className="space-y-2">
         {messages.map((m) => {
-          const Icon = STATUS_ICON[m.delivery_status as keyof typeof STATUS_ICON] ?? Clock;
+          const opened = isWhatsAppLinkOpening(m.template_vars);
+          const Icon = opened
+            ? ExternalLink
+            : (STATUS_ICON[m.delivery_status as keyof typeof STATUS_ICON] ?? Clock);
           return (
             <div key={m.id} className="rounded-md border bg-card p-3">
               <div className="flex flex-col gap-1 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
@@ -157,10 +155,16 @@ export function MessagesPanel({ order }: { order: BoardOrder }) {
                           : "h-3.5 w-3.5"
                     }
                   />
-                  {m.delivery_status} · {new Date(m.created_at).toLocaleString()}
+                  {opened ? "Opened in WhatsApp" : m.delivery_status} ·{" "}
+                  {new Date(m.created_at).toLocaleString()}
                 </span>
               </div>
               <p className="mt-1 text-sm">{m.body}</p>
+              {opened && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Sending and delivery are not tracked.
+                </p>
+              )}
             </div>
           );
         })}

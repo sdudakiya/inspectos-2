@@ -151,7 +151,9 @@ export function TransitionDialog({
         return;
       }
       toast.success(`RO #${order.ro_number} → ${tgt.label}`, {
-        description: res.data.notified ?? undefined,
+        description: can("messages.send")
+          ? "Open the order’s Messages tab to share a WhatsApp update."
+          : undefined,
       });
       qc.invalidateQueries({ queryKey: ["board"] });
       qc.invalidateQueries({ queryKey: ["order", order.id] });
@@ -269,11 +271,8 @@ export function TransitionDialog({
               <p className="label-caps col-span-2">Assign work</p>
               <div>
                 <Label>Technician *</Label>
-                <Select value={tech} onValueChange={setTech}>
-                  <SelectTrigger
-                    aria-invalid={!tech}
-                    className={cn("min-h-11", !tech && "border-destructive")}
-                  >
+                <Select value={tech} onValueChange={setTech} disabled={!can("ro.assign_bay")}>
+                  <SelectTrigger aria-invalid={!tech} className={cn(!tech && "border-destructive")}>
                     <SelectValue placeholder="Choose technician" />
                   </SelectTrigger>
                   <SelectContent>
@@ -284,12 +283,16 @@ export function TransitionDialog({
                     ))}
                   </SelectContent>
                 </Select>
-                {!tech && <p className="mt-1 text-xs text-destructive">Required to start work.</p>}
+                {!tech && (
+                  <p className="mt-1 text-xs text-destructive">
+                    Ask an advisor to assign a technician before starting work.
+                  </p>
+                )}
               </div>
               <div>
                 <Label>Bay</Label>
-                <Select value={bay} onValueChange={setBay}>
-                  <SelectTrigger className="min-h-11">
+                <Select value={bay} onValueChange={setBay} disabled={!can("ro.assign_bay")}>
+                  <SelectTrigger>
                     <SelectValue placeholder="Choose bay" />
                   </SelectTrigger>
                   <SelectContent>

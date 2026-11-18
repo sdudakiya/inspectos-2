@@ -1,0 +1,320 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/lib/auth-context";
+import { operationsQuery, cents, isMoneyAmount, type Row } from "@/lib/operations";
+import type { BoardOrder } from "@/lib/shop-data";
+import { formatMoney } from "@/lib/locale";
+import { Button } from "@/components/ui/button";
+import { ActionButton, Field, Panel, inputClass } from "./ActionForm";
+
+type Line = { description: string; quantity: number; unitCents: number };
+export function BillingPanel({ order }: { order: BoardOrder }) {
+  const { me, can } = useAuth();
+  const invoices = useQuery(
+    operationsQuery("invoices", can("reports.shop") ? me?.shop?.id : undefined, order.id!),
+  );
+  const payments = useQuery(
+    operationsQuery("payment_records", can("reports.shop") ? me?.shop?.id : undefined),
+  );
+  const [number, setNumber] = useState(`INV-${order.ro_number}`);
+  const [description, setDescription] = useState("");
+  const [quantity, setQuantity] = useState("1");
+  const [unit, setUnit] = useState("");
+  const [tax, setTax] = useState("0");
+  const [note, setNote] = useState("");
+  const [lines, setLines] = useState<Line[]>([]);
+  const money = (n: number, currency = me?.shop?.currency_code) =>
+    formatMoney(n, currency, me?.shop?.locale);
+  if (!can("reports.shop")) return <p>You need shop reporting permission to access billing.</p>;
+  const validTax = isMoneyAmount(tax);
+  return (
+    <div className="space-y-6">
+      <Panel
+        title="Invoices & manual payments"
+        description="Record money collected outside the app. Entries do not charge a card or move funds. Refund entries record refunds you have already made."
+      >
+        {(invoices.isError || payments.isError) && (
+          <p role="alert">
+            Billing could not be loaded.{" "}
+            <button
+              className="underline"
+              onClick={() => {
+                void invoices.refetch();
+                void payments.refetch();
+              }}
+            >
+              Retry
+            </button>
+          </p>
+        )}
+        {invoices.data?.map((invoice) => (
+          <Invoice
+            key={invoice.id}
+            invoice={invoice}
+            payments={payments.data?.filter((p) => p.invoice_id === invoice.id) ?? []}
+            money={(n) => money(n, invoice.currency)}
+          />
+        ))}
+        {!invoices.data?.length && !invoices.isPending && (
+          <p className="text-sm text-muted-foreground">No invoice issued for this service.</p>
+        )}
+      </Panel>
+      {!invoices.isPending &&
+        !invoices.isError &&
+        !invoices.data?.some((i) => i.state === "issued") && (
+          <Panel
+            title="Create an itemized invoice"
+            description="Issued invoices preserve their line items. To correct one, refund recorded payments, void it and issue a new invoice number."
+          >
+            <Field label="Invoice number">
+              <input
+                className={inputClass}
+                value={number}
+                maxLength={100}
+                onChange={(e) => setNumber(e.target.value)}
+              />
+            </Field>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Field label="Description">
+                <input
+                  className={inputClass}
+                  value={description}
+                  maxLength={200}
+                  onChange={(e) => setDescription(e.target.value)}
+                />
+              </Field>
+              <Field label="Quantity">
+                <input
+                  className={inputClass}
+                  type="number"
+                  min={1}
+                  max={10000}
+                  value={quantity}
+                  onChange={(e) => setQuantity(e.target.value)}
+                />
+              </Field>
+              <Field label="Unit amount">
+                <input
+                  className={inputClass}
+                  inputMode="decimal"
+                  value={unit}
+                  onChange={(e) => setUnit(e.target.value)}
+                />
+              </Field>
+            </div>
+            <Button
+              variant="secondary"
+              disabled={
+                !description.trim() ||
+                !isMoneyAmount(unit) ||
+                !Number.isInteger(Number(quantity)) ||
+                Number(quantity) < 1
+              }
+              onClick={() => {
+                setLines([
+                  ...lines,
+                  { description, quantity: Number(quantity), unitCents: cents(unit) },
+                ]);
+                setDescription("");
+                setUnit("");
+              }}
+            >
+              Add line
+            </Button>
+            <ol className="space-y-2">
+              {lines.map((line, index) => (
+                <li key={index} className="flex items-center justify-between gap-3 text-sm">
+                  <span>
+                    {line.description} · {line.quantity} × {money(line.unitCents)}
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setLines(lines.filter((_, i) => i !== index))}
+                  >
+                    Remove
+                  </Button>
+                </li>
+              ))}
+            </ol>
+            <Field label="Tax amount">
+              <input
+                className={inputClass}
+                inputMode="decimal"
+                value={tax}
+                onChange={(e) => setTax(e.target.value)}
+              />
+            </Field>
+            <Field label="Invoice / difference explanation">
+              <textarea
+                className={inputClass}
+                maxLength={1000}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </Field>
+            <p className="font-bold">
+              Invoice total:{" "}
+              {money(
+                lines.reduce((sum, l) => sum + l.quantity * l.unitCents, 0) +
+                  (validTax ? cents(tax) : 0),
+              )}
+            </p>
+            <ActionButton
+              action="invoice"
+              orderId={order.id}
+              data={{ number, lines, taxCents: validTax ? cents(tax) : 0, note }}
+              disabled={
+                !lines.length ||
+                !number.trim() ||
+                note.trim().length < 3 ||
+                !validTax ||
+                !me?.shop?.currency_code
+              }
+              onDone={() => setLines([])}
+            >
+              Issue invoice
+            </ActionButton>
+          </Panel>
+        )}
+    </div>
+  );
+}
+function Invoice({
+  invoice,
+  payments,
+  money,
+}: {
+  invoice: Row<"invoices">;
+  payments: Row<"payment_records">[];
+  money: (value: number) => string;
+}) {
+  const [amount, setAmount] = useState("");
+  const [method, setMethod] = useState("cash");
+  const [reference, setReference] = useState("");
+  const [kind, setKind] = useState("payment");
+  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
+  const net = payments.reduce(
+    (sum, p) => sum + (p.kind === "payment" ? p.amount_cents : -p.amount_cents),
+    0,
+  );
+  const valid = isMoneyAmount(amount);
+  const lines = invoice.lines as unknown as Line[];
+  return (
+    <article className="space-y-4 border-t pt-4">
+      <div className="flex flex-wrap justify-between gap-2">
+        <h3 className="font-bold">
+          {invoice.number} · {invoice.currency}
+        </h3>
+        <span className="text-sm capitalize">{invoice.state}</span>
+      </div>
+      <ul className="space-y-1 text-sm">
+        {lines.map((l, i) => (
+          <li key={i}>
+            {l.description} · {l.quantity} × {money(l.unitCents)}
+          </li>
+        ))}
+      </ul>
+      <p className="text-sm">
+        Subtotal {money(invoice.subtotal_cents)} · Tax {money(invoice.tax_cents)}
+      </p>
+      <p className="font-semibold">
+        Total {money(invoice.total_cents)} · Net collected {money(net)} · Balance{" "}
+        {money(invoice.total_cents - net)}
+      </p>
+      <p className="text-sm text-muted-foreground">{invoice.note}</p>
+      <ol className="space-y-1 text-sm">
+        {payments.map((p) => (
+          <li key={p.id}>
+            {new Date(p.created_at).toLocaleString()} · {p.kind} · {money(p.amount_cents)} ·{" "}
+            {p.method} · {p.reference}
+          </li>
+        ))}
+      </ol>
+      {invoice.state === "issued" && (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Record type">
+              <select
+                className={inputClass}
+                value={kind}
+                onChange={(e) => {
+                  setKind(e.target.value);
+                  setRequestId(crypto.randomUUID());
+                }}
+              >
+                <option value="payment">Payment received</option>
+                <option value="refund">Refund made</option>
+              </select>
+            </Field>
+            <Field label="Amount">
+              <input
+                className={inputClass}
+                inputMode="decimal"
+                value={amount}
+                onChange={(e) => {
+                  setAmount(e.target.value);
+                  setRequestId(crypto.randomUUID());
+                }}
+              />
+            </Field>
+            <Field label="Method">
+              <select
+                className={inputClass}
+                value={method}
+                onChange={(e) => {
+                  setMethod(e.target.value);
+                  setRequestId(crypto.randomUUID());
+                }}
+              >
+                {["cash", "card", "bank", "upi", "other"].map((m) => (
+                  <option key={m}>{m}</option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Receipt / bank reference">
+              <input
+                className={inputClass}
+                value={reference}
+                maxLength={200}
+                onChange={(e) => {
+                  setReference(e.target.value);
+                  setRequestId(crypto.randomUUID());
+                }}
+              />
+            </Field>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <ActionButton
+              action={kind}
+              orderId={invoice.repair_order_id}
+              data={{
+                invoiceId: invoice.id,
+                amountCents: valid ? cents(amount) : 0,
+                method,
+                reference,
+                requestId,
+              }}
+              disabled={!valid || Number(amount) <= 0 || !reference.trim()}
+              onDone={() => {
+                setAmount("");
+                setReference("");
+                setRequestId(crypto.randomUUID());
+              }}
+            >
+              Record {kind}
+            </ActionButton>
+            <ActionButton
+              action="invoice_void"
+              orderId={invoice.repair_order_id}
+              data={{ invoiceId: invoice.id }}
+              disabled={net !== 0}
+            >
+              Void invoice
+            </ActionButton>
+          </div>
+        </>
+      )}
+    </article>
+  );
+}

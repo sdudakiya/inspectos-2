@@ -1,3 +1,4 @@
+import type { CountryCode } from "libphonenumber-js";
 import { toE164 } from "@/lib/phone";
 
 export type CheckinFields = {
@@ -16,7 +17,7 @@ export type CheckinFields = {
 /** Returns a map of field → error message. Customer/vehicle fields are skipped when an existing record is picked. */
 export function validateCheckin(
   f: CheckinFields,
-  opts: { existingCustomer: boolean; existingVehicle: boolean },
+  opts: { existingCustomer: boolean; existingVehicle: boolean; country?: CountryCode },
   maxYear = new Date().getFullYear() + 1,
 ) {
   const e: Partial<Record<keyof CheckinFields, string>> = {};
@@ -24,7 +25,7 @@ export function validateCheckin(
     if (!f.firstName.trim()) e.firstName = "First name is required";
     if (!f.lastName.trim()) e.lastName = "Last name is required";
     if (!f.phone.trim()) e.phone = "Mobile number is required";
-    else if (!toE164(f.phone)) e.phone = "Enter a valid mobile number";
+    else if (!toE164(f.phone, opts.country)) e.phone = "Enter a valid mobile number";
     if (f.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim()))
       e.email = "Enter a valid email";
   }

@@ -23,6 +23,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
+import type { CountryCode } from "libphonenumber-js";
 import { toE164 } from "@/lib/phone";
 import { parseAppError } from "@/lib/errors";
 import { validateCheckin, type CheckinFields } from "@/lib/checkin-validation";
@@ -180,10 +181,11 @@ export function QuickAddDialog({ open, onClose }: { open: boolean; onClose: () =
   const errors = useMemo(
     () =>
       validateCheckin(f as unknown as CheckinFields, {
+        country: me?.shop?.country_code as CountryCode | undefined,
         existingCustomer: !!customer,
         existingVehicle: vehicleId !== "new",
       }),
-    [f, customer, vehicleId],
+    [f, customer, vehicleId, me?.shop?.country_code],
   );
   const show = (k: keyof Form) =>
     submitted || touched[k] ? (errors as Record<string, string | undefined>)[k] : undefined;
@@ -224,7 +226,7 @@ export function QuickAddDialog({ open, onClose }: { open: boolean; onClose: () =
             : {
                 firstName: f.firstName.trim(),
                 lastName: f.lastName.trim(),
-                phoneMobile: toE164(f.phone)!,
+                phoneMobile: toE164(f.phone, me?.shop?.country_code as CountryCode)!,
                 email: f.email.trim(),
                 whatsappOptIn: f.optIn,
               },
@@ -246,7 +248,9 @@ export function QuickAddDialog({ open, onClose }: { open: boolean; onClose: () =
         },
       });
       if (!res.ok) return toast.error(parseAppError(res.error).message);
-      toast.success("Vehicle checked in", { description: res.data.notified ?? undefined });
+      toast.success("Vehicle checked in", {
+        description: "Open the order’s Messages tab to share a WhatsApp check-in update.",
+      });
       qc.invalidateQueries({ queryKey: ["board"] });
       reset();
       onClose();
@@ -464,7 +468,11 @@ export function QuickAddDialog({ open, onClose }: { open: boolean; onClose: () =
                   </Field>
                 </>
               )}
-              <Field id="qa-odometer" label="Odometer" error={show("odometer")}>
+              <Field
+                id="qa-odometer"
+                label={`Odometer (${me?.shop?.distance_unit ?? "choose unit in Settings"})`}
+                error={show("odometer")}
+              >
                 <Input {...inp("odometer")} inputMode="numeric" />
               </Field>
             </div>
@@ -520,11 +528,12 @@ export function QuickAddDialog({ open, onClose }: { open: boolean; onClose: () =
             >
               Cancel
             </Button>
-            <Button
-              type="submit"
-              className="min-h-11 w-full md:min-h-9 md:w-auto"
-              disabled={busy || blockedByActive}
-            >
+            {!me?.shop?.country_code && (
+              <p className="text-xs text-destructive">
+                Choose your shop country in Settings before checking in a vehicle.
+              </p>
+            )}
+            <Button type="submit" disabled={busy || blockedByActive || !me?.shop?.country_code}>
               {busy ? "Checking in…" : "Check in"}
             </Button>
           </DialogFooter>

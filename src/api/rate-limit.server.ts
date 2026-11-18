@@ -1,22 +1,6 @@
-import { createClient } from "@supabase/supabase-js";
-import type { Database } from "@/integrations/supabase/types";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 type RateLimitResult = "allowed" | "limited" | "unavailable";
-
-function getRateLimitClient() {
-  const url = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL;
-  const key =
-    process.env.SUPABASE_PUBLISHABLE_KEY ??
-    process.env.VITE_SUPABASE_PUBLISHABLE_KEY ??
-    process.env.SUPABASE_SERVICE_ROLE_KEY ??
-    process.env.SUPABASE_SECRET_KEY;
-  if (!url || !key) {
-    throw new Error("Missing Supabase URL or key for rate limiting");
-  }
-  return createClient<Database>(url, key, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-}
 
 /**
  * Apply a shared fixed-window limit using a SHA-256 subject digest in Postgres.
@@ -24,21 +8,11 @@ function getRateLimitClient() {
  */
 export async function checkRequestRateLimit(args: {
   request: Request;
-  bucket: "portal_read" | "portal_authorize" | "whatsapp_webhook";
+  bucket: "portal_read" | "portal_authorize" | "whatsapp_webhook" | "portal_workflow";
   subject?: string;
   windowSeconds: number;
   maxRequests: number;
 }): Promise<RateLimitResult> {
-  let supabase: ReturnType<typeof getRateLimitClient>;
-  try {
-    supabase = getRateLimitClient();
-  } catch (error) {
-    console.error("[RateLimit] Client initialization failed", {
-      bucket: args.bucket,
-      errorName: error instanceof Error ? error.name : "unknown",
-    });
-    return "unavailable";
-  }
   const forwardedIp =
     args.request.headers.get("cf-connecting-ip") ??
     args.request.headers.get("x-real-ip") ??
@@ -49,7 +23,7 @@ export async function checkRequestRateLimit(args: {
 
   for (const subject of subjects) {
     try {
-      const { data, error } = await supabase.rpc("consume_api_rate_limit", {
+      const { data, error } = await supabaseAdmin.rpc("consume_api_rate_limit", {
         p_bucket: args.bucket,
         p_subject: subject,
         p_window_seconds: args.windowSeconds,

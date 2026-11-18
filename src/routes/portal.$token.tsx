@@ -1,346 +1,165 @@
+import {
+  CustomerConversation,
+  ReplacementLink,
+  CustomerBillingAndCollection,
+} from "@/components/portal/CustomerConversation";
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
-import { Check, Phone } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { cn } from "@/lib/utils";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { isPortalTokenValid } from "@/lib/portal-token";
 import { authorizePortal, getPortal } from "@/api/portal.functions";
+import { CustomerServicePage } from "@/components/portal/CustomerServicePage";
+import { ClipboardCheck, MessageSquare, Receipt, ShieldX } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/portal/$token")({
-  loader: ({ params }) => {
-    if (!isPortalTokenValid(params.token)) {
-      return { ok: false as const, message: "This link is not valid or has expired." };
-    }
-    return getPortal({ data: { token: params.token } });
-  },
+  loader: ({ params }) =>
+    isPortalTokenValid(params.token)
+      ? getPortal({ data: { token: params.token } })
+      : { ok: false as const, message: "This link is not valid or has expired." },
   head: () => ({
     meta: [
-      { title: "Your vehicle inspection — ShopOS" },
+      { title: "Your vehicle service record — ClaritAuto" },
+      { name: "robots", content: "noindex, nofollow" },
+      { name: "referrer", content: "no-referrer" },
       {
         name: "description",
-        content: "Review your vehicle inspection and approve recommended work.",
+        content: "Review your inspection, authorize work, and follow your vehicle's progress.",
       },
-      { property: "og:title", content: "Your vehicle inspection — ShopOS" },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-      {
-        property: "og:description",
-        content: "Review your vehicle inspection and approve recommended work.",
-      },
-      { name: "robots", content: "noindex" },
     ],
   }),
   component: Portal,
 });
 
-const COND = {
-  red: {
-    label: "Needs attention now",
-    cls: "bg-destructive/15 text-destructive border-destructive/40",
-  },
-  yellow: { label: "Recommended soon", cls: "bg-warning/15 text-warning border-warning/40" },
-  green: { label: "Looks good", cls: "bg-success/15 text-success border-success/40" },
-} as const;
-
-const CONSENT =
-  "I authorize the shop to perform the work I approved above at the estimated prices, and I understand that additional work requires my further approval.";
+type PortalTab = "inspection" | "billing" | "chat";
 
 function Portal() {
-  const data = Route.useLoaderData();
+  const initialData = Route.useLoaderData();
   const { token } = Route.useParams();
-  const [decisions, setDecisions] = useState<Record<string, boolean>>({});
-  const [agree, setAgree] = useState(false);
-  const [signed, setSigned] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<{ total: number; declined: number } | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
+  const [activeTab, setActiveTab] = useState<PortalTab>("inspection");
 
-  useEffect(() => {
-    if (!data.ok) return;
-    const init: Record<string, boolean> = {};
-    data.items
-      .filter((i) => i.condition !== "green")
-      .forEach((i) => (init[i.id] = i.customerApproved ?? i.condition === "red"));
-    setDecisions(init);
-  }, [data]);
+  const query = useQuery({
+    queryKey: ["portal", token],
+    queryFn: async () => {
+      const result = await getPortal({ data: { token } });
+      if (!result.ok && /temporarily|Too many/.test(result.message))
+        throw new Error(result.message);
+      return result;
+    },
+    initialData,
+    enabled: isPortalTokenValid(token),
+    refetchInterval: 60_000,
+    staleTime: 30_000,
+    retry: false,
+  });
 
-  useEffect(() => {
-    const c = canvas.current;
-    if (!c) return;
-    const ctx = c.getContext("2d")!;
-    const ratio = window.devicePixelRatio || 1;
-    c.width = c.offsetWidth * ratio;
-    c.height = c.offsetHeight * ratio;
-    ctx.scale(ratio, ratio);
-    ctx.lineWidth = 2.5;
-    ctx.lineCap = "round";
-    ctx.strokeStyle = "#111";
-    let drawing = false;
-    const pos = (e: PointerEvent) => {
-      const r = c.getBoundingClientRect();
-      return [e.clientX - r.left, e.clientY - r.top] as const;
-    };
-    const down = (e: PointerEvent) => {
-      drawing = true;
-      const [x, y] = pos(e);
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      c.setPointerCapture(e.pointerId);
-    };
-    const move = (e: PointerEvent) => {
-      if (!drawing) return;
-      const [x, y] = pos(e);
-      ctx.lineTo(x, y);
-      ctx.stroke();
-      setSigned(true);
-    };
-    const up = () => (drawing = false);
-    c.addEventListener("pointerdown", down);
-    c.addEventListener("pointermove", move);
-    c.addEventListener("pointerup", up);
-    return () => {
-      c.removeEventListener("pointerdown", down);
-      c.removeEventListener("pointermove", move);
-      c.removeEventListener("pointerup", up);
-    };
-  }, [data.ok]);
+  const data = query.data;
 
-  if (!data.ok) {
+  if (!data?.ok) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background p-6 text-center">
-        <div>
-          <h1 className="text-3xl font-bold">Link unavailable</h1>
-          <p className="mt-2 text-muted-foreground">{data.message}</p>
+      <div className="flex min-h-screen items-center justify-center p-4 bg-background safe-top safe-bottom">
+        <div className="w-full max-w-md rounded-2xl border border-destructive/40 glass p-6 text-center shadow-glass animate-slide-up">
+          <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-destructive/15 text-destructive">
+            <ShieldX className="h-6 w-6" />
+          </div>
+          <h1 className="font-display text-2xl font-bold text-foreground">Link Unavailable</h1>
+          <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
+            {data?.message ?? "Could not load this vehicle service record. The link may have expired or been replaced."}
+          </p>
+          <ReplacementLink token={token} />
         </div>
       </div>
     );
   }
 
-  const recommended = data.items.filter((i) => i.condition !== "green");
-  const good = data.items.filter((i) => i.condition === "green");
-  const recommendedByCategory = recommended.reduce<Record<string, typeof recommended>>(
-    (acc, item) => {
-      const key = item.category?.trim() || "Other";
-      if (!acc[key]) acc[key] = [];
-      acc[key].push(item);
-      return acc;
-    },
-    {},
-  );
-  const goodByCategory = good.reduce<Record<string, typeof good>>((acc, item) => {
-    const key = item.category?.trim() || "Other";
-    if (!acc[key]) acc[key] = [];
-    acc[key].push(item);
-    return acc;
-  }, {});
-  const approvedTotal = recommended.reduce(
-    (s, i) => s + (decisions[i.id] ? (i.estimatedCostCents ?? 0) : 0),
-    0,
-  );
-  const authorized = !!data.authorizedAt || !!done;
-
-  async function submit() {
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await authorizePortal({
-        data: {
-          token,
-          decisions: recommended.map((i) => ({ itemId: i.id, approved: !!decisions[i.id] })),
-          signatureDataUrl: canvas.current!.toDataURL("image/png"),
-          consentText: CONSENT,
-        },
-      });
-      if (!res.ok) return setError(res.message);
-      setDone({ total: res.approvedTotalCents, declined: res.declinedCount });
-    } catch (submitError) {
-      setError(
-        (submitError as Error).message || "Could not record your approval. Please try again.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
-    <div className="min-h-screen bg-background pb-16">
-      <header className="border-b bg-surface px-5 py-5">
-        <div className="mx-auto max-w-xl">
-          <div className="label-caps text-primary">{data.shop.name}</div>
-          <h1 className="mt-1 text-3xl font-bold">
-            Hi {data.customerName}, here's your {data.vehicle}
-          </h1>
-          <p className="text-sm text-muted-foreground">Inspection for RO #{data.roNumber}</p>
-          {data.shop.phone && (
-            <a
-              href={`tel:${data.shop.phone}`}
-              className="mt-2 inline-flex items-center gap-1 text-sm text-primary"
+    <div className="min-h-screen bg-background text-foreground flex flex-col safe-top">
+      {/* ── Fixed / Sticky App Header ── */}
+      <header className="sticky top-0 z-30 shrink-0 border-b border-border/60 bg-sidebar/90 backdrop-blur-xl">
+        <div className="mx-auto max-w-3xl px-4 py-2.5 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="grid h-8 w-8 place-items-center rounded-lg bg-primary font-display text-sm font-bold text-primary-foreground shadow-glow-primary">
+              C
+            </div>
+            <div className="leading-tight">
+              <span className="font-display text-base font-bold">{data.shop.name}</span>
+              <span className="block text-[11px] text-muted-foreground">Digital Service Portal</span>
+            </div>
+          </div>
+          <div className="rounded-full bg-accent px-2.5 py-0.5 font-mono text-xs font-semibold text-muted-foreground">
+            RO #{data.roNumber}
+          </div>
+        </div>
+
+        {/* ── Segmented Navigation Tabs ── */}
+        <div className="mx-auto max-w-3xl px-4 pb-2">
+          <div className="flex rounded-xl bg-card/60 p-1 border border-border/50">
+            <button
+              onClick={() => setActiveTab("inspection")}
+              className={cn(
+                "flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition-all",
+                activeTab === "inspection"
+                  ? "bg-primary text-primary-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
             >
-              <Phone className="h-4 w-4" /> Call the shop
-            </a>
-          )}
+              <ClipboardCheck className="h-3.5 w-3.5" />
+              Inspection
+            </button>
+
+            <button
+              onClick={() => setActiveTab("billing")}
+              className={cn(
+                "flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition-all",
+                activeTab === "billing"
+                  ? "bg-primary text-primary-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Receipt className="h-3.5 w-3.5" />
+              Invoice & Pickup
+            </button>
+
+            <button
+              onClick={() => setActiveTab("chat")}
+              className={cn(
+                "flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition-all",
+                activeTab === "chat"
+                  ? "bg-primary text-primary-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <MessageSquare className="h-3.5 w-3.5" />
+              Chat
+            </button>
+          </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-xl space-y-6 px-5 pt-6">
-        {authorized ? (
-          <div className="rounded-lg border border-success/40 bg-success/10 p-5">
-            <Check className="h-6 w-6 text-success" />
-            <h2 className="mt-2 text-2xl font-bold">Thank you — approval received</h2>
-            {done && (
-              <p className="text-sm text-muted-foreground">
-                Approved ${(done.total / 100).toFixed(2)} · {done.declined} item(s) declined. The
-                shop has been notified.
-              </p>
-            )}
-          </div>
-        ) : null}
-
-        {recommended.length > 0 && (
-          <section>
-            <h2 className="mb-3 text-xl font-bold">Recommended work</h2>
-            <div className="space-y-3">
-              {Object.entries(recommendedByCategory).map(([categoryName, categoryItems]) => (
-                <div key={categoryName} className="space-y-2">
-                  <div className="rounded-md border bg-primary/5 px-3 py-2">
-                    <div className="label-caps text-primary">Category</div>
-                    <h3 className="text-base font-semibold uppercase tracking-wide">
-                      {categoryName}
-                    </h3>
-                  </div>
-                  <div className="space-y-2 border-l-2 border-muted pl-3">
-                    {categoryItems.map((i) => (
-                      <div
-                        key={i.id}
-                        className={cn("rounded-lg border p-4", COND[i.condition].cls)}
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div>
-                            <div className="text-xs font-semibold uppercase tracking-wide">
-                              {COND[i.condition].label}
-                            </div>
-                            <div className="text-lg font-semibold text-foreground">{i.title}</div>
-                          </div>
-                          {i.estimatedCostCents != null && (
-                            <div className="font-mono text-lg text-foreground">
-                              ${(i.estimatedCostCents / 100).toFixed(2)}
-                            </div>
-                          )}
-                        </div>
-                        {i.notes && <p className="mt-2 text-sm text-foreground">{i.notes}</p>}
-                        {i.media.length > 0 && (
-                          <div className="mt-3 flex gap-2 overflow-x-auto">
-                            {i.media.map((m) => (
-                              <img
-                                key={m.id}
-                                src={m.url!}
-                                alt={i.title}
-                                className="h-28 w-36 shrink-0 rounded object-cover"
-                                loading="lazy"
-                              />
-                            ))}
-                          </div>
-                        )}
-                        {!authorized && (
-                          <div className="mt-3 flex gap-2">
-                            <Button
-                              size="sm"
-                              variant={decisions[i.id] ? "default" : "secondary"}
-                              onClick={() => setDecisions({ ...decisions, [i.id]: true })}
-                            >
-                              Approve
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant={decisions[i.id] === false ? "destructive" : "secondary"}
-                              onClick={() => setDecisions({ ...decisions, [i.id]: false })}
-                            >
-                              Decline
-                            </Button>
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
+      {/* ── Tabbed View Content ── */}
+      <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-4 pb-12 safe-bottom">
+        {activeTab === "inspection" && (
+          <CustomerServicePage
+            data={data}
+            refreshing={query.isFetching}
+            refreshError={query.isError}
+            onRefresh={() => void query.refetch()}
+            onAuthorize={(input) => authorizePortal({ data: { token, ...input } })}
+          />
         )}
 
-        {good.length > 0 && (
-          <section>
-            <h2 className="mb-3 text-xl font-bold">Checked and looking good</h2>
-            <div className="space-y-3">
-              {Object.entries(goodByCategory).map(([categoryName, categoryItems]) => (
-                <div key={categoryName} className="space-y-2">
-                  <div className="rounded-md border bg-primary/5 px-3 py-2">
-                    <div className="label-caps text-primary">Category</div>
-                    <h3 className="text-base font-semibold uppercase tracking-wide">
-                      {categoryName}
-                    </h3>
-                  </div>
-                  <ul className="grid grid-cols-1 gap-1.5 border-l-2 border-muted pl-3 text-sm">
-                    {categoryItems.map((i) => (
-                      <li key={i.id} className="flex items-center gap-2">
-                        <Check className="h-4 w-4 text-success" /> {i.title}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </div>
-          </section>
+        {activeTab === "billing" && (
+          <CustomerBillingAndCollection
+            token={token}
+            complete={data.isComplete}
+            currency={data.shop.currency}
+            locale={data.shop.locale}
+            timezone={data.shop.timezone}
+          />
         )}
 
-        {!authorized && (
-          <section className="space-y-4 rounded-lg border bg-surface p-4">
-            <div className="flex items-baseline justify-between">
-              <span className="label-caps">Approved total</span>
-              <span className="font-mono text-2xl font-bold">
-                ${(approvedTotal / 100).toFixed(2)}
-              </span>
-            </div>
-            <div>
-              <div className="mb-1 flex items-center justify-between">
-                <span className="text-sm">Sign below</span>
-                <button
-                  className="text-xs text-primary"
-                  onClick={() => {
-                    const c = canvas.current!;
-                    c.getContext("2d")!.clearRect(0, 0, c.width, c.height);
-                    setSigned(false);
-                  }}
-                >
-                  Clear
-                </button>
-              </div>
-              <canvas
-                ref={canvas}
-                className="h-36 w-full touch-none rounded-md bg-foreground"
-                aria-label="Signature pad"
-              />
-            </div>
-            <label className="flex items-start gap-2 text-sm">
-              <Checkbox
-                checked={agree}
-                onCheckedChange={(v) => setAgree(v === true)}
-                className="mt-0.5"
-              />
-              <span>{CONSENT}</span>
-            </label>
-            {error && <p className="text-sm text-destructive">{error}</p>}
-            <Button
-              className="w-full"
-              size="lg"
-              disabled={!agree || !signed || busy}
-              onClick={submit}
-            >
-              Submit approval
-            </Button>
-          </section>
+        {activeTab === "chat" && (
+          <CustomerConversation token={token} complete={data.isComplete} />
         )}
       </main>
     </div>

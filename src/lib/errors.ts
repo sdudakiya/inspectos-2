@@ -6,6 +6,11 @@ export interface AppErrorInfo {
 }
 
 const FRIENDLY: Record<string, string> = {
+  WORK_NOT_AUTHORIZED:
+    "Customer approval and advisor acknowledgment are required before repair work.",
+  WORK_INCOMPLETE: "Complete all approved repair tasks before quality control.",
+  LABOR_RUNNING: "Stop the running labor clock first.",
+  SLOT_FULL: "This time is full or the selected bay is already booked.",
   COOLDOWN_ACTIVE: "Just changed — wait a moment before moving it again.",
   PARTS_VENDOR_REQUIRED: "Pick a parts vendor for this status.",
   QC_SIGNOFF_REQUIRED: "Quality control sign-off is required to complete this order.",

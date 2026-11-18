@@ -1,0 +1,141 @@
+import { supabase } from "@/integrations/supabase/client";
+import type { Database } from "@/integrations/supabase/types";
+import { parseAppError } from "./errors";
+type SaveArgs = Database["public"]["Functions"]["save_dvi_item"]["Args"];
+type Common = {
+  id: string;
+  userId: string;
+  shopId: string;
+  title: string;
+  createdAt: string;
+  error?: string;
+};
+export type OfflineJob = Common &
+  (
+    | { kind: "finding"; args: SaveArgs }
+    | { kind: "photo"; itemId: string; dviId: string; image: Blob; original: File }
+  );
+function database(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open("claritauto-inspection-outbox", 1);
+    request.onupgradeneeded = () => request.result.createObjectStore("jobs", { keyPath: "id" });
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+async function transaction<T>(
+  mode: IDBTransactionMode,
+  fn: (store: IDBObjectStore) => IDBRequest<T>,
+): Promise<T> {
+  const db = await database();
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      const tx = db.transaction("jobs", mode);
+      const request = fn(tx.objectStore("jobs"));
+      let result: T;
+      request.onsuccess = () => {
+        result = request.result;
+      };
+      tx.oncomplete = () => resolve(result);
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+export async function pendingInspections(userId: string, shopId: string) {
+  return ((await transaction("readonly", (store) => store.getAll())) as OfflineJob[])
+    .filter((job) => job.userId === userId && job.shopId === shopId)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+export async function queueInspection(job: OfflineJob) {
+  await transaction("readwrite", (store) => store.put(job));
+  window.dispatchEvent(new Event("inspection-outbox"));
+}
+export async function discardInspection(id: string) {
+  await transaction("readwrite", (store) => store.delete(id));
+  window.dispatchEvent(new Event("inspection-outbox"));
+}
+async function uploadQueuedPhoto(job: Extract<OfflineJob, { kind: "photo" }>) {
+  // Stable object keys plus metadata reconciliation make retrying uncertain
+  // network responses safe without replacing published evidence.
+  const base = `${job.shopId}/dvi/${job.dviId}/${job.itemId}/${job.id}`;
+  const key = `${base}-queued.${job.image.type === "image/png" ? "png" : "jpg"}`;
+  const originalKey = `${base}-original.${job.original.type.split("/")[1]}`;
+  const { data: recorded, error: readError } = await supabase
+    .from("dvi_media")
+    .select("id")
+    .eq("storage_key", key)
+    .maybeSingle();
+  if (readError) throw readError;
+  if (recorded) return;
+  const { data: inspection, error: inspectionError } = await supabase
+    .from("dvi_inspections")
+    .select("sent_at")
+    .eq("id", job.dviId)
+    .single();
+  if (inspectionError) throw inspectionError;
+  if (inspection.sent_at)
+    throw new Error(
+      "This estimate has been published. Keep this photo or discard the queued upload.",
+    );
+  for (const [path, blob] of [
+    [key, job.image],
+    [originalKey, job.original],
+  ] as const) {
+    const { error } = await supabase.storage
+      .from("dvi-media")
+      .upload(path, blob, { contentType: blob.type, upsert: false });
+    if (error && !("statusCode" in error && String(error.statusCode) === "409")) throw error;
+  }
+  const { error } = await supabase.from("dvi_media").insert({
+    shop_id: job.shopId,
+    dvi_item_id: job.itemId,
+    storage_key: key,
+    original_storage_key: originalKey,
+    content_type: job.image.type,
+    byte_size: job.image.size,
+  });
+  if (error) throw error;
+}
+export async function syncInspections(userId: string, shopId: string) {
+  const { data: shop, error: shopError } = await supabase.rpc("current_shop_id");
+  const { data: identity } = await supabase.auth.getUser();
+  if (shopError || shop !== shopId || identity.user?.id !== userId)
+    throw new Error("Sign in to the same shop account before syncing these inspections.");
+  let saved = 0;
+  for (const job of await pendingInspections(userId, shopId)) {
+    try {
+      if (job.kind === "finding") {
+        // An uncertain previous save is a success only when all values match.
+        if (job.args.p_item) {
+          const { data: current, error } = await supabase
+            .from("dvi_items")
+            .select("category,title,condition,technician_notes,estimated_cost")
+            .eq("id", job.args.p_item)
+            .single();
+          if (error) throw error;
+          if (
+            current.category === job.args.p_category &&
+            current.title === job.args.p_title &&
+            current.condition === job.args.p_condition &&
+            (current.technician_notes ?? "") === (job.args.p_notes ?? "") &&
+            current.estimated_cost === job.args.p_cost
+          ) {
+            await discardInspection(job.id);
+            saved++;
+            continue;
+          }
+        }
+        const { error } = await supabase.rpc("save_dvi_item", job.args);
+        if (error) throw error;
+      } else await uploadQueuedPhoto(job);
+      await discardInspection(job.id);
+      saved++;
+    } catch (error) {
+      await queueInspection({ ...job, error: parseAppError(error).message });
+    }
+  }
+  return saved;
+}

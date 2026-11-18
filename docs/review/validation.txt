@@ -1,0 +1,96 @@
+ClaritAuto review • 17 November 2026 • source 015d1c0
+
+Unit tests
+==========
+
+> test
+> vitest run
+
+
+ RUN  v4.1.12 /home/sourabh/projects/inspectos-2
+
+
+ Test Files  7 passed (7)
+      Tests  41 passed (41)
+   Start at  11:29:25
+   Duration  36.78s (transform 7.74s, setup 5.63s, import 17.89s, tests 834ms, environment 59.73s)
+
+
+
+Lint
+====
+
+> lint
+> eslint .
+
+
+
+TypeScript
+==========
+src/api/portal.functions.ts(44,57): error TS2345: Argument of type '"portal_get"' is not assignable to parameter of type '"archive_order" | "assign_bay" | "assign_technician" | "current_shop_id" | "consume_api_rate_limit" | "dvi_send" | "dvi_start" | "dvi_submit" | "has_permission" | "has_role" | ... 8 more ... | "transition_order"'.
+src/api/portal.functions.ts(55,37): error TS2352: Conversion of type 'string' to type 'Record<string, unknown>' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
+src/api/portal.functions.ts(117,53): error TS2345: Argument of type '"portal_authorize_public"' is not assignable to parameter of type '"archive_order" | "assign_bay" | "assign_technician" | "current_shop_id" | "consume_api_rate_limit" | "dvi_send" | "dvi_start" | "dvi_submit" | "has_permission" | "has_role" | ... 8 more ... | "transition_order"'.
+src/api/portal.functions.ts(132,15): error TS2352: Conversion of type 'undefined' to type '{ approvedTotalCents: number; declinedCount: number; }' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
+src/components/ro/InspectionPanel.tsx(70,42): error TS2532: Object is possibly 'undefined'.
+src/routes/_authenticated/settings.tsx(270,21): error TS18048: 'preferred' is possibly 'undefined'.
+src/routes/portal.$token.tsx(63,10): error TS2339: Property 'items' does not exist on type '{ ok: true; message?: undefined; }'.
+src/routes/portal.$token.tsx(64,16): error TS7006: Parameter 'i' implicitly has an 'any' type.
+src/routes/portal.$token.tsx(65,17): error TS7006: Parameter 'i' implicitly has an 'any' type.
+src/routes/portal.$token.tsx(121,28): error TS2339: Property 'items' does not exist on type '{ ok: true; message?: undefined; }'.
+src/routes/portal.$token.tsx(121,42): error TS7006: Parameter 'i' implicitly has an 'any' type.
+src/routes/portal.$token.tsx(122,21): error TS2339: Property 'items' does not exist on type '{ ok: true; message?: undefined; }'.
+src/routes/portal.$token.tsx(122,35): error TS7006: Parameter 'i' implicitly has an 'any' type.
+src/routes/portal.$token.tsx(124,6): error TS7006: Parameter 'acc' implicitly has an 'any' type.
+src/routes/portal.$token.tsx(124,11): error TS7006: Parameter 'item' implicitly has an 'any' type.
+src/routes/portal.$token.tsx(132,68): error TS7006: Parameter 'acc' implicitly has an 'any' type.
+src/routes/portal.$token.tsx(132,73): error TS7006: Parameter 'item' implicitly has an 'any' type.
+src/routes/portal.$token.tsx(139,6): error TS7006: Parameter 's' implicitly has an 'any' type.
+src/routes/portal.$token.tsx(139,9): error TS7006: Parameter 'i' implicitly has an 'any' type.
+src/routes/portal.$token.tsx(142,29): error TS2339: Property 'authorizedAt' does not exist on type '{ ok: true; message?: undefined; }'.
+src/routes/portal.$token.tsx(151,39): error TS7006: Parameter 'i' implicitly has an 'any' type.
+src/routes/portal.$token.tsx(171,58): error TS2339: Property 'shop' does not exist on type '{ ok: true; message?: undefined; }'.
+src/routes/portal.$token.tsx(173,22): error TS2339: Property 'customerName' does not exist on type '{ ok: true; message?: undefined; }'.
+src/routes/portal.$token.tsx(173,55): error TS2339: Property 'vehicle' does not exist on type '{ ok: true; message?: undefined; }'.
+src/routes/portal.$token.tsx(175,81): error TS2339: Property 'roNumber' does not exist on type '{ ok: true; message?: undefined; }'.
+src/routes/portal.$token.tsx(176,17): error TS2339: Property 'shop' does not exist on type '{ ok: true; message?: undefined; }'.
+src/routes/portal.$token.tsx(178,33): error TS2339: Property 'shop' does not exist on type '{ ok: true; message?: undefined; }'.
+src/routes/portal.$token.tsx(214,22): error TS18046: 'categoryItems' is of type 'unknown'.
+src/routes/portal.$token.tsx(214,41): error TS7006: Parameter 'i' implicitly has an 'any' type.
+src/routes/portal.$token.tsx(217,64): error TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ readonly red: { readonly label: "Needs attention now"; readonly cls: "bg-destructive/15 text-destructive border-destructive/40"; }; readonly yellow: { readonly label: "Recommended soon"; readonly cls: "bg-warning/15 text-warning border-warning/40"; }; readonly green: { ...; }; }'.
+src/routes/portal.$token.tsx(222,32): error TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ readonly red: { readonly label: "Needs attention now"; readonly cls: "bg-destructive/15 text-destructive border-destructive/40"; }; readonly yellow: { readonly label: "Recommended soon"; readonly cls: "bg-warning/15 text-warning border-warning/40"; }; readonly green: { ...; }; }'.
+src/routes/portal.$token.tsx(235,43): error TS7006: Parameter 'm' implicitly has an 'any' type.
+src/routes/portal.$token.tsx(286,22): error TS18046: 'categoryItems' is of type 'unknown'.
+src/routes/portal.$token.tsx(286,41): error TS7006: Parameter 'i' implicitly has an 'any' type.
+
+
+Node production build
+=====================
+
+✓ built in 2.24s
+ℹ Generated .output/nitro.json
+
+[nitro] ✔ You can preview this build using npx vite preview
+
+Migration inventory
+===================
+9 SQL files; 7 journal entries. Missing: 0007_dvi_template_selection, 0008_portal_public_rpc.
+All 9 explicitly applied successfully to isolated PostgreSQL 18.7 with synthetic Supabase stubs.
+No tracked .github workflow in this revision.
+
+Artifact verification
+=====================
+Report links: all local targets exist.
+Portable Canvas source: standalone type-check passed against installed SDK declarations.
+HTML summary: browser-checked at 390px and 1280px; no horizontal overflow; findings expand correctly.
+Screenshot is the review artifact, not the product UI.
+Product browser journey and production state remain unverified.
+
+Production public-page follow-up
+================================
+URL: https://inspectos.kalindimarketing.com
+Homepage loads; image loads; no horizontal overflow at 390px/1280px.
+Signup form opens and requires shop name; no submission performed.
+Signed-out /board redirects to /. Malformed /portal/invalid shows link unavailable.
+Mobile header Sign in hidden; footer Sign in available.
+No browser console errors observed.
+Authenticated app, valid customer portal, live storage and deployed SQL/RLS remain unverified.

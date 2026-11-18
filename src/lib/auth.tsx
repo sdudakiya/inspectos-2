@@ -20,7 +20,9 @@ async function loadMe(session: Session | null): Promise<Me | null> {
   if (profile?.shop_id) {
     const { data } = await supabase
       .from("shops")
-      .select("id,name,phone_number,feature_flags,timezone")
+      .select(
+        "id,name,phone_number,feature_flags,timezone,country_code,currency_code,locale,distance_unit,setup_completed_at",
+      )
       .eq("id", profile.shop_id)
       .maybeSingle();
     if (data)
@@ -75,6 +77,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           });
       }, 0);
     };
+    const branchChanged = (event: StorageEvent) => {
+      if (
+        event.key === "claritauto-active-branch" &&
+        currentUserId &&
+        event.newValue?.startsWith(`${currentUserId}:`)
+      ) {
+        void queryClient.cancelQueries();
+        queryClient.clear();
+        window.location.assign("/board");
+      }
+    };
+    window.addEventListener("storage", branchChanged);
     const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
       applySession(s);
     });
@@ -91,6 +105,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
     return () => {
       active = false;
+      window.removeEventListener("storage", branchChanged);
       sub.subscription.unsubscribe();
     };
   }, [queryClient]);

@@ -4,7 +4,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
-import { milestoneTemplateFor, type TemplateKey } from "@/lib/whatsapp-templates";
+import { renderPreview } from "@/lib/whatsapp-templates";
+import { WHATSAPP_LINK_ACTION } from "@/lib/whatsapp-links";
 
 type DbError = { message: string; details?: string; hint?: string };
 export type FnResult<T> = { ok: true; data: T } | { ok: false; error: DbError };
@@ -20,43 +21,6 @@ const fail = (e: {
 async function shopOf(supabase: SupabaseClient<Database>, userId: string): Promise<string | null> {
   const { data } = await supabase.from("profiles").select("shop_id").eq("id", userId).maybeSingle();
   return data?.shop_id ?? null;
-}
-
-async function notifyMilestone(
-  shopId: string,
-  orderId: string,
-  customerId: string,
-  statusCode: string,
-  isTerminal: boolean,
-  userId: string,
-) {
-  try {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: shop } = await supabaseAdmin
-      .from("shops")
-      .select("feature_flags")
-      .eq("id", shopId)
-      .single();
-    const flags = (shop?.feature_flags ?? {}) as Record<string, unknown>;
-    if (flags.whatsapp_milestones === false) return null;
-    const template = milestoneTemplateFor(
-      statusCode,
-      isTerminal,
-      (flags.milestone_templates ?? {}) as Record<string, string>,
-    );
-    if (!template) return null;
-    const { sendTemplateMessage } = await import("./whatsapp.server");
-    return await sendTemplateMessage({
-      shopId,
-      customerId,
-      repairOrderId: orderId,
-      template,
-      senderUserId: userId,
-    });
-  } catch (err) {
-    console.error("Milestone notification failed", err);
-    return null;
-  }
 }
 
 const transitionInput = z.object({
@@ -93,28 +57,12 @@ export const transitionOrder = createServerFn({ method: "POST" })
         p_bay: data.bayId,
       });
       if (error) return fail(error);
-      const r = res as {
-        version: number;
-        statusCode: string;
-        isTerminal: boolean;
-        customerId: string;
-      };
-      const shopId = await shopOf(context.supabase, context.userId);
-      const out = shopId
-        ? await notifyMilestone(
-            shopId,
-            data.orderId,
-            r.customerId,
-            r.statusCode,
-            r.isTerminal,
-            context.userId,
-          )
-        : null;
+      const r = res as { version: number };
       return {
         ok: true,
         data: {
           version: r.version,
-          notified: out && out.status === "sent" ? "WhatsApp update sent" : null,
+          notified: null,
         },
       };
     },
@@ -153,128 +101,156 @@ export const quickAddOrder = createServerFn({ method: "POST" })
         p: data as never,
       });
       if (error) return fail(error);
-      const { data: ro } = await context.supabase
-        .from("repair_orders")
-        .select("customer_id, shop_id, current_status_id")
-        .eq("id", orderId)
-        .single();
-      let notified: string | null = null;
-      if (ro) {
-        const { data: st } = await context.supabase
-          .from("status_pipelines")
-          .select("status_code,is_terminal")
-          .eq("id", ro.current_status_id)
-          .single();
-        if (st) {
-          const out = await notifyMilestone(
-            ro.shop_id,
-            orderId as string,
-            ro.customer_id,
-            st.status_code,
-            st.is_terminal,
-            context.userId,
-          );
-          notified = out && out.status === "sent" ? "Check-in message sent on WhatsApp" : null;
-        }
-      }
-      return { ok: true, data: { orderId: orderId as string, notified } };
+      return { ok: true, data: { orderId: orderId as string, notified: null } };
     },
   );
 
-const sendInput = z.object({
-  customerId: z.string().uuid(),
-  repairOrderId: z.string().uuid().nullable(),
-  update: z.string().min(1).max(300),
-});
+const openingInput = z
+  .object({
+    customerId: z.string().uuid(),
+    repairOrderId: z.string().uuid(),
+    template: z.enum(["status_update", "checked_in", "vehicle_ready", "dvi_ready"]),
+    update: z.string().trim().max(300).optional(),
+    inspectionId: z.string().uuid().optional(),
+  })
+  .refine((d) => d.template !== "status_update" || !!d.update, "Enter a status update");
 
-export const sendStatusUpdate = createServerFn({ method: "POST" })
+// This records a user's link click, never a provider send or delivery receipt.
+export const recordWhatsAppOpening = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((d: z.infer<typeof sendInput>) => sendInput.parse(d))
-  .handler(async ({ data, context }): Promise<FnResult<{ status: string; reason?: string }>> => {
-    const { data: allowed } = await context.supabase.rpc("has_permission", {
+  .validator((d: z.infer<typeof openingInput>) => openingInput.parse(d))
+  .handler(async ({ data, context }): Promise<FnResult<null>> => {
+    const { data: allowed, error: permissionError } = await context.supabase.rpc("has_permission", {
       _perm: "messages.send",
     });
+    if (permissionError) return fail(permissionError);
     if (!allowed) return { ok: false, error: { message: "FORBIDDEN" } };
+    if (process.env.HOSTINGER_BACKEND_SECRET) {
+      const { callCloudPortal } = await import("./cloud-backend.server");
+      return callCloudPortal("opening", data, getRequest());
+    }
     const shopId = await shopOf(context.supabase, context.userId);
     if (!shopId) return { ok: false, error: { message: "UNAUTHENTICATED" } };
-    const { sendTemplateMessage } = await import("./whatsapp.server");
-    const out = await sendTemplateMessage({
-      shopId,
-      customerId: data.customerId,
-      repairOrderId: data.repairOrderId,
-      template: "status_update" as TemplateKey,
-      senderUserId: context.userId,
-      extraVars: { update: data.update },
-    });
-    return {
-      ok: true,
-      data: { status: out.status, reason: "reason" in out ? out.reason : undefined },
+    // Resolve the order with the caller's RLS before using the admin writer.
+    const { data: order, error: orderError } = await context.supabase
+      .from("board_orders")
+      .select(
+        "id, customer_id, customer_first_name, customer_phone, whatsapp_opt_in, vehicle_year, vehicle_make, vehicle_model",
+      )
+      .eq("id", data.repairOrderId)
+      .eq("shop_id", shopId)
+      .eq("customer_id", data.customerId)
+      .maybeSingle();
+    if (orderError) return fail(orderError);
+    if (!order || !order.whatsapp_opt_in) {
+      return {
+        ok: false,
+        error: { message: "FORBIDDEN", details: "Customer consent is required." },
+      };
+    }
+    const { data: shop, error: shopError } = await context.supabase
+      .from("shops")
+      .select("name, phone_number")
+      .eq("id", shopId)
+      .single();
+    if (shopError) return fail(shopError);
+    const vars = {
+      customer_name: order.customer_first_name ?? "",
+      shop_name: shop.name,
+      shop_phone: shop.phone_number || "the shop",
+      vehicle:
+        [order.vehicle_year, order.vehicle_make, order.vehicle_model].filter(Boolean).join(" ") ||
+        "vehicle",
+      ...(data.template === "status_update" ? { update: data.update! } : {}),
+      whatsapp_action: WHATSAPP_LINK_ACTION,
     };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin.from("messages").insert({
+      shop_id: shopId,
+      customer_id: data.customerId,
+      repair_order_id: data.repairOrderId,
+      sender_user_id: context.userId,
+      template_key: data.template,
+      template_vars: vars,
+      body: renderPreview(data.template, vars),
+      // Existing schema supports simulated: no provider message was sent.
+      // The action metadata distinguishes actual link clicks in the history UI.
+      delivery_status: "simulated",
+    });
+    if (!error && data.inspectionId) {
+      const { data: inspection, error: readError } = await context.supabase
+        .from("dvi_inspections")
+        .select("id")
+        .eq("id", data.inspectionId)
+        .eq("repair_order_id", data.repairOrderId)
+        .eq("shop_id", shopId)
+        .maybeSingle();
+      if (readError) return fail(readError);
+      if (!inspection) return fail({ message: "NOT_FOUND" });
+      const { error: shareError } = await context.supabase.rpc("record_inspection_share", {
+        p_dvi: inspection.id,
+      });
+      if (shareError) return fail(shareError);
+    }
+    // Portal tokens/URLs are deliberately excluded from persisted history.
+    return error ? fail(error) : { ok: true, data: null };
   });
 
 export const sendInspection = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: { dviId: string }) => z.object({ dviId: z.string().uuid() }).parse(d))
-  .handler(
-    async ({
-      data,
-      context,
-    }): Promise<FnResult<{ portalUrl: string; whatsapp: string; reason?: string }>> => {
-      const { data: res, error } = await context.supabase.rpc("dvi_send", { p_dvi: data.dviId });
-      if (error) return fail(error);
-      const r = res as { token: string; repairOrderId: string; customerId: string };
-      const origin = new URL(getRequest().url).origin;
-      const portalUrl = `${origin}/portal/${r.token}`;
-      const shopId = await shopOf(context.supabase, context.userId);
-      let whatsapp = "skipped";
-      let reason: string | undefined;
-      if (shopId) {
-        try {
-          const { sendTemplateMessage } = await import("./whatsapp.server");
-          const out = await sendTemplateMessage({
-            shopId,
-            customerId: r.customerId,
-            repairOrderId: r.repairOrderId,
-            template: "dvi_ready",
-            senderUserId: context.userId,
-            extraVars: { portal_token: r.token },
-          });
-          whatsapp = out.status;
-          reason = "reason" in out ? out.reason : undefined;
-        } catch (err) {
-          whatsapp = "skipped";
-          reason =
-            "WhatsApp is not configured on this environment; share the inspection link with the customer.";
-          console.warn("Inspection link sent without WhatsApp notification", err);
-        }
-      }
-      return { ok: true, data: { portalUrl, whatsapp, reason } };
-    },
-  );
+  .handler(async ({ data, context }): Promise<FnResult<{ portalUrl: string }>> => {
+    const { data: res, error } = await context.supabase.rpc("dvi_send", { p_dvi: data.dviId });
+    if (error) return fail(error);
+    const r = res as { token: string; repairOrderId: string; customerId: string };
+    const origin = new URL(getRequest().url).origin;
+    const portalUrl = `${origin}/portal/${r.token}`;
+    return { ok: true, data: { portalUrl } };
+  });
 
 const inviteInput = z.object({
   email: z.string().email().max(255),
   firstName: z.string().max(100),
   lastName: z.string().max(100),
   role: z.enum(["owner", "advisor", "technician", "parts_specialist"]),
+  resend: z.boolean().optional(),
 });
 
 export const inviteStaff = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: z.infer<typeof inviteInput>) => inviteInput.parse(d))
   .handler(async ({ data, context }): Promise<FnResult<{ emailed: boolean }>> => {
+    if (process.env.HOSTINGER_BACKEND_SECRET) {
+      const { callCloudPortal } = await import("./cloud-backend.server");
+      return callCloudPortal("invite", data, getRequest());
+    }
     const shopId = await shopOf(context.supabase, context.userId);
     if (!shopId) return { ok: false, error: { message: "UNAUTHENTICATED" } };
-    // RLS only allows this insert for people with staff.manage in their own shop.
-    const { error } = await context.supabase.from("staff_invites").insert({
-      shop_id: shopId,
-      email: data.email.toLowerCase(),
-      first_name: data.firstName,
-      last_name: data.lastName,
-      role: data.role,
-      invited_by: context.userId,
+    const { data: allowed, error: permissionError } = await context.supabase.rpc("has_permission", {
+      _perm: "staff.manage",
     });
-    if (error) return fail(error);
+    if (permissionError) return fail(permissionError);
+    if (!allowed) return { ok: false, error: { message: "FORBIDDEN" } };
+    if (data.resend) {
+      const { data: existing, error } = await context.supabase
+        .from("staff_invites")
+        .select("id")
+        .eq("shop_id", shopId)
+        .eq("email", data.email.toLowerCase())
+        .maybeSingle();
+      if (error) return fail(error);
+      if (!existing) return { ok: false, error: { message: "NOT_FOUND" } };
+    } else {
+      const { error } = await context.supabase.from("staff_invites").insert({
+        shop_id: shopId,
+        email: data.email.toLowerCase(),
+        first_name: data.firstName,
+        last_name: data.lastName,
+        role: data.role,
+        invited_by: context.userId,
+      });
+      if (error) return fail(error);
+    }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const origin = new URL(getRequest().url).origin;
     const { error: invErr } = await supabaseAdmin.auth.admin.inviteUserByEmail(data.email, {
@@ -283,4 +259,16 @@ export const inviteStaff = createServerFn({ method: "POST" })
     });
     if (invErr) console.error("Invite email failed", invErr.message);
     return { ok: true, data: { emailed: !invErr } };
+  });
+
+export const createServiceLink = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: { orderId: string }) => z.object({ orderId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }): Promise<FnResult<{ portalUrl: string }>> => {
+    const { data: result, error } = await context.supabase.rpc("create_service_link", {
+      p_order: data.orderId,
+    });
+    if (error) return fail(error);
+    const { token } = result as { token: string };
+    return { ok: true, data: { portalUrl: `${new URL(getRequest().url).origin}/portal/${token}` } };
   });
