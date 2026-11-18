@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { operationsQuery, localInput, type Row } from "@/lib/operations";
 import { boardQuery, baysQuery, customerLabel, type Bay } from "@/lib/shop-data";
@@ -87,6 +88,87 @@ function Schedule() {
   const [bayId, setBay] = useState("");
   const [note, setNote] = useState("");
   const [showBooking, setShowBooking] = useState(false);
+  const [selectedCustomer, setSelectedCustomer] = useState<{ id: string; name: string } | null>(null);
+
+  const searchTerm = title.trim().length >= 2 ? title.trim() : phone.trim().length >= 3 ? phone.trim() : "";
+  const [debouncedSearch, setDebouncedSearch] = useState(searchTerm);
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(searchTerm), 250);
+    return () => clearTimeout(t);
+  }, [searchTerm]);
+
+  const { data: customerSuggestions = [] } = useQuery({
+    queryKey: ["schedule-customer-suggestions", me?.shop?.id, debouncedSearch],
+    enabled: !!me?.shop?.id && showBooking && debouncedSearch.length >= 2 && !selectedCustomer,
+    queryFn: async () => {
+      const safe = debouncedSearch.replace(/[%,()]/g, "");
+      const digits = safe.replace(/\D/g, "");
+
+      type Suggestion = {
+        customerId: string;
+        customerName: string;
+        phone: string;
+        vehicleText: string;
+        label: string;
+      };
+      const list: Suggestion[] = [];
+      const seen = new Set<string>();
+
+      // 1. Search vehicles by plate
+      const { data: vehData } = await supabase
+        .from("vehicles")
+        .select("id, year, make, model, license_plate, customers!inner(id, first_name, last_name, phone_mobile)")
+        .eq("shop_id", me!.shop!.id)
+        .ilike("license_plate", `%${safe}%`)
+        .limit(4);
+
+      if (vehData) {
+        for (const item of vehData) {
+          const c = item.customers as unknown as { id: string; first_name: string; last_name: string; phone_mobile: string };
+          if (c && !seen.has(c.id)) {
+            seen.add(c.id);
+            const vText = `${item.year} ${item.make} ${item.model}${item.license_plate ? ` (${item.license_plate})` : ""}`;
+            list.push({
+              customerId: c.id,
+              customerName: `${c.first_name} ${c.last_name}`.trim(),
+              phone: c.phone_mobile,
+              vehicleText: vText,
+              label: `${c.first_name} ${c.last_name} · ${vText}`,
+            });
+          }
+        }
+      }
+
+      // 2. Search customers by name, phone, email
+      const ors = [`first_name.ilike.%${safe}%`, `last_name.ilike.%${safe}%`, `email.ilike.%${safe}%`];
+      if (digits.length >= 3) ors.push(`phone_mobile.ilike.%${digits}%`);
+      const { data: custData } = await supabase
+        .from("customers")
+        .select("id, first_name, last_name, phone_mobile, vehicles(id, year, make, model, license_plate)")
+        .eq("shop_id", me!.shop!.id)
+        .or(ors.join(","))
+        .limit(5);
+
+      if (custData) {
+        for (const c of custData) {
+          if (!seen.has(c.id)) {
+            seen.add(c.id);
+            const v = c.vehicles?.[0];
+            const vText = v ? `${v.year} ${v.make} ${v.model}${v.license_plate ? ` (${v.license_plate})` : ""}` : "";
+            list.push({
+              customerId: c.id,
+              customerName: `${c.first_name} ${c.last_name}`.trim(),
+              phone: c.phone_mobile,
+              vehicleText: vText,
+              label: `${c.first_name} ${c.last_name} · ${c.phone_mobile}`,
+            });
+          }
+        }
+      }
+      return list;
+    },
+  });
 
   const list =
     appointments.data
@@ -256,29 +338,82 @@ function Schedule() {
       {showBooking && can("ro.create") && (
         <Panel
           title="Book New Appointment"
-          description="Create a confirmed drop-off slot or schedule a vehicle collection (maximum 12-hour duration)."
+          description="Create a confirmed drop-off slot or schedule a vehicle collection."
           className="border-primary/40 animate-slide-down"
         >
           <div className="grid gap-4 sm:grid-cols-2">
+            {selectedCustomer && (
+              <div className="sm:col-span-2 flex items-center justify-between rounded-xl border border-primary/40 bg-primary/10 px-3.5 py-2 text-xs text-primary font-medium animate-fade-in">
+                <span>
+                  ✓ Auto-linked to existing customer: <strong>{selectedCustomer.name}</strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedCustomer(null)}
+                  className="text-xs font-semibold underline hover:text-foreground"
+                >
+                  Clear / Pick different
+                </button>
+              </div>
+            )}
+
             <Field label="Customer / Vehicle Name">
               <input
                 className={inputClass}
-                placeholder="e.g. John Doe (BMW X5)"
+                placeholder="e.g. Sameer S (2027 M&M M)"
                 value={title}
                 maxLength={200}
-                onChange={(e) => setTitle(e.target.value)}
+                onChange={(e) => {
+                  setTitle(e.target.value);
+                  setSelectedCustomer(null);
+                }}
               />
             </Field>
 
             <Field label="Contact Phone">
               <input
                 className={inputClass}
-                placeholder="+1 555-0100"
+                placeholder="+91 99999 99999"
                 value={phone}
                 maxLength={30}
-                onChange={(e) => setPhone(e.target.value)}
+                onChange={(e) => {
+                  setPhone(e.target.value);
+                  setSelectedCustomer(null);
+                }}
               />
             </Field>
+
+            {customerSuggestions.length > 0 && !selectedCustomer && (
+              <div className="sm:col-span-2 rounded-xl border border-primary/30 bg-card p-2.5 shadow-lg space-y-1.5 animate-slide-down">
+                <p className="text-[11px] font-semibold text-muted-foreground px-1">
+                  Matching existing customer & vehicle in workshop:
+                </p>
+                <div className="space-y-1 max-h-40 overflow-y-auto">
+                  {customerSuggestions.map((s) => (
+                    <button
+                      key={s.customerId}
+                      type="button"
+                      onClick={() => {
+                        setTitle(s.vehicleText ? `${s.customerName} (${s.vehicleText})` : s.customerName);
+                        setPhone(s.phone);
+                        setSelectedCustomer({ id: s.customerId, name: s.customerName });
+                      }}
+                      className="w-full text-left rounded-lg p-2 text-xs hover:bg-primary/10 hover:text-primary transition-colors flex items-center justify-between gap-2 border border-border/30 bg-surface/50"
+                    >
+                      <div>
+                        <span className="font-semibold text-foreground">{s.customerName}</span>
+                        <span className="ml-2 font-mono text-[11px] text-muted-foreground">{s.phone}</span>
+                      </div>
+                      {s.vehicleText && (
+                        <span className="text-primary text-[11px] font-semibold bg-primary/10 px-2 py-0.5 rounded-md">
+                          {s.vehicleText}
+                        </span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <Field label="Visit Type">
               <select className={inputClass} value={kind} onChange={(e) => setKind(e.target.value)}>

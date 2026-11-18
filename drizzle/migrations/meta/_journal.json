@@ -134,6 +134,13 @@
       "when": 1794994000000,
       "tag": "0018_appointment_duration_and_promised_eta",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1794995000000,
+      "tag": "0019_customer_vehicle_deduplication",
+      "breakpoints": true
     }
   ]
 }

@@ -168,6 +168,12 @@ export function QuickAddDialog({
   const navigate = useNavigate();
   const term = useDebounced(search.trim());
 
+  // Auto-search strings for proactive match
+  const lookupPhone = useDebounced(f.phone.trim(), 250);
+  const lookupPlate = useDebounced(f.plate.trim(), 250);
+  const lookupEmail = useDebounced(f.email.trim(), 250);
+  const lookupFirst = useDebounced(f.firstName.trim(), 250);
+
   useEffect(() => {
     if (open) {
       if (initialData) {
@@ -190,13 +196,140 @@ export function QuickAddDialog({
     }
   }, [open, initialData]);
 
+  // Proactive search across customers and vehicles by plate, phone, email, or name
+  const { data: autoMatch } = useQuery({
+    queryKey: ["customer-auto-match", shopId, lookupPhone, lookupPlate, lookupEmail, lookupFirst],
+    enabled:
+      !!shopId &&
+      !customer &&
+      open &&
+      (lookupPhone.replace(/\D/g, "").length >= 7 ||
+        lookupPlate.length >= 2 ||
+        (lookupEmail.includes("@") && lookupEmail.length >= 5) ||
+        lookupFirst.length >= 2),
+    queryFn: async () => {
+      // 1. License plate match
+      if (lookupPlate && lookupPlate.length >= 2) {
+        const cleanPlate = lookupPlate.toUpperCase().replace(/\s+/g, "");
+        const { data: vehMatch } = await supabase
+          .from("vehicles")
+          .select("id, customer_id, customers!inner(*)")
+          .eq("shop_id", shopId!)
+          .ilike("license_plate", `%${cleanPlate}%`)
+          .limit(1);
+        if (vehMatch && vehMatch[0]?.customers) {
+          return {
+            customer: vehMatch[0].customers as unknown as Customer,
+            vehicleId: vehMatch[0].id,
+            matchedBy: `License plate ${lookupPlate}`,
+          };
+        }
+      }
+
+      // 2. Phone match (exact or last 10 digits)
+      const digits = lookupPhone.replace(/\D/g, "");
+      if (digits.length >= 7) {
+        const searchSuffix = digits.slice(-10);
+        const { data: custMatch } = await supabase
+          .from("customers")
+          .select("id, first_name, last_name, phone_mobile, email, whatsapp_opt_in")
+          .eq("shop_id", shopId!)
+          .ilike("phone_mobile", `%${searchSuffix}%`)
+          .limit(1);
+        if (custMatch && custMatch[0]) {
+          return {
+            customer: custMatch[0] as Customer,
+            vehicleId: null,
+            matchedBy: `Phone (${custMatch[0].phone_mobile})`,
+          };
+        }
+      }
+
+      // 3. Email match
+      if (lookupEmail && lookupEmail.includes("@") && lookupEmail.length >= 5) {
+        const { data: custMatch } = await supabase
+          .from("customers")
+          .select("id, first_name, last_name, phone_mobile, email, whatsapp_opt_in")
+          .eq("shop_id", shopId!)
+          .ilike("email", lookupEmail.toLowerCase().trim())
+          .limit(1);
+        if (custMatch && custMatch[0]) {
+          return {
+            customer: custMatch[0] as Customer,
+            vehicleId: null,
+            matchedBy: `Email (${custMatch[0].email})`,
+          };
+        }
+      }
+
+      // 4. Name match
+      if (lookupFirst && lookupFirst.length >= 2) {
+        let query = supabase
+          .from("customers")
+          .select("id, first_name, last_name, phone_mobile, email, whatsapp_opt_in")
+          .eq("shop_id", shopId!)
+          .ilike("first_name", lookupFirst);
+        if (f.lastName.trim()) {
+          query = query.ilike("last_name", f.lastName.trim());
+        }
+        const { data: custMatch } = await query.limit(1);
+        if (custMatch && custMatch[0]) {
+          return {
+            customer: custMatch[0] as Customer,
+            vehicleId: null,
+            matchedBy: `Name (${custMatch[0].first_name} ${custMatch[0].last_name})`,
+          };
+        }
+      }
+
+      return null;
+    },
+  });
+
+  useEffect(() => {
+    if (autoMatch?.customer && !customer) {
+      setCustomer(autoMatch.customer);
+      setF((prev) => ({
+        ...prev,
+        firstName: autoMatch.customer.first_name,
+        lastName: autoMatch.customer.last_name,
+        phone: autoMatch.customer.phone_mobile,
+        email: autoMatch.customer.email ?? prev.email,
+        optIn: autoMatch.customer.whatsapp_opt_in,
+      }));
+      if (autoMatch.vehicleId) {
+        setVehicleId(autoMatch.vehicleId);
+      }
+    }
+  }, [autoMatch, customer]);
+
   const { data: matches = [] } = useQuery({
     queryKey: ["customer-search", shopId, term],
     enabled: !!shopId && term.length >= 2 && !customer,
     queryFn: async () => {
       const safe = term.replace(/[%,()]/g, "");
       const digits = safe.replace(/\D/g, "");
-      const ors = [`first_name.ilike.%${safe}%`, `last_name.ilike.%${safe}%`];
+
+      const custMap = new Map<string, Customer>();
+
+      // Search vehicles by plate
+      const { data: vehData } = await supabase
+        .from("vehicles")
+        .select("id, license_plate, customers!inner(*)")
+        .eq("shop_id", shopId!)
+        .ilike("license_plate", `%${safe}%`)
+        .limit(4);
+      if (vehData) {
+        for (const item of vehData) {
+          if (item.customers) {
+            const c = item.customers as unknown as Customer;
+            custMap.set(c.id, c);
+          }
+        }
+      }
+
+      // Search customers by name, email, phone
+      const ors = [`first_name.ilike.%${safe}%`, `last_name.ilike.%${safe}%`, `email.ilike.%${safe}%`];
       if (digits.length >= 3) ors.push(`phone_mobile.ilike.%${digits}%`);
       const { data, error } = await supabase
         .from("customers")
@@ -205,7 +338,12 @@ export function QuickAddDialog({
         .or(ors.join(","))
         .limit(6);
       if (error) throw error;
-      return data as Customer[];
+      if (data) {
+        for (const c of data as Customer[]) {
+          custMap.set(c.id, c);
+        }
+      }
+      return Array.from(custMap.values());
     },
   });
 
@@ -337,6 +475,7 @@ export function QuickAddDialog({
             f.eta && !isNaN(new Date(f.eta).getTime())
               ? new Date(f.eta).toISOString()
               : undefined,
+          appointmentId: initialData?.appointmentId,
         },
       });
       if (!res.ok) return toast.error(parseAppError(res.error).message);
@@ -346,7 +485,7 @@ export function QuickAddDialog({
           await supabase.rpc("operations_action", {
             p_action: "appointment_state",
             p_order: res.data.orderId,
-            p_data: { id: initialData.appointmentId, state: "arrived" } as never,
+            p_data: { id: initialData.appointmentId, state: "completed" } as never,
           });
           qc.invalidateQueries({ queryKey: ["operations", "appointments"] });
         } catch {

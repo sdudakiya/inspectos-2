@@ -89,10 +89,11 @@ function Board() {
   const [adding, setAdding] = useState(false);
   const [quickAddInitial, setQuickAddInitial] = useState<QuickAddInitialData | null>(null);
 
-  // Active appointments: booked or arrived, not cancelled/completed
+  // Active appointments for the "Appointment Booked" column:
+  // Only show appointments that are booked and have not yet been checked in to a repair order
   const appointments = useMemo(() => {
     const list = appointmentsResult.data ?? [];
-    return list.filter((a) => a.state === "booked" || a.state === "arrived");
+    return list.filter((a) => a.state === "booked" && !a.repair_order_id);
   }, [appointmentsResult.data]);
 
   // Filter appointments according to user search and wait type

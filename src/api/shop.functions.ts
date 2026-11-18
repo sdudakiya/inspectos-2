@@ -91,6 +91,7 @@ const quickAddInput = z.object({
   waitType: z.enum(["waiting", "dropoff", "shuttle", "loaner", "tow"]).optional(),
   etaMinutes: z.number().int().min(0).optional(),
   etaDueAt: z.string().optional(),
+  appointmentId: z.string().uuid().optional(),
 });
 
 export const quickAddOrder = createServerFn({ method: "POST" })
