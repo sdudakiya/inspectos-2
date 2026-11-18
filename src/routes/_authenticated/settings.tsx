@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Trash2 } from "lucide-react";
+import { Building2, ClipboardCheck, GitBranch, Store, Trash2, Users, Warehouse } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -58,29 +58,64 @@ const err = (e: unknown) => toast.error(parseAppError(e).message);
 function Settings() {
   const { can } = useAuth();
   return (
-    <div className="mx-auto max-w-4xl p-6">
-      <h1 className="mb-6 text-3xl font-bold">Settings</h1>
-      <Tabs defaultValue={can("settings.shop") ? "shop" : "staff"}>
-        <TabsList>
-          {can("settings.shop") && <TabsTrigger value="shop">Shop</TabsTrigger>}
-          {can("settings.pipeline") && <TabsTrigger value="pipeline">Pipeline</TabsTrigger>}
-          {can("settings.shop") && <TabsTrigger value="dvi">DVI templates</TabsTrigger>}
-          {can("settings.shop") && <TabsTrigger value="bays">Bays & vendors</TabsTrigger>}
-          <TabsTrigger value="staff">Staff</TabsTrigger>
-        </TabsList>
-        <TabsContent value="shop" className="mt-6">
+    <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6 pb-20 animate-fade-in">
+      <div>
+        <p className="label-caps text-primary">System Configuration</p>
+        <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+          Shop Settings
+        </h1>
+        <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed">
+          Configure workshop identity, pipeline statuses, inspection checklists, stalls, and staff access.
+        </p>
+      </div>
+
+      <Tabs defaultValue={can("settings.shop") ? "shop" : "staff"} className="space-y-6">
+        <div className="overflow-x-auto pb-1 scrollbar-none">
+          <TabsList className="h-auto gap-1 rounded-2xl border border-border/60 bg-card/40 p-1.5 w-max min-w-full sm:min-w-0">
+            {can("settings.shop") && (
+              <TabsTrigger value="shop" className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold">
+                <Store className="h-3.5 w-3.5" />
+                <span>Shop Profile</span>
+              </TabsTrigger>
+            )}
+            {can("settings.pipeline") && (
+              <TabsTrigger value="pipeline" className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold">
+                <GitBranch className="h-3.5 w-3.5" />
+                <span>Pipeline</span>
+              </TabsTrigger>
+            )}
+            {can("settings.shop") && (
+              <TabsTrigger value="dvi" className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold">
+                <ClipboardCheck className="h-3.5 w-3.5" />
+                <span>DVI Templates</span>
+              </TabsTrigger>
+            )}
+            {can("settings.shop") && (
+              <TabsTrigger value="bays" className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold">
+                <Warehouse className="h-3.5 w-3.5" />
+                <span>Bays & Vendors</span>
+              </TabsTrigger>
+            )}
+            <TabsTrigger value="staff" className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold">
+              <Users className="h-3.5 w-3.5" />
+              <span>Staff & Roles</span>
+            </TabsTrigger>
+          </TabsList>
+        </div>
+
+        <TabsContent value="shop" className="space-y-4">
           <ShopTab />
         </TabsContent>
-        <TabsContent value="pipeline" className="mt-6">
+        <TabsContent value="pipeline" className="space-y-4">
           <PipelineTab />
         </TabsContent>
-        <TabsContent value="dvi" className="mt-6">
+        <TabsContent value="dvi" className="space-y-4">
           <DviTemplatesTab />
         </TabsContent>
-        <TabsContent value="bays" className="mt-6">
+        <TabsContent value="bays" className="space-y-4">
           <BaysTab />
         </TabsContent>
-        <TabsContent value="staff" className="mt-6">
+        <TabsContent value="staff" className="space-y-4">
           <StaffTab />
         </TabsContent>
       </Tabs>

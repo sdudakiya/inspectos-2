@@ -4,11 +4,30 @@ import { useState } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { supabase } from "@/integrations/supabase/client";
 import { formatMoney } from "@/lib/locale";
-import { Panel, inputClass } from "@/components/operations/ActionForm";
+import { Panel } from "@/components/operations/ActionForm";
+import {
+  Activity,
+  AlertTriangle,
+  ArrowUpRight,
+  BarChart3,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  Layers,
+  RefreshCw,
+  TrendingUp,
+  User,
+  Warehouse,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
+
 export const Route = createFileRoute("/_authenticated/reports")({
   head: () => ({ meta: [{ title: "Shop performance — ClaritAuto" }] }),
   component: Reports,
 });
+
 type Report = {
   id: string;
   name: string;
@@ -28,10 +47,12 @@ type Report = {
   netPaymentsCents: number;
   workload: { id: string; name: string; orders: number; laborHours: number }[];
 };
+
 function Reports() {
   const { me, can } = useAuth();
   const [days, setDays] = useState(30);
   const [all, setAll] = useState(false);
+
   const report = useQuery({
     queryKey: ["reports", me?.shop?.id, days, all],
     enabled: can("reports.shop"),
@@ -45,105 +66,266 @@ function Reports() {
       return data as unknown as Report[];
     },
   });
-  if (!can("reports.shop"))
-    return <p className="p-6">Shop reports are available to owners and service advisors.</p>;
+
+  if (!can("reports.shop")) {
+    return (
+      <div className="flex h-96 flex-col items-center justify-center p-6 text-center">
+        <p className="text-xs text-muted-foreground">
+          Shop performance reports are restricted to owners and service advisors.
+        </p>
+      </div>
+    );
+  }
+
+  const PERIODS = [
+    { label: "7 Days", value: 7 },
+    { label: "30 Days", value: 30 },
+    { label: "90 Days", value: 90 },
+    { label: "1 Year", value: 365 },
+  ];
+
   return (
-    <div className="mx-auto max-w-6xl space-y-6 p-5">
-      <div>
-        <p className="label-caps text-primary">Management overview</p>
-        <h1 className="mt-1 text-3xl font-bold">Shop performance</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Live workload and bay occupancy, alongside period totals. Each branch keeps its own
-          currency.
-        </p>
+    <div className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6 pb-20 animate-fade-in">
+      {/* ── Page Header & Period Selector ── */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <p className="label-caps text-primary">Executive Intelligence</p>
+          <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+            Shop Performance
+          </h1>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Floor throughput, estimate approval velocity, and financial production metrics.
+          </p>
+        </div>
+
+        {/* Period Selector Tabs */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex rounded-xl border border-border/50 bg-card/60 p-1">
+            {PERIODS.map((p) => (
+              <button
+                key={p.value}
+                onClick={() => setDays(p.value)}
+                className={cn(
+                  "rounded-lg px-3 py-1.5 text-xs font-semibold transition-all",
+                  days === p.value
+                    ? "bg-primary text-primary-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+
+          {can("reports.mso") && (
+            <label className="flex items-center gap-2 rounded-xl border border-border/50 glass px-3 py-1.5 text-xs text-foreground cursor-pointer">
+              <input
+                type="checkbox"
+                checked={all}
+                onChange={(e) => setAll(e.target.checked)}
+                className="rounded border-border"
+              />
+              <span className="font-medium">Compare Branches</span>
+            </label>
+          )}
+        </div>
       </div>
-      <div className="flex flex-wrap gap-4">
-        <label className="flex items-center gap-2 text-sm">
-          Period
-          <select
-            className={inputClass}
-            value={days}
-            onChange={(e) => setDays(Number(e.target.value))}
-          >
-            <option value={7}>Last 7 days</option>
-            <option value={30}>Last 30 days</option>
-            <option value={90}>Last 90 days</option>
-            <option value={365}>Last 365 days</option>
-          </select>
-        </label>
-        {can("reports.mso") && (
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} />
-            Compare my branches
-          </label>
-        )}
-      </div>
-      {report.isError ? (
-        <p role="alert">
-          Reports could not be loaded.{" "}
-          <button className="underline" onClick={() => void report.refetch()}>
-            Retry
-          </button>
-        </p>
-      ) : report.isPending ? (
-        <p>Loading performance…</p>
-      ) : (
-        report.data?.map((r) => (
-          <Panel key={r.id} title={r.name}>
-            <div className="grid grid-cols-2 gap-5 sm:grid-cols-4">
-              {[
-                ["Active vehicles", r.active],
-                ["Overdue promises", r.overdue],
-                ["Bays occupied now", `${r.occupiedBays}/${r.bays}`],
-                ["Average completed cycle", r.avgCycleHours == null ? "—" : `${r.avgCycleHours} h`],
-                [
-                  "Estimate response rate",
-                  r.published ? `${Math.round((r.decided / r.published) * 100)}%` : "—",
-                ],
-                [
-                  "Recommended work approved",
-                  r.recommendedItems
-                    ? `${Math.round((r.approvedItems / r.recommendedItems) * 100)}%`
-                    : "—",
-                ],
-                ["Recorded labor", `${r.laborHours} h`],
-                ["Issued invoices", formatMoney(r.invoicedCents, r.currency, me?.shop?.locale)],
-                [
-                  "Net manual payments",
-                  formatMoney(r.netPaymentsCents, r.currency, me?.shop?.locale),
-                ],
-              ].map(([label, value]) => (
-                <div key={String(label)}>
-                  <p className="label-caps">{label}</p>
-                  <p className="mt-2 text-2xl font-bold">{value}</p>
-                </div>
-              ))}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {r.decided} of {r.published} estimates published in the period have customer
-              decisions; both approvals and declines count as responses. Work approval rate counts
-              approved recommendations across estimate versions published in the period. Cycle time
-              uses orders currently completed with their latest status change in the period. Labor
-              includes running clocks. Payment totals are records of external transactions.
-            </p>
-            {!!r.workload.length && (
-              <div className="border-t pt-4">
-                <h3 className="font-semibold">Assigned technician workload</h3>
-                <ul className="mt-2 space-y-2 text-sm">
-                  {r.workload.map((w) => (
-                    <li key={w.id} className="flex justify-between gap-4">
-                      <span>{w.name}</span>
-                      <span>
-                        {w.orders} active vehicles · {w.laborHours} labor hours
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </Panel>
-        ))
+
+      {/* ── Error Banner ── */}
+      {report.isError && (
+        <div role="alert" className="flex items-center justify-between gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 p-3.5 text-xs text-destructive">
+          <span>Performance metrics could not be loaded.</span>
+          <Button size="sm" variant="secondary" onClick={() => void report.refetch()}>
+            <RefreshCw className="mr-1 h-3 w-3" /> Retry
+          </Button>
+        </div>
       )}
+
+      {/* ── Content Skeletons ── */}
+      {report.isPending ? (
+        <div className="space-y-4">
+          <Skeleton className="h-64 rounded-2xl" />
+          <Skeleton className="h-48 rounded-2xl" />
+        </div>
+      ) : (
+        report.data?.map((r) => {
+          const estimateRate = r.published ? Math.round((r.decided / r.published) * 100) : 0;
+          const approvalRate = r.recommendedItems
+            ? Math.round((r.approvedItems / r.recommendedItems) * 100)
+            : 0;
+
+          return (
+            <div key={r.id} className="space-y-6">
+              {/* Branch Header if MSO */}
+              {all && (
+                <div className="flex items-center gap-2 border-b border-border/40 pb-2">
+                  <Warehouse className="h-4 w-4 text-primary" />
+                  <h2 className="font-display text-xl font-bold">{r.name}</h2>
+                </div>
+              )}
+
+              {/* KPI Dashboard Grid */}
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                {/* Active Vehicles */}
+                <KpiCard
+                  label="Active Vehicles"
+                  value={r.active}
+                  icon={Activity}
+                  hint="Currently on floor"
+                />
+
+                {/* Overdue Promises */}
+                <KpiCard
+                  label="Overdue Promises"
+                  value={r.overdue}
+                  icon={AlertTriangle}
+                  tone={r.overdue > 0 ? "destructive" : "muted"}
+                  hint="Past promised ETA"
+                />
+
+                {/* Bay Occupancy */}
+                <KpiCard
+                  label="Bay Occupancy"
+                  value={`${r.occupiedBays} / ${r.bays}`}
+                  icon={Warehouse}
+                  hint="Stalls currently in use"
+                />
+
+                {/* Average Cycle Time */}
+                <KpiCard
+                  label="Avg Cycle Time"
+                  value={r.avgCycleHours == null ? "—" : `${r.avgCycleHours} h`}
+                  icon={Clock}
+                  hint="Turnaround on completed orders"
+                />
+
+                {/* Estimate Response Rate */}
+                <KpiCard
+                  label="Estimate Response"
+                  value={r.published ? `${estimateRate}%` : "—"}
+                  icon={TrendingUp}
+                  tone={estimateRate >= 70 ? "success" : "warning"}
+                  hint={`${r.decided} of ${r.published} decided`}
+                />
+
+                {/* Recommended Work Approved */}
+                <KpiCard
+                  label="Work Approved"
+                  value={r.recommendedItems ? `${approvalRate}%` : "—"}
+                  icon={CheckCircle2}
+                  tone={approvalRate >= 60 ? "success" : "muted"}
+                  hint={`${r.approvedItems} of ${r.recommendedItems} recommendations`}
+                />
+
+                {/* Recorded Labor */}
+                <KpiCard
+                  label="Billed Labor"
+                  value={`${r.laborHours} h`}
+                  icon={BarChart3}
+                  hint="Logged clock hours"
+                />
+
+                {/* Invoiced Production */}
+                <KpiCard
+                  label="Invoiced Total"
+                  value={formatMoney(r.invoicedCents, r.currency, me?.shop?.locale)}
+                  icon={ArrowUpRight}
+                  tone="primary"
+                  hint={`Net payments: ${formatMoney(r.netPaymentsCents, r.currency, me?.shop?.locale)}`}
+                />
+              </div>
+
+              {/* Technician Workload breakdown */}
+              {!!r.workload.length && (
+                <section className="rounded-2xl border border-border/50 glass p-5 shadow-glass space-y-4">
+                  <div className="flex items-center gap-2">
+                    <User className="h-4 w-4 text-primary" />
+                    <h3 className="font-display text-base font-bold text-foreground">
+                      Technician Workload & Output
+                    </h3>
+                  </div>
+
+                  <div className="space-y-3">
+                    {r.workload.map((w) => {
+                      const maxHours = Math.max(...r.workload.map((x) => x.laborHours), 1);
+                      const percent = Math.min(Math.round((w.laborHours / maxHours) * 100), 100);
+
+                      return (
+                        <div key={w.id} className="space-y-1.5 rounded-xl border border-border/30 bg-card/40 p-3">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-semibold text-foreground">{w.name}</span>
+                            <span className="text-muted-foreground font-mono">
+                              {w.orders} vehicles · <strong className="text-foreground">{w.laborHours} hrs</strong>
+                            </span>
+                          </div>
+                          <div className="h-2 w-full rounded-full bg-muted/60 overflow-hidden">
+                            <div
+                              className="h-full rounded-full bg-primary transition-all duration-500"
+                              style={{ width: `${percent}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
+
+              {/* Explanatory notes */}
+              <div className="rounded-xl border border-border/30 bg-card/20 p-3.5 text-[11px] text-muted-foreground leading-relaxed">
+                Estimate response rate accounts for all published estimates with customer approval or decline. Cycle time is derived from completed repair orders during this timeframe. Labor represents accumulated technician clock intervals.
+              </div>
+            </div>
+          );
+        })
+      )}
+    </div>
+  );
+}
+
+function KpiCard({
+  label,
+  value,
+  icon: Icon,
+  hint,
+  tone = "default",
+}: {
+  label: string;
+  value: React.ReactNode;
+  icon: React.ElementType;
+  hint?: string;
+  tone?: "default" | "primary" | "success" | "warning" | "destructive" | "muted";
+}) {
+  return (
+    <div className="rounded-2xl border border-border/50 glass p-4 shadow-glass flex flex-col justify-between space-y-2">
+      <div className="flex items-center justify-between">
+        <span className="label-caps">{label}</span>
+        <div
+          className={cn(
+            "grid h-6 w-6 place-items-center rounded-lg text-xs",
+            tone === "primary" && "bg-primary/15 text-primary",
+            tone === "success" && "bg-success/15 text-success",
+            tone === "warning" && "bg-warning/15 text-warning",
+            tone === "destructive" && "bg-destructive/15 text-destructive",
+            (tone === "default" || tone === "muted") && "bg-card text-muted-foreground",
+          )}
+        >
+          <Icon className="h-3.5 w-3.5" />
+        </div>
+      </div>
+
+      <div>
+        <div
+          className={cn(
+            "font-display text-2xl font-bold tracking-tight",
+            tone === "primary" && "text-primary",
+            tone === "destructive" && "text-destructive",
+          )}
+        >
+          {value}
+        </div>
+        {hint && <p className="mt-0.5 text-[11px] text-muted-foreground truncate">{hint}</p>}
+      </div>
     </div>
   );
 }

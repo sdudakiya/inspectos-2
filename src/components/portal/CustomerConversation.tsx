@@ -3,7 +3,9 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { customerOperation } from "@/api/customer-workflows.functions";
 import { Button } from "@/components/ui/button";
-import { Field, inputClass } from "@/components/operations/ActionForm";
+import { Calendar, Clock, MessageSquare, Printer, Send, Star } from "lucide-react";
+import { cn } from "@/lib/utils";
+
 type Message = {
   id: string;
   body: string;
@@ -11,14 +13,16 @@ type Message = {
   rating: number | null;
   createdAt: string;
 };
+
 export function CustomerConversation({ token, complete }: { token: string; complete: boolean }) {
   const [body, setBody] = useState("");
   const [rating, setRating] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
   const messages = useQuery({
     queryKey: ["customer-conversation", token],
-    refetchInterval: 120000,
+    refetchInterval: 60000,
     retry: false,
     queryFn: async () => {
       const result = await customerOperation({ data: { action: "conversation", token } });
@@ -26,7 +30,9 @@ export function CustomerConversation({ token, complete }: { token: string; compl
       return result.data as Message[];
     },
   });
+
   async function send() {
+    if (!body.trim()) return;
     setBusy(true);
     setError("");
     try {
@@ -40,96 +46,175 @@ export function CustomerConversation({ token, complete }: { token: string; compl
         await messages.refetch();
       }
     } catch {
-      setError("Could not save your message. Please retry.");
+      setError("Could not send your message. Please check connection and retry.");
     } finally {
       setBusy(false);
     }
   }
+
   return (
-    <section className="mx-auto mt-8 max-w-3xl space-y-4 border-t px-5 py-6">
-      <h2 className="text-2xl font-bold">Questions for the shop</h2>
-      <p className="text-sm text-muted-foreground">
-        Ask about a recommendation or request a collection time. The shop will reply here. Call the
-        shop if you need an urgent answer.
-      </p>
+    <section className="space-y-4 rounded-2xl border border-border/60 glass p-5 shadow-glass animate-fade-in">
+      <div className="flex items-center gap-2">
+        <div className="grid h-8 w-8 place-items-center rounded-lg bg-secondary/15 text-secondary">
+          <MessageSquare className="h-4 w-4" />
+        </div>
+        <div>
+          <h2 className="font-display text-lg font-bold text-foreground">Direct Shop Message</h2>
+          <p className="text-xs text-muted-foreground">
+            Questions about estimates, repairs, or pickup are answered directly here.
+          </p>
+        </div>
+      </div>
+
       {messages.isError && (
-        <p role="alert">
-          Could not load replies.{" "}
-          <button className="underline" onClick={() => void messages.refetch()}>
+        <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
+          Could not load recent messages.{" "}
+          <button className="underline font-semibold" onClick={() => void messages.refetch()}>
             Retry
           </button>
-        </p>
+        </div>
       )}
-      {messages.data?.map((m) => (
-        <article key={m.id} className="rounded border p-3">
-          <p className="text-xs text-muted-foreground">
-            {m.direction === "shop" ? "Shop" : "You"}
-            {m.rating ? ` · ${m.rating}/5` : ""} · {new Date(m.createdAt).toLocaleString()}
+
+      {/* ── Message Thread (WhatsApp / iMessage bubbles) ── */}
+      <div className="space-y-3 rounded-2xl border border-border/40 bg-card/40 p-4 max-h-96 overflow-y-auto">
+        {!messages.data?.length && (
+          <p className="py-6 text-center text-xs text-muted-foreground/70">
+            No messages yet. Send a note below to reach your service advisor.
           </p>
-          <p className="mt-1 whitespace-pre-wrap text-sm">{m.body}</p>
-        </article>
-      ))}
-      <Field label="Your message">
-        <textarea
-          className={inputClass}
-          value={body}
-          maxLength={2000}
-          onChange={(e) => setBody(e.target.value)}
-        />
-      </Field>
-      {complete && (
-        <Field label="Optional service rating">
-          <select
-            className={inputClass}
-            value={rating}
-            onChange={(e) => setRating(Number(e.target.value))}
+        )}
+
+        {messages.data?.map((m) => {
+          const isShop = m.direction === "shop";
+          return (
+            <div
+              key={m.id}
+              className={cn("flex flex-col", isShop ? "items-start" : "items-end")}
+            >
+              <div
+                className={cn(
+                  "max-w-[85%] rounded-2xl px-3.5 py-2.5 text-xs shadow-sm",
+                  isShop
+                    ? "rounded-tl-xs border border-border/50 bg-surface text-foreground"
+                    : "rounded-tr-xs bg-secondary/20 text-secondary-foreground border border-secondary/30",
+                )}
+              >
+                <div className="flex items-center gap-2 mb-1">
+                  <span className="font-semibold text-[11px] opacity-75">
+                    {isShop ? "Service Team" : "You"}
+                  </span>
+                  {m.rating ? (
+                    <span className="flex items-center text-warning text-[11px]">
+                      <Star className="h-3 w-3 fill-warning inline mr-0.5" />
+                      {m.rating}/5
+                    </span>
+                  ) : null}
+                </div>
+                <p className="whitespace-pre-wrap leading-relaxed">{m.body}</p>
+              </div>
+              <span className="mt-1 px-1 text-[10px] text-muted-foreground">
+                {new Date(m.createdAt).toLocaleTimeString([], {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* ── Message Input & Optional Rating ── */}
+      <div className="space-y-3 pt-2">
+        {complete && (
+          <div className="rounded-xl border border-border/40 bg-card/30 p-3">
+            <p className="text-xs font-medium text-foreground mb-1.5">Rate your workshop experience:</p>
+            <div className="flex items-center gap-1.5">
+              {[1, 2, 3, 4, 5].map((star) => (
+                <button
+                  type="button"
+                  key={star}
+                  onClick={() => setRating(rating === star ? 0 : star)}
+                  className="p-1 rounded-md transition-transform hover:scale-110 active:scale-95"
+                  aria-label={`${star} star`}
+                >
+                  <Star
+                    className={cn(
+                      "h-5 w-5",
+                      star <= rating ? "fill-warning text-warning" : "text-muted-foreground",
+                    )}
+                  />
+                </button>
+              ))}
+              {rating > 0 && (
+                <span className="text-xs font-semibold text-warning ml-2">{rating} of 5 stars</span>
+              )}
+            </div>
+          </div>
+        )}
+
+        <div className="relative">
+          <textarea
+            className="w-full min-h-[80px] rounded-xl border border-border/60 bg-card/60 p-3 text-xs text-foreground placeholder:text-muted-foreground/70 focus:outline-none focus:ring-1 focus:ring-primary resize-none"
+            placeholder="Write a message to your service advisor..."
+            value={body}
+            maxLength={2000}
+            onChange={(e) => setBody(e.target.value)}
+          />
+        </div>
+
+        {error && (
+          <p role="alert" className="text-xs text-destructive">
+            {error}
+          </p>
+        )}
+
+        <div className="flex items-center justify-between">
+          <Link to="/customer" className="text-xs text-primary underline">
+            View full service account
+          </Link>
+          <Button
+            size="sm"
+            disabled={busy || !body.trim()}
+            onClick={() => void send()}
+            className="h-9 rounded-xl bg-primary px-4 text-xs font-semibold text-primary-foreground shadow-glow-primary transition-all active:scale-95"
           >
-            <option value={0}>Send a question or collection request</option>
-            {[1, 2, 3, 4, 5].map((n) => (
-              <option key={n} value={n}>
-                {n} out of 5
-              </option>
-            ))}
-          </select>
-        </Field>
-      )}
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
-      <Button disabled={busy || !body.trim()} onClick={() => void send()}>
-        {busy ? "Saving…" : rating ? "Share feedback" : "Send message"}
-      </Button>
-      <p className="text-sm text-muted-foreground">
-        <Link to="/customer" className="text-primary underline">
-          View all your vehicles and service history
-        </Link>{" "}
-        with a verified customer account.
-      </p>
+            <Send className="mr-1.5 h-3.5 w-3.5" />
+            {busy ? "Sending…" : "Send Note"}
+          </Button>
+        </div>
+      </div>
     </section>
   );
 }
+
+/* ═══════════════════════════════════════════════════════
+   ReplacementLink Component
+   ═══════════════════════════════════════════════════════ */
+
 export function ReplacementLink({ token }: { token: string }) {
   const [phone, setPhone] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+
   return (
-    <div className="mx-auto mt-6 max-w-sm space-y-3 text-left">
-      <p className="text-sm">
-        Request a replacement link from your shop using the phone number on your service record.
+    <div className="mx-auto mt-6 max-w-sm space-y-3 rounded-2xl border border-border/60 glass p-5 text-left shadow-glass">
+      <p className="text-xs text-muted-foreground leading-relaxed">
+        Need a fresh link? Enter your phone number registered on this repair order to request a new one.
       </p>
-      <Field label="Phone with country code">
+
+      <div className="space-y-1">
+        <label className="text-xs font-medium text-foreground">Phone number with country code</label>
         <input
-          className={inputClass}
+          className="h-10 w-full rounded-xl border border-border/60 bg-card/60 px-3 font-mono text-xs text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-primary"
           type="tel"
           value={phone}
           maxLength={30}
-          placeholder="+919876543210"
+          placeholder="+1234567890"
           onChange={(e) => setPhone(e.target.value)}
         />
-      </Field>
+      </div>
+
       <Button
+        className="w-full h-10 rounded-xl text-xs font-semibold"
         disabled={busy || !/^\+[1-9]\d{6,14}$/.test(phone)}
         onClick={async () => {
           setBusy(true);
@@ -139,29 +224,37 @@ export function ReplacementLink({ token }: { token: string }) {
             });
             setMessage(
               result.ok
-                ? "If these details match a service record, the shop will receive your request. You can also contact the shop directly."
+                ? "If these details match an active vehicle record, a new link will be shared."
                 : result.message,
             );
           } catch {
-            setMessage("Could not submit the request. Please retry.");
+            setMessage("Could not submit request. Please contact your shop.");
           } finally {
             setBusy(false);
           }
         }}
       >
-        Request a replacement link
+        {busy ? "Requesting..." : "Send New Link"}
       </Button>
+
       {message && (
-        <p role="status" className="text-sm">
+        <p role="status" className="text-xs font-medium text-primary">
           {message}
         </p>
       )}
-      <Link to="/customer" className="block text-sm text-primary underline">
-        Open my customer account
-      </Link>
+
+      <div className="pt-1 text-center">
+        <Link to="/customer" className="text-xs text-primary underline">
+          Sign in to Customer Portal
+        </Link>
+      </div>
     </div>
   );
 }
+
+/* ═══════════════════════════════════════════════════════
+   CustomerBillingAndCollection Component
+   ═══════════════════════════════════════════════════════ */
 
 export function CustomerBillingAndCollection({
   token,
@@ -179,6 +272,7 @@ export function CustomerBillingAndCollection({
   const [slot, setSlot] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+
   const billing = useQuery({
     queryKey: ["customer-billing", token],
     retry: false,
@@ -197,6 +291,7 @@ export function CustomerBillingAndCollection({
       }[];
     },
   });
+
   const collection = useQuery({
     queryKey: ["customer-collection", token],
     enabled: complete,
@@ -207,84 +302,148 @@ export function CustomerBillingAndCollection({
       return result.data as { slots: string[]; booking: string | null };
     },
   });
+
   const money = (n: number, code = currency) =>
     new Intl.NumberFormat(locale ?? "en", { style: "currency", currency: code ?? "USD" }).format(
       n / 100,
     );
+
   const date = (s: string) =>
     new Date(s).toLocaleString(locale ?? "en", {
       timeZone: timezone,
       dateStyle: "medium",
       timeStyle: "short",
     });
+
   return (
-    <div className="mx-auto max-w-3xl space-y-6 px-5 pt-6">
+    <div className="space-y-6 animate-fade-in">
+      {/* ── Invoice Cards ── */}
       {billing.isError && (
-        <p role="alert" className="text-sm">
-          Could not load invoice details.{" "}
-          <button className="underline" onClick={() => void billing.refetch()}>
+        <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
+          Could not load invoice statement.{" "}
+          <button className="underline font-semibold" onClick={() => void billing.refetch()}>
             Retry
           </button>
-        </p>
+        </div>
       )}
-      {billing.data?.map((i) => (
-        <section key={i.id} className="space-y-3 rounded-lg border p-4">
-          <h2 className="text-xl font-bold">Invoice {i.number}</h2>
-          <ul className="space-y-1 text-sm">
-            {i.lines.map((l, index) => (
-              <li key={index}>
-                {l.description} · {l.quantity} × {money(l.unitCents, i.currency)}
-              </li>
-            ))}
-          </ul>
-          <p className="text-sm">Tax {money(i.taxCents, i.currency)}</p>
-          <p className="font-bold">
-            Total {money(i.totalCents, i.currency)} · Balance{" "}
-            {money(i.totalCents - i.collectedCents, i.currency)}
-          </p>
-          <p className="text-sm text-muted-foreground">{i.note}</p>
-          <p className="text-xs text-muted-foreground">
-            Payments are recorded by the shop after collection. Contact the shop about payment
-            methods or a refund.
-          </p>
-          <Button size="sm" variant="secondary" onClick={() => window.print()}>
-            Print / Save invoice page as PDF
-          </Button>
-        </section>
-      ))}
+
+      {billing.data?.map((i) => {
+        const balance = i.totalCents - i.collectedCents;
+        return (
+          <section
+            key={i.id}
+            className="rounded-2xl border border-border/60 glass p-5 shadow-glass space-y-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/40 pb-3">
+              <div>
+                <span className="label-caps text-primary">Official Invoice</span>
+                <h2 className="font-display text-xl font-bold text-foreground">#{i.number}</h2>
+              </div>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => window.print()}
+                className="h-8 gap-1.5 rounded-xl border border-border/50 text-xs font-semibold"
+              >
+                <Printer className="h-3.5 w-3.5 text-muted-foreground" />
+                Print / PDF
+              </Button>
+            </div>
+
+            {/* Line items table */}
+            <div className="space-y-2 rounded-xl border border-border/30 bg-card/40 p-3">
+              {i.lines.map((l, index) => (
+                <div key={index} className="flex justify-between text-xs">
+                  <span className="text-foreground">
+                    {l.description} <span className="text-muted-foreground">× {l.quantity}</span>
+                  </span>
+                  <span className="font-mono font-medium text-foreground">
+                    {money(l.unitCents * l.quantity, i.currency)}
+                  </span>
+                </div>
+              ))}
+
+              <div className="border-t border-border/30 pt-2 space-y-1 text-xs">
+                <div className="flex justify-between text-muted-foreground">
+                  <span>Taxes & Fees</span>
+                  <span className="font-mono">{money(i.taxCents, i.currency)}</span>
+                </div>
+                <div className="flex justify-between text-sm font-bold text-foreground pt-1">
+                  <span>Total Due</span>
+                  <span className="font-mono text-primary">{money(i.totalCents, i.currency)}</span>
+                </div>
+                {balance > 0 ? (
+                  <div className="flex justify-between text-xs font-semibold text-warning pt-0.5">
+                    <span>Balance Remaining</span>
+                    <span className="font-mono">{money(balance, i.currency)}</span>
+                  </div>
+                ) : (
+                  <div className="flex justify-between text-xs font-semibold text-success pt-0.5">
+                    <span>Settled / Paid in Full</span>
+                    <span className="font-mono">{money(0, i.currency)}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {i.note && <p className="text-xs text-muted-foreground italic">{i.note}</p>}
+          </section>
+        );
+      })}
+
+      {/* ── Vehicle Collection Booking ── */}
       {complete && (
-        <section className="space-y-4 rounded-lg border p-4">
-          <h2 className="text-xl font-bold">Book vehicle collection</h2>
-          <p className="text-sm text-muted-foreground">
-            Times use the shop timezone: {timezone}. Choose a 30-minute collection window.
-          </p>
+        <section className="rounded-2xl border border-secondary/40 glass p-5 shadow-glass space-y-4">
+          <div className="flex items-center gap-2">
+            <div className="grid h-8 w-8 place-items-center rounded-lg bg-secondary/15 text-secondary">
+              <Calendar className="h-4 w-4" />
+            </div>
+            <div>
+              <h2 className="font-display text-lg font-bold text-foreground">
+                Book Vehicle Pickup
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                Select a convenient 30-minute window for vehicle handover.
+              </p>
+            </div>
+          </div>
+
           {collection.isError ? (
-            <p role="alert" className="text-sm">
-              Could not load collection times.{" "}
-              <button className="underline" onClick={() => void collection.refetch()}>
+            <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
+              Could not load pickup slots.{" "}
+              <button className="underline font-semibold" onClick={() => void collection.refetch()}>
                 Retry
               </button>
-            </p>
+            </div>
           ) : (
-            <>
+            <div className="space-y-3">
               {collection.data?.booking && (
-                <p className="font-medium">Your collection: {date(collection.data.booking)}</p>
+                <div className="rounded-xl border border-success/40 bg-success/10 p-3 text-xs font-medium text-success flex items-center gap-2">
+                  <Clock className="h-4 w-4 shrink-0" />
+                  <span>Confirmed Pickup Time: {date(collection.data.booking)}</span>
+                </div>
               )}
-              <Field label="Available collection time">
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-foreground">
+                  Available Handover Windows ({timezone})
+                </label>
                 <select
-                  className={inputClass}
+                  className="h-10 w-full rounded-xl border border-border/60 bg-card/60 px-3 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-secondary"
                   value={slot}
                   onChange={(e) => setSlot(e.target.value)}
                 >
-                  <option value="">Choose a time</option>
+                  <option value="">Select a pickup window</option>
                   {collection.data?.slots.map((s) => (
                     <option key={s} value={s}>
                       {date(s)}
                     </option>
                   ))}
                 </select>
-              </Field>
+              </div>
+
               <Button
+                className="w-full h-10 rounded-xl bg-secondary text-xs font-semibold text-secondary-foreground shadow-sm transition-all active:scale-95"
                 disabled={!slot || busy}
                 onClick={async () => {
                   setBusy(true);
@@ -295,29 +454,30 @@ export function CustomerBillingAndCollection({
                     });
                     if (!result.ok) setMessage(result.message);
                     else {
-                      setMessage("Your collection time is booked.");
+                      setMessage("Your collection time is booked!");
                       setSlot("");
                       await collection.refetch();
                     }
                   } catch {
-                    setMessage("Could not book this time. Please retry.");
+                    setMessage("Could not book this window. Please retry.");
                   } finally {
                     setBusy(false);
                   }
                 }}
               >
                 {busy
-                  ? "Booking…"
+                  ? "Booking handover..."
                   : collection.data?.booking
-                    ? "Change collection time"
-                    : "Book collection time"}
+                    ? "Change Selected Time"
+                    : "Confirm Pickup Time"}
               </Button>
-            </>
-          )}
-          {message && (
-            <p role="status" className="text-sm">
-              {message}
-            </p>
+
+              {message && (
+                <p role="status" className="text-xs font-medium text-secondary">
+                  {message}
+                </p>
+              )}
+            </div>
           )}
         </section>
       )}
