@@ -1,23 +1,9 @@
 import { Link } from "@tanstack/react-router";
-import {
-  ArrowRight,
-  Car,
-  Check,
-  ClipboardCheck,
-  MessageCircle,
-  Timer,
-  Warehouse,
-} from "lucide-react";
+import { ArrowRight, Car, ClipboardCheck, MessageCircle, Timer, Warehouse } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { etaState, formatDuration, useNow } from "@/lib/time";
-import {
-  customerLabel,
-  vehicleLabel,
-  type Bay,
-  type BoardOrder,
-  type Status,
-} from "@/lib/shop-data";
+import { customerLabel, vehicleLabel, type Bay, type BoardOrder } from "@/lib/shop-data";
 
 const WAIT_LABEL: Record<string, string> = {
   waiting: "Waiting",
@@ -37,17 +23,11 @@ const DVI_LABEL: Record<string, string> = {
 export function OrderCard({
   order,
   bay,
-  statuses,
-  isMoving = false,
-  onSelectStage,
   onMove,
   canMove,
 }: {
   order: BoardOrder;
   bay?: Bay | undefined;
-  statuses?: Status[];
-  isMoving?: boolean;
-  onSelectStage: (order: BoardOrder, status: Status) => void;
   onMove: (o: BoardOrder) => void;
   canMove: boolean;
 }) {
@@ -57,9 +37,6 @@ export function OrderCard({
     : 0;
   const eta = etaState(order.eta_due_at, now);
   const dviStatus = order.dvi_status ?? "not_started";
-  const currentStageIndex =
-    statuses?.findIndex((status) => status.id === order.current_status_id) ?? -1;
-  const currentStage = currentStageIndex >= 0 ? statuses?.[currentStageIndex] : undefined;
   if (!order.id) return null;
 
   return (

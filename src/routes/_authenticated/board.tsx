@@ -18,7 +18,6 @@ import { OrderCard } from "@/components/board/OrderCard";
 import { TransitionDialog } from "@/components/board/TransitionDialog";
 import { QuickAddDialog } from "@/components/board/QuickAddDialog";
 import { useAuth } from "@/lib/auth-context";
-import { parseAppError } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 import {
   baysQuery,
@@ -27,9 +26,7 @@ import {
   BOARD_PAGE_SIZE,
   statusesQuery,
   type BoardOrder,
-  type Status,
 } from "@/lib/shop-data";
-import { transitionOrder } from "@/api/shop.functions";
 
 export const Route = createFileRoute("/_authenticated/board")({
   head: () => ({
@@ -52,15 +49,6 @@ export const Route = createFileRoute("/_authenticated/board")({
 });
 
 const WAITS = ["all", "waiting", "dropoff", "shuttle", "loaner", "tow"] as const;
-
-function useDebounced<T>(value: T, ms = 250) {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), ms);
-    return () => clearTimeout(timer);
-  }, [value, ms]);
-  return debounced;
-}
 
 function Board() {
   const { can } = useAuth();
@@ -93,8 +81,6 @@ function Board() {
   const { data: bays = [] } = baysResult;
   const loadError = statusesResult.isError || ordersResult.isError || baysResult.isError;
   const [moving, setMoving] = useState<BoardOrder | null>(null);
-  const [movingTargetId, setMovingTargetId] = useState<string | null>(null);
-  const [pendingMoveOrderId, setPendingMoveOrderId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
 
   const byStatus = useMemo(() => {

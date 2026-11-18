@@ -273,30 +273,15 @@ function ShopTab() {
       </label>
       <div>
         <Label htmlFor="sn">Shop name</Label>
-        <Input
-          id="sn"
-          className="min-h-11 md:min-h-9"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
+        <Input id="sn" value={name} onChange={(e) => setName(e.target.value)} />
       </div>
       <div>
         <Label htmlFor="sp">Shop phone (shown in customer messages)</Label>
-        <Input
-          id="sp"
-          className="min-h-11 md:min-h-9"
-          value={phone}
-          onChange={(e) => setPhone(e.target.value)}
-        />
+        <Input id="sp" value={phone} onChange={(e) => setPhone(e.target.value)} />
       </div>
       <div>
         <Label htmlFor="tz">Time zone</Label>
-        <Input
-          id="tz"
-          className="min-h-11 md:min-h-9"
-          value={tz}
-          onChange={(e) => setTz(e.target.value)}
-        />
+        <Input id="tz" value={tz} onChange={(e) => setTz(e.target.value)} />
       </div>
       <label className="flex items-center justify-between rounded-md border p-3 text-sm">
         <span>Require approved inspection before entering inspection-gated statuses</span>
@@ -383,7 +368,7 @@ function PipelineTab() {
       {statuses.map((s) => (
         <div
           key={s.id}
-          className="grid grid-cols-[2rem_minmax(0,1fr)] items-start gap-x-3 gap-y-3 rounded-md border bg-card p-3 text-sm sm:grid-cols-[2rem_minmax(0,1fr)_6rem_6rem] sm:items-center"
+          className="grid grid-cols-[2rem_1fr_6rem_6rem] items-center gap-3 rounded-md border bg-card p-3 text-sm"
         >
           <input
             type="color"
@@ -394,7 +379,6 @@ function PipelineTab() {
           />
           <div>
             <Input
-              className="min-h-11 md:min-h-9"
               defaultValue={s.label}
               onBlur={(e) => e.target.value !== s.label && update(s, { label: e.target.value })}
             />
@@ -424,7 +408,6 @@ function PipelineTab() {
           <div>
             <Label className="text-xs">Cooldown s</Label>
             <Input
-              className="min-h-11 md:min-h-9"
               type="number"
               min={0}
               defaultValue={s.cooldown_seconds}
@@ -437,7 +420,6 @@ function PipelineTab() {
           <div>
             <Label className="text-xs">Default min</Label>
             <Input
-              className="min-h-11 md:min-h-9"
               type="number"
               min={0}
               defaultValue={s.default_duration_minutes}
@@ -455,8 +437,8 @@ function PipelineTab() {
 
 function Toggle({ label, on, set }: { label: string; on: boolean; set: (v: boolean) => void }) {
   return (
-    <label className="flex min-h-11 items-center gap-2">
-      <Switch checked={on} onCheckedChange={set} /> {label}
+    <label className="flex items-center gap-1.5">
+      <Switch checked={on} onCheckedChange={set} className="scale-75" /> {label}
     </label>
   );
 }
@@ -751,13 +733,12 @@ function BaysTab() {
           {bays.map((b) => (
             <div
               key={b.id}
-              className="flex min-h-12 items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm"
+              className="flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm"
             >
               <span className="flex-1">{b.name}</span>
               <span className="label-caps">{b.bay_type}</span>
               <button
                 aria-label={`Delete ${b.name}`}
-                className="grid h-11 w-11 shrink-0 place-items-center"
                 onClick={async () => {
                   const { error } = await supabase.from("bays").delete().eq("id", b.id);
                   if (error) return err(error);
@@ -770,7 +751,7 @@ function BaysTab() {
           ))}
         </div>
         <form
-          className="mt-3 grid grid-cols-2 gap-2 sm:flex"
+          className="mt-3 flex gap-2"
           onSubmit={async (e) => {
             e.preventDefault();
             const { error } = await supabase.from("bays").insert({
@@ -787,12 +768,11 @@ function BaysTab() {
           <Input
             required
             placeholder="New bay name"
-            className="col-span-2 min-h-11 sm:col-span-1"
             value={bayName}
             onChange={(e) => setBayName(e.target.value)}
           />
           <Select value={bayType} onValueChange={setBayType}>
-            <SelectTrigger className="min-h-11 md:h-9 md:min-h-0 sm:w-32">
+            <SelectTrigger className="w-32">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -803,7 +783,7 @@ function BaysTab() {
               ))}
             </SelectContent>
           </Select>
-          <Button type="submit" className="min-h-11 md:min-h-9">Add</Button>
+          <Button type="submit">Add</Button>
         </form>
       </section>
       <section>
@@ -812,7 +792,7 @@ function BaysTab() {
           {vendors.map((v) => (
             <div
               key={v.id}
-              className="flex min-h-12 items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm"
+              className="flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm"
             >
               <span className="flex-1">{v.name}</span>
               <Switch
@@ -831,7 +811,7 @@ function BaysTab() {
           ))}
         </div>
         <form
-          className="mt-3 grid grid-cols-1 gap-2 sm:flex"
+          className="mt-3 flex gap-2"
           onSubmit={async (e) => {
             e.preventDefault();
             const { error } = await supabase
@@ -845,11 +825,10 @@ function BaysTab() {
           <Input
             required
             placeholder="Vendor name"
-            className="min-h-11 md:min-h-9"
             value={vendorName}
             onChange={(e) => setVendorName(e.target.value)}
           />
-          <Button type="submit" className="min-h-11 md:min-h-9">Add</Button>
+          <Button type="submit">Add</Button>
         </form>
       </section>
     </div>

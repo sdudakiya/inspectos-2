@@ -28,8 +28,6 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useAuth } from "@/lib/auth-context";
 import { ROLE_LABELS } from "@/lib/permissions";
 import { useBoardRealtime } from "@/lib/shop-data";
