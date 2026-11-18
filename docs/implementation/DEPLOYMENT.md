@@ -10,6 +10,8 @@ Set real public Supabase values from `.env.example` before building. `VITE_` val
 
 ## Hostinger + Lovable Cloud
 
+If Lovable implements the bridge as a hosted API route instead of an Edge Function, publish that Lovable app to activate the route. Set Hostinger's server-only `HOSTINGER_BACKEND_URL` to its full endpoint, for example `https://shopos-digital-storefront.lovable.app/api/public/customer-portal`. Keep `SUPABASE_URL` pointing to the database project; do not replace it with the Lovable app URL. The route must accept the same POST `{ action, data }` contract, `x-backend-secret`, and staff Authorization header. Without `HOSTINGER_BACKEND_URL`, the application uses the Edge Function URL below. A preview-only route is not sufficient for production. Hostinger remains the customer-facing site.
+
 Hostinger serves the Node application. The `customer-portal` Edge Function runs privileged portal reads, approval, document uploads, staff invitations, and WhatsApp link-opening records inside Lovable Cloud. Hostinger does not need the managed database's admin key. Customer tokens are still checked by the database, and staff actions verify the user's JWT and shop permissions inside Cloud.
 
 1. Generate a random shared secret locally, for example with `openssl rand -hex 32`. Keep the value private and do not commit it.

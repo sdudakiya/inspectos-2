@@ -20,6 +20,13 @@ if (mode === "build") {
   const bridgeSecret = process.env.HOSTINGER_BACKEND_SECRET;
   if (bridgeSecret && bridgeSecret.length < 32)
     failures.push("HOSTINGER_BACKEND_SECRET must contain at least 32 characters");
+  if (process.env.HOSTINGER_BACKEND_URL) {
+    try {
+      if (new URL(process.env.HOSTINGER_BACKEND_URL).protocol !== "https:") throw new Error();
+    } catch {
+      failures.push("HOSTINGER_BACKEND_URL must be a valid HTTPS URL");
+    }
+  }
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.SUPABASE_SECRET_KEY ?? "";
   if (
     !process.env.HOSTINGER_BACKEND_SECRET &&

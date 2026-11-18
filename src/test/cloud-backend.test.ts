@@ -5,6 +5,7 @@ const fetchMock = vi.fn();
 beforeEach(() => {
   vi.stubEnv("SUPABASE_URL", "https://cloud.invalid/");
   vi.stubEnv("HOSTINGER_BACKEND_SECRET", "x".repeat(64));
+  vi.stubEnv("HOSTINGER_BACKEND_URL", undefined);
   vi.stubGlobal("fetch", fetchMock);
   fetchMock.mockReset();
 });
@@ -13,6 +14,26 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 describe("managed backend transport", () => {
+  it("calls the configured Lovable hosted API route without appending an Edge Function path", async () => {
+    const endpoint = "https://shopos-digital-storefront.lovable.app/api/public/customer-portal";
+    vi.stubEnv("HOSTINGER_BACKEND_URL", endpoint);
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ ok: true }) });
+    await callCloudPortal("read", { token: "a".repeat(43) }, new Request("https://app.invalid"));
+    expect(fetchMock).toHaveBeenCalledWith(
+      endpoint,
+      expect.objectContaining({
+        redirect: "error",
+        headers: expect.objectContaining({ "x-backend-secret": "x".repeat(64) }),
+      }),
+    );
+  });
+  it("rejects insecure endpoints before sending the shared secret", async () => {
+    vi.stubEnv("HOSTINGER_BACKEND_URL", "http://cloud.invalid/api/public/customer-portal");
+    await expect(callCloudPortal("read", {}, new Request("https://app.invalid"))).rejects.toThrow(
+      "HTTPS",
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
   it("forwards the staff JWT but not cookies or arbitrary caller headers", async () => {
     fetchMock.mockResolvedValue({ ok: true, json: async () => ({ ok: true }) });
     await callCloudPortal(

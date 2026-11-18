@@ -10,8 +10,13 @@ export async function callCloudPortal(
     throw new Error(
       "Managed backend requires SUPABASE_URL and HOSTINGER_BACKEND_SECRET (at least 32 characters)",
     );
-  const response = await fetch(`${base.replace(/\/$/, "")}/functions/v1/customer-portal`, {
+  const endpoint =
+    process.env.HOSTINGER_BACKEND_URL ?? `${base.replace(/\/$/, "")}/functions/v1/customer-portal`;
+  if (new URL(endpoint).protocol !== "https:")
+    throw new Error("Managed backend endpoint must use HTTPS");
+  const response = await fetch(endpoint, {
     method: "POST",
+    redirect: "error",
     headers: {
       "content-type": "application/json",
       ...(request.headers.get("authorization")
