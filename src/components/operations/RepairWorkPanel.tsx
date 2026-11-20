@@ -8,6 +8,7 @@ import { ActionButton, Field, Panel, inputClass } from "./ActionForm";
 export function RepairWorkPanel({ order }: { order: BoardOrder }) {
   const { me, can } = useAuth();
   const tasks = useQuery(operationsQuery("work_tasks", me?.shop?.id, order.id!));
+  const inspections = useQuery(operationsQuery("dvi_inspections", me?.shop?.id, order.id!));
   const labor = useQuery(operationsQuery("labor_entries", me?.shop?.id, order.id!));
   const [laborNote, setLaborNote] = useState("");
   const [note, setNote] = useState("");
@@ -17,7 +18,18 @@ export function RepairWorkPanel({ order }: { order: BoardOrder }) {
   const editable =
     can("dvi.edit") && (can("ro.assign_bay") || order.assigned_technician_id === me?.userId);
   const running = labor.data?.find((entry) => entry.user_id === me?.userId && !entry.stopped_at);
-  if (tasks.isError || labor.isError)
+  const inspection = inspections.data?.reduce<
+    NonNullable<typeof inspections.data>[number] | undefined
+  >(
+    (latest, candidate) => (!latest || candidate.version > latest.version ? candidate : latest),
+    undefined,
+  );
+  const canStart =
+    !tasks.isPending &&
+    !inspections.isPending &&
+    !!inspection?.advisor_acknowledged_at &&
+    !!tasks.data?.some((task) => task.state !== "superseded");
+  if (tasks.isError || labor.isError || inspections.isError)
     return (
       <p role="alert">
         Could not load repair work.{" "}
@@ -26,6 +38,7 @@ export function RepairWorkPanel({ order }: { order: BoardOrder }) {
           onClick={() => {
             void tasks.refetch();
             void labor.refetch();
+            void inspections.refetch();
           }}
         >
           Retry
@@ -66,7 +79,7 @@ export function RepairWorkPanel({ order }: { order: BoardOrder }) {
                 action={running ? "clock_stop" : "clock_start"}
                 orderId={order.id}
                 data={{ note: laborNote }}
-                disabled={!!order.is_archived}
+                disabled={!!order.is_archived || (!running && !canStart)}
               >
                 {running ? "Stop labor clock" : "Start labor clock"}
               </ActionButton>
@@ -100,6 +113,17 @@ export function RepairWorkPanel({ order }: { order: BoardOrder }) {
           </ul>
         </Panel>
       )}
+      {editable && !canStart && !running && !inspections.isPending && !tasks.isPending && (
+        <p className="text-sm text-muted-foreground">
+          {!inspection?.sent_at
+            ? "Finish the inspection and ask the advisor to publish the estimate before starting labor."
+            : !inspection.customer_authorized_at
+              ? "Waiting for the customer to respond to the estimate."
+              : !inspection.advisor_acknowledged_at
+                ? "Ask the service advisor to acknowledge the customer decisions before starting labor."
+                : "The current estimate has no approved repair work."}
+        </p>
+      )}
       {can("qc.signoff") && (
         <Panel
           title="Quality control"
@@ -121,6 +145,11 @@ export function RepairWorkPanel({ order }: { order: BoardOrder }) {
             />{" "}
             Road test / operational checks completed
           </label>
+          {order.qc_status === "failed" && (
+            <p role="status" className="rounded-md border border-warning/40 p-3 text-sm">
+              QC failed. Use Return for rework on the affected completed task above, then repeat QC.
+            </p>
+          )}
           <Field label="Outcome">
             <select
               className={inputClass}
@@ -128,7 +157,7 @@ export function RepairWorkPanel({ order }: { order: BoardOrder }) {
               onChange={(e) => setPassed(e.target.value === "true")}
             >
               <option value="true">Pass</option>
-              <option value="false">Fail — return for correction</option>
+              <option value="false">Fail — record outcome</option>
             </select>
           </Field>
           <Field label="QC findings">

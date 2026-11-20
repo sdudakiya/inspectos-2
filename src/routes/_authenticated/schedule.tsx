@@ -18,6 +18,8 @@ import {
   Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { QuickAddDialog } from "@/components/board/QuickAddDialog";
+import { appointmentCheckIn } from "@/lib/checkin-validation";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/schedule")({
@@ -73,6 +75,7 @@ const QUICK_PROMISED_PRESETS = [
 ];
 
 function Schedule() {
+  const [checkIn, setCheckIn] = useState<Row<"appointments"> | null>(null);
   const { me, can } = useAuth();
   const appointments = useQuery(operationsQuery("appointments", me?.shop?.id));
   const orders = useQuery(boardQuery);
@@ -467,7 +470,7 @@ function Schedule() {
 
             {/* Start Time Field */}
             <div className="space-y-1.5">
-              <Field label="Drop-off / Arrival Time">
+              <Field label={kind === "service" ? "Arrival time" : "Pickup slot starts"}>
                 <input
                   className={cn(inputClass, isPast && "border-warning/60 focus:ring-warning")}
                   type="datetime-local"
@@ -487,7 +490,7 @@ function Schedule() {
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-foreground/90">
-                  Promised Ready / Pick-up Date
+                  {kind === "service" ? "Promised pickup" : "Pickup slot ends"}
                 </span>
                 {!isNaN(durationMs) && durationMs > 0 && (
                   <span className="text-[11px] font-mono text-primary flex items-center gap-1 font-semibold">
@@ -631,9 +634,17 @@ function Schedule() {
               appointment={a}
               editable={can("ro.create")}
               bays={bays.data ?? []}
+              onCheckIn={() => setCheckIn(a)}
             />
           ))}
         </div>
+      )}
+      {checkIn && (
+        <QuickAddDialog
+          open
+          initialData={appointmentCheckIn(checkIn)}
+          onClose={() => setCheckIn(null)}
+        />
       )}
     </div>
   );
@@ -643,21 +654,29 @@ function AppointmentCard({
   appointment: a,
   editable,
   bays,
+  onCheckIn,
 }: {
   appointment: Row<"appointments">;
   editable: boolean;
   bays: Bay[];
+  onCheckIn: () => void;
 }) {
   const [reschedule, setReschedule] = useState(false);
+  const [closeReason, setCloseReason] = useState<string | null>(null);
+  const arrivedForService = a.kind === "service" && a.state === "arrived" && !a.repair_order_id;
   const [starts, setStarts] = useState(localInput(new Date(a.starts_at)));
   const [ends, setEnds] = useState(localInput(new Date(a.promised_pickup_at ?? a.ends_at)));
 
   const bayName = bays.find((b) => b.id === a.bay_id)?.name;
-  const startTime = new Date(a.starts_at).toLocaleTimeString([], {
+  const slotStart = new Date(a.starts_at);
+  const slotEnd = new Date(a.ends_at);
+  const startTime = slotStart.toLocaleTimeString([], {
     hour: "2-digit",
     minute: "2-digit",
   });
-  const endTime = new Date(a.promised_pickup_at ?? a.ends_at).toLocaleTimeString([], {
+  const endTime = slotEnd.toLocaleString([], {
+    month: slotStart.toDateString() === slotEnd.toDateString() ? undefined : "short",
+    day: slotStart.toDateString() === slotEnd.toDateString() ? undefined : "numeric",
     hour: "2-digit",
     minute: "2-digit",
   });
@@ -718,9 +737,21 @@ function AppointmentCard({
           <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
             <span className="flex items-center gap-1 font-mono">
               <Clock className="h-3.5 w-3.5 text-primary" />
-              {startTime} – {endTime}
+              {a.kind === "service" ? "Arrival slot" : "Pickup slot"} · {startTime} – {endTime}
             </span>
 
+            {a.promised_pickup_at && (
+              <span>
+                Promised pickup ·{" "}
+                {new Date(a.promised_pickup_at).toLocaleString([], {
+                  weekday: "short",
+                  month: "short",
+                  day: "numeric",
+                  hour: "numeric",
+                  minute: "2-digit",
+                })}
+              </span>
+            )}
             {bayName && (
               <span className="flex items-center gap-1 font-medium">
                 <MapPin className="h-3.5 w-3.5 text-secondary" />
@@ -740,9 +771,21 @@ function AppointmentCard({
         {/* State Transition Action Buttons */}
         {editable && ["booked", "arrived"].includes(a.state) && (
           <div className="flex flex-wrap items-center gap-1.5 pt-2 sm:pt-0">
+            {arrivedForService && (
+              <>
+                <Button size="sm" onClick={onCheckIn}>
+                  Check in
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => setCloseReason("")}>
+                  Close without service
+                </Button>
+              </>
+            )}
             {(a.state === "booked"
               ? ["arrived", "no_show", "cancelled"]
-              : ["completed", "cancelled"]
+              : arrivedForService
+                ? []
+                : ["completed", "cancelled"]
             ).map((state) => (
               <ActionButton
                 key={state}
@@ -771,11 +814,37 @@ function AppointmentCard({
         </p>
       )}
 
+      {editable && arrivedForService && closeReason !== null && (
+        <div className="space-y-2">
+          <Field label="Reason for closing without service">
+            <input
+              className={inputClass}
+              value={closeReason}
+              maxLength={1000}
+              onChange={(e) => setCloseReason(e.target.value)}
+            />
+          </Field>
+          <div className="flex gap-2">
+            <Button size="sm" variant="ghost" onClick={() => setCloseReason(null)}>
+              Keep arrival open
+            </Button>
+            <ActionButton
+              action="appointment_state"
+              data={{ id: a.id, state: "cancelled", reason: closeReason }}
+              disabled={closeReason.trim().length < 3}
+              onDone={() => setCloseReason(null)}
+            >
+              Confirm close without service
+            </ActionButton>
+          </div>
+        </div>
+      )}
+
       {/* Reschedule Inline Form */}
       {reschedule && (
         <div className="grid gap-3 sm:grid-cols-2 rounded-xl border border-primary/30 bg-card/60 p-3.5 animate-slide-down">
           <div className="space-y-1">
-            <Field label="New Drop-off Time">
+            <Field label={a.kind === "service" ? "Arrival time" : "Pickup slot starts"}>
               <input
                 className={inputClass}
                 type="datetime-local"
@@ -794,7 +863,7 @@ function AppointmentCard({
           <div className="space-y-1">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-foreground/90">
-                New Promised Pick-up Date
+                {a.kind === "service" ? "Promised pickup" : "Pickup slot ends"}
               </span>
               {!isNaN(durationMs) && durationMs > 0 && (
                 <span className="text-[11px] font-mono text-primary flex items-center gap-1">

@@ -51,6 +51,9 @@ import { cn } from "@/lib/utils";
 import { inviteStaff, updateProfile } from "@/api/shop.functions";
 
 export const Route = createFileRoute("/_authenticated/settings")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    section: search.section === "shop" ? ("shop" as const) : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "Shop settings — ClaritAuto" },
@@ -74,6 +77,7 @@ const err = (e: unknown) => toast.error(parseAppError(e).message);
 
 function Settings() {
   const { can } = useAuth();
+  const { section } = Route.useSearch();
   return (
     <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6 pb-20 animate-fade-in">
       <div>
@@ -87,7 +91,11 @@ function Settings() {
         </p>
       </div>
 
-      <Tabs defaultValue={can("settings.shop") ? "shop" : "profile"} className="space-y-6">
+      <Tabs
+        key={section}
+        defaultValue={can("settings.shop") ? "shop" : "profile"}
+        className="space-y-6"
+      >
         <div className="overflow-x-auto pb-1 scrollbar-none">
           <TabsList className="h-auto gap-1 rounded-2xl border border-border/60 bg-card/40 p-1.5 w-max min-w-full sm:min-w-0">
             <TabsTrigger
@@ -417,6 +425,14 @@ function AppearanceTab() {
   );
 }
 
+const regionalDefaults: Record<string, { currency: string; locale: string; timezone?: string }> = {
+  IN: { currency: "INR", locale: "en-IN", timezone: "Asia/Kolkata" },
+  US: { currency: "USD", locale: "en-US" },
+  GB: { currency: "GBP", locale: "en-GB", timezone: "Europe/London" },
+  CA: { currency: "CAD", locale: "en-CA" },
+  AU: { currency: "AUD", locale: "en-AU" },
+};
+
 function ShopTab() {
   const { me, refresh } = useAuth();
   const [name, setName] = useState("");
@@ -427,6 +443,13 @@ function ShopTab() {
   const [locale, setLocale] = useState("");
   const [distance, setDistance] = useState("");
   const currencies = Intl.supportedValuesOf("currency");
+  const [attempted, setAttempted] = useState(false);
+  const missing = (value: string, label: string) =>
+    attempted && !value.trim() ? (
+      <span role="alert" className="text-xs text-destructive">
+        {label} is required.
+      </span>
+    ) : null;
   const countryNames = new Intl.DisplayNames(undefined, { type: "region" });
   const [flags, setFlags] = useState<Record<string, unknown>>({});
   useEffect(() => {
@@ -442,6 +465,7 @@ function ShopTab() {
   }, [me?.shop]);
 
   async function save() {
+    setAttempted(true);
     if (!name.trim() || name.trim() === "My Repair Shop")
       return toast.error("Enter your shop's name");
     if (
@@ -518,7 +542,26 @@ function ShopTab() {
           aria-label="Shop country"
           className="block w-full rounded border bg-background p-2"
           value={country}
-          onChange={(e) => setCountry(e.target.value)}
+          onChange={(e) => {
+            const nextCountry = e.target.value;
+            const previous = regionalDefaults[country];
+            const next = regionalDefaults[nextCountry];
+            const suggestedDistance = (code: string) =>
+              code === "US" || code === "GB" ? "mi" : "km";
+            setCountry(nextCountry);
+            if (!me?.shop?.setup_completed_at && nextCountry) {
+              if (!currency || currency === previous?.currency) setCurrency(next?.currency ?? "");
+              if (!locale || locale === previous?.locale)
+                setLocale(
+                  next?.locale ??
+                    new Intl.Locale(navigator.language, { region: nextCountry }).baseName,
+                );
+              if (!distance || (country && distance === suggestedDistance(country)))
+                setDistance(suggestedDistance(nextCountry));
+              if (!tz || tz === previous?.timezone)
+                setTz(next?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone);
+            }
+          }}
         >
           <option value="">Choose your country</option>
           {getCountries().map((code) => (
@@ -527,6 +570,7 @@ function ShopTab() {
             </option>
           ))}
         </select>
+        {missing(country, "Country")}
       </label>
       <label className="block space-y-1 text-sm">
         <span>Currency</span>
@@ -543,6 +587,7 @@ function ShopTab() {
             </option>
           ))}
         </select>
+        {missing(currency, "Currency")}
       </label>
       <label className="block space-y-1 text-sm">
         <span>Number and date locale</span>
@@ -551,6 +596,7 @@ function ShopTab() {
           onChange={(e) => setLocale(e.target.value)}
           placeholder="For example, en-IN or en-GB"
         />
+        {missing(locale, "Number and date locale")}
       </label>
       <label className="block space-y-1 text-sm">
         <span>Distance unit</span>
@@ -564,6 +610,7 @@ function ShopTab() {
           <option value="km">Kilometres</option>
           <option value="mi">Miles</option>
         </select>
+        {missing(distance, "Distance unit")}
       </label>
       <div>
         <Label htmlFor="sn">Shop name</Label>
@@ -575,7 +622,19 @@ function ShopTab() {
       </div>
       <div>
         <Label htmlFor="tz">Time zone</Label>
-        <Input id="tz" value={tz} onChange={(e) => setTz(e.target.value)} />
+        <Input
+          id="tz"
+          value={tz}
+          onChange={(e) => setTz(e.target.value)}
+          list="shop-timezones"
+          placeholder="For example, Asia/Kolkata"
+        />
+        <datalist id="shop-timezones">
+          {Intl.supportedValuesOf("timeZone").map((zone) => (
+            <option key={zone} value={zone} />
+          ))}
+        </datalist>
+        {missing(tz, "Time zone")}
       </div>
       <label className="flex items-center justify-between rounded-md border p-3 text-sm">
         <span>Require approved inspection before entering inspection-gated statuses</span>
@@ -636,6 +695,7 @@ function PipelineTab() {
   const statusesResult = useQuery(statusesQuery);
   const { data: statuses = [] } = statusesResult;
   const qc = useQueryClient();
+  const [pending, setPending] = useState(0);
   if (statusesResult.isError) {
     return (
       <div
@@ -650,15 +710,27 @@ function PipelineTab() {
     );
   }
   async function update(s: Status, patch: Partial<Status>) {
-    const { error } = await supabase.from("status_pipelines").update(patch).eq("id", s.id);
-    if (error) return err(error);
-    qc.invalidateQueries({ queryKey: ["statuses"] });
+    setPending((count) => count + 1);
+    try {
+      const { error } = await supabase.from("status_pipelines").update(patch).eq("id", s.id);
+      if (error) return err(error);
+      await qc.invalidateQueries({ queryKey: ["statuses"] });
+      toast.success(`${patch.label ?? s.label} settings saved`);
+    } finally {
+      setPending((count) => count - 1);
+    }
   }
   return (
     <div className="space-y-2">
       <p className="mb-3 text-sm text-muted-foreground">
-        Rules apply when an order moves <i>into</i> the status.
+        Rules apply when an order moves <i>into</i> the status. Changes save when you leave the
+        field.
       </p>
+      {pending > 0 && (
+        <p role="status" className="text-sm">
+          Saving pipeline changes…
+        </p>
+      )}
       {statuses.map((s) => (
         <div
           key={s.id}
@@ -749,8 +821,11 @@ function DviTemplatesTab() {
   const [title, setTitle] = useState("");
   const [categories, setCategories] = useState<EditableCategory[]>([]);
   const [isDefault, setIsDefault] = useState(false);
+  const [draft, setDraft] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
+    if (draft || saving) return;
     if (!templates.length) {
       setSelectedId("");
       return;
@@ -759,11 +834,12 @@ function DviTemplatesTab() {
       const preferred = templates.find((tpl) => tpl.is_default) ?? templates[0];
       setSelectedId(preferred!.id);
     }
-  }, [selectedId, templates]);
+  }, [draft, saving, selectedId, templates]);
 
   const selected = templates.find((tpl) => tpl.id === selectedId) ?? null;
 
   useEffect(() => {
+    if (draft || saving) return;
     if (!selected) {
       setTitle("");
       setCategories([]);
@@ -773,29 +849,17 @@ function DviTemplatesTab() {
     setTitle(selected.title);
     setCategories(normalizeDviCategories(selected.categories, { mergeByName: false }));
     setIsDefault(selected.is_default);
-  }, [selected]);
+  }, [draft, saving, selected]);
 
-  async function createTemplate() {
-    if (!shopId) return;
-    const initialCategories: EditableCategory[] = [{ name: "General", items: ["Visual check"] }];
-    const { data, error } = await supabase
-      .from("dvi_templates")
-      .insert({
-        shop_id: shopId,
-        title: "New inspection template",
-        categories: initialCategories,
-        is_default: templates.length === 0,
-      })
-      .select("id")
-      .single();
-    if (error) return err(error);
-    await qc.invalidateQueries({ queryKey: ["dvi-templates"] });
-    if (data?.id) setSelectedId(data.id);
-    toast.success("Template created");
+  function createTemplate() {
+    setDraft(true);
+    setTitle("");
+    setCategories([{ name: "", items: [""] }]);
+    setIsDefault(!templates.some((template) => template.is_default));
   }
 
   async function saveTemplate() {
-    if (!selected || !shopId) return;
+    if ((!draft && !selected) || !shopId || saving) return;
     const nextCategories = categories
       .map((cat) => ({
         name: cat.name.trim(),
@@ -806,21 +870,22 @@ function DviTemplatesTab() {
     if (!nextCategories.length) {
       return toast.error("Add at least one category with at least one item");
     }
-    if (isDefault) {
-      const { error: defaultErr } = await supabase
-        .from("dvi_templates")
-        .update({ is_default: false })
-        .eq("shop_id", shopId)
-        .neq("id", selected.id);
-      if (defaultErr) return err(defaultErr);
+    setSaving(true);
+    try {
+      const { data: id, error } = await supabase.rpc("save_inspection_template", {
+        p_template: draft ? undefined : selected!.id,
+        p_title: title.trim(),
+        p_categories: nextCategories,
+        p_default: isDefault,
+      });
+      if (error) return err(error);
+      await qc.invalidateQueries({ queryKey: ["dvi-templates"] });
+      setSelectedId(id);
+      setDraft(false);
+      toast.success("Template saved");
+    } finally {
+      setSaving(false);
     }
-    const { error } = await supabase
-      .from("dvi_templates")
-      .update({ title: title.trim(), categories: nextCategories, is_default: isDefault })
-      .eq("id", selected.id);
-    if (error) return err(error);
-    await qc.invalidateQueries({ queryKey: ["dvi-templates"] });
-    toast.success("Template saved");
   }
 
   async function removeTemplate() {
@@ -869,14 +934,23 @@ function DviTemplatesTab() {
       </p>
       <div className="grid gap-4 md:grid-cols-[16rem_1fr]">
         <div className="space-y-2">
-          <Button onClick={createTemplate} className="w-full" variant="secondary">
+          <Button
+            onClick={createTemplate}
+            disabled={!templatesResult.isSuccess || saving}
+            className="w-full"
+            variant="secondary"
+          >
             New template
           </Button>
           {templates.map((tpl) => (
             <button
               key={tpl.id}
-              onClick={() => setSelectedId(tpl.id)}
-              className={`w-full rounded-md border px-3 py-2 text-left text-sm ${selectedId === tpl.id ? "border-primary bg-primary/10" : "bg-card"}`}
+              disabled={saving}
+              onClick={() => {
+                setSelectedId(tpl.id);
+                setDraft(false);
+              }}
+              className={`w-full rounded-md border px-3 py-2 text-left text-sm ${!draft && selectedId === tpl.id ? "border-primary bg-primary/10" : "bg-card"}`}
             >
               <div className="font-medium">{tpl.title}</div>
               {tpl.is_default && <div className="label-caps mt-1">default</div>}
@@ -884,8 +958,8 @@ function DviTemplatesTab() {
           ))}
         </div>
 
-        {selected ? (
-          <div className="space-y-4 rounded-lg border p-4">
+        {selected || draft ? (
+          <fieldset disabled={saving} className="min-w-0 space-y-4 rounded-lg border p-4">
             <div>
               <Label htmlFor="dvi-title">Template name</Label>
               <Input
@@ -976,12 +1050,18 @@ function DviTemplatesTab() {
               >
                 Add category
               </Button>
-              <Button onClick={saveTemplate}>Save template</Button>
-              <Button variant="destructive" onClick={removeTemplate}>
-                Delete template
-              </Button>
+              <Button onClick={saveTemplate}>{saving ? "Saving…" : "Save template"}</Button>
+              {draft ? (
+                <Button variant="ghost" onClick={() => setDraft(false)}>
+                  Cancel draft
+                </Button>
+              ) : (
+                <Button variant="destructive" onClick={removeTemplate}>
+                  Delete template
+                </Button>
+              )}
             </div>
-          </div>
+          </fieldset>
         ) : (
           <div className="rounded-md border border-dashed p-6 text-sm text-muted-foreground">
             Create a template to configure shop DVI items.

@@ -31,11 +31,15 @@ export function ActionButton({
       size="sm"
       variant="secondary"
       disabled={busy || disabled}
-      className={cn("h-8 rounded-xl border border-border/50 text-xs font-semibold shadow-xs transition-all active:scale-95", className)}
+      className={cn(
+        "h-8 rounded-xl border border-border/50 text-xs font-semibold shadow-xs transition-all active:scale-95",
+        className,
+      )}
       onClick={async () => {
         setBusy(true);
         try {
           await operate(action, orderId, data);
+          onDone?.();
           await Promise.all([
             qc.invalidateQueries({ queryKey: ["operations"] }),
             qc.invalidateQueries({ queryKey: ["board"] }),
@@ -47,7 +51,6 @@ export function ActionButton({
             qc.invalidateQueries({ queryKey: ["vendors"] }),
           ]);
           toast.success("Saved");
-          onDone?.();
         } catch (error) {
           toast.error((error as Error).message);
         } finally {
@@ -88,10 +91,17 @@ export function Panel({
   className?: string;
 }) {
   return (
-    <section className={cn("space-y-4 rounded-2xl border border-border/60 glass p-5 shadow-glass", className)}>
+    <section
+      className={cn(
+        "space-y-4 rounded-2xl border border-border/60 glass p-5 shadow-glass",
+        className,
+      )}
+    >
       <div>
         <h2 className="font-display text-lg font-bold text-foreground">{title}</h2>
-        {description && <p className="mt-1 text-xs text-muted-foreground leading-relaxed">{description}</p>}
+        {description && (
+          <p className="mt-1 text-xs text-muted-foreground leading-relaxed">{description}</p>
+        )}
       </div>
       {children}
     </section>

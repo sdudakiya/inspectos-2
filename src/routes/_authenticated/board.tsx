@@ -18,7 +18,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { OrderCard } from "@/components/board/OrderCard";
 import { AppointmentCard } from "@/components/board/AppointmentCard";
 import { TransitionDialog } from "@/components/board/TransitionDialog";
-import { QuickAddDialog, type QuickAddInitialData } from "@/components/board/QuickAddDialog";
+import { QuickAddDialog } from "@/components/board/QuickAddDialog";
+import { appointmentCheckIn, type QuickAddInitialData } from "@/lib/checkin-validation";
 import { useAuth } from "@/lib/auth-context";
 import { operationsQuery, type Row } from "@/lib/operations";
 import { cn } from "@/lib/utils";
@@ -117,20 +118,8 @@ function Board() {
     });
   }, [appointments, search, wait]);
 
-  const handleCheckInAppointment = (a: Row<"appointments">) => {
-    const parts = a.title.trim().split(/\s+/);
-    const firstName = parts[0] ?? "";
-    const lastName = parts.slice(1).join(" ") ?? "";
-
-    setQuickAddInitial({
-      appointmentId: a.id,
-      firstName,
-      lastName,
-      phone: a.phone,
-      concern: a.note ?? `Appointment: ${a.title}`,
-      bayId: a.bay_id ?? undefined,
-      promisedDate: a.promised_pickup_at ?? undefined,
-    });
+  const handleCheckInAppointment = (appointment: Row<"appointments">) => {
+    setQuickAddInitial(appointmentCheckIn(appointment));
     setAdding(true);
   };
 

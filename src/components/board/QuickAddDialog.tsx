@@ -1,3 +1,4 @@
+import { activeVehicleOrderQuery } from "@/lib/shop-data";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -26,7 +27,11 @@ import { supabase } from "@/integrations/supabase/client";
 import type { CountryCode } from "libphonenumber-js";
 import { toE164 } from "@/lib/phone";
 import { parseAppError } from "@/lib/errors";
-import { validateCheckin, type CheckinFields } from "@/lib/checkin-validation";
+import {
+  validateCheckin,
+  type CheckinFields,
+  type QuickAddInitialData,
+} from "@/lib/checkin-validation";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth-context";
 import { quickAddOrder } from "@/api/shop.functions";
@@ -111,16 +116,6 @@ function getPresetDatetime(
   }
   return "";
 }
-
-export type QuickAddInitialData = {
-  appointmentId?: string;
-  firstName?: string;
-  lastName?: string;
-  phone?: string;
-  concern?: string;
-  bayId?: string;
-  promisedDate?: string;
-};
 
 function Field({
   id,
@@ -358,30 +353,10 @@ export function QuickAddDialog({
     },
   });
 
-  const [proceedAnyway, setProceedAnyway] = useState(false);
-  useEffect(() => {
-    setProceedAnyway(false);
-  }, [vehicleId]);
-  const { data: activeRo } = useQuery({
-    queryKey: ["vehicle-active-ro", shopId, vehicleId],
-    enabled: open && !!shopId && vehicleId !== "new",
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("repair_orders")
-        .select("id, ro_number, status_pipelines!inner(label, is_terminal)")
-        .eq("shop_id", shopId!)
-        .eq("vehicle_id", vehicleId)
-        .eq("is_archived", false)
-        .eq("status_pipelines.is_terminal", false)
-        .order("created_at", { ascending: false })
-        .limit(1);
-      if (error) throw error;
-      const r = data?.[0] as unknown as
-        { id: string; ro_number: string; status_pipelines: { label: string } } | undefined;
-      return r ? { id: r.id, roNumber: r.ro_number, status: r.status_pipelines.label } : null;
-    },
-  });
-  const blockedByActive = !!activeRo && vehicleId !== "new" && !proceedAnyway;
+  const { data: activeRo } = useQuery(
+    activeVehicleOrderQuery(open ? shopId : undefined, vehicleId === "new" ? undefined : vehicleId),
+  );
+  const blockedByActive = !!activeRo && vehicleId !== "new";
 
   const errors = useMemo(
     () =>
@@ -673,14 +648,6 @@ export function QuickAddDialog({
                   >
                     Open RO #{activeRo.roNumber}
                   </Button>
-                  <label className="flex items-center gap-2">
-                    <Checkbox
-                      checked={proceedAnyway}
-                      onCheckedChange={(v) => setProceedAnyway(v === true)}
-                      aria-label="Open a second repair order anyway"
-                    />
-                    Open a second order anyway
-                  </label>
                 </div>
               </div>
             )}
@@ -746,7 +713,7 @@ export function QuickAddDialog({
             <div className="col-span-3 space-y-1.5 pt-1">
               <div className="flex flex-wrap items-center justify-between gap-1">
                 <Label htmlFor="qa-eta" className="font-semibold text-foreground">
-                  Promised Completion (Date & Time)
+                  Promised pickup
                 </Label>
                 {etaSummary && (
                   <span className="text-xs font-mono font-semibold text-primary">{etaSummary}</span>

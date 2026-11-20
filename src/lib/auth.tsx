@@ -43,8 +43,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [me, setMe] = useState<Me | null>(null);
   const [loading, setLoading] = useState(true);
+  const [passwordLinkUserId, setPasswordLinkUserId] = useState<string | null>(null);
 
   useEffect(() => {
+    const initialHash = new URLSearchParams(window.location.hash.slice(1));
+    let inviteRedirect =
+      window.location.pathname === "/reset-password" &&
+      initialHash.get("type") === "invite" &&
+      initialHash.has("access_token");
     let active = true;
     let currentUserId: string | null = null;
     const applySession = (nextSession: Session | null) => {
@@ -89,7 +95,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     };
     window.addEventListener("storage", branchChanged);
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
+      if (event === "PASSWORD_RECOVERY" || (event === "SIGNED_IN" && inviteRedirect)) {
+        setPasswordLinkUserId(s?.user.id ?? null);
+        inviteRedirect = false;
+      } else if (event === "SIGNED_OUT" || event === "USER_UPDATED") {
+        setPasswordLinkUserId(null);
+      }
       applySession(s);
     });
     supabase.auth
@@ -114,6 +126,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     session,
     me,
     loading,
+    passwordLink: !!session && session.user.id === passwordLinkUserId,
     can: (p) => canRole(me?.role, p),
     refresh: async () => setMe(await loadMe(session)),
     signOut: async () => {

@@ -141,20 +141,26 @@ try {
   console.log("PASS: concurrent appointments serialize on shop capacity");
   const [appointment] =
     await db`SELECT id FROM appointments WHERE shop_id=${shop} AND title='Concurrent visit'`;
-  const [identity] =
-    await db`SELECT customer_id,vehicle_id FROM repair_orders WHERE id=${fixture.order}`;
-  const checkIn = (client) =>
+  const [identity] = await db`SELECT customer_id FROM repair_orders WHERE id=${fixture.order}`;
+  const [{ id: vehicleId }] = await db`
+    INSERT INTO vehicles (shop_id, customer_id, year, make, model)
+    VALUES (${shop}, ${identity.customer_id}, 2021, 'Honda', 'Civic')
+    RETURNING id`;
+  const checkIn = (client, vehicle, appointmentId) =>
     client.begin(async (tx) => {
       await auth(tx);
       const input = {
-        appointmentId: appointment.id,
+        appointmentId,
         customer: { id: identity.customer_id },
-        vehicle: { id: identity.vehicle_id },
+        vehicle: { id: vehicle },
       };
       const [row] = await tx`SELECT quick_add_order(${tx.json(input)}::jsonb) AS id`;
       return row.id;
     });
-  const checkIns = await Promise.allSettled([checkIn(writer), checkIn(publisher)]);
+  const checkIns = await Promise.allSettled([
+    checkIn(writer, vehicleId, appointment.id),
+    checkIn(publisher, vehicleId, appointment.id),
+  ]);
   const linked = checkIns.filter((r) => r.status === "fulfilled");
   assert.equal(linked.length, 1);
   assert.equal(
@@ -165,6 +171,20 @@ try {
     await db`SELECT state,repair_order_id FROM appointments WHERE id=${appointment.id}`;
   assert.deepEqual(booking, { state: "completed", repair_order_id: linked[0].value });
   console.log("PASS: concurrent check-ins produce one linked repair order");
+  const [{ id: walkInVehicle }] = await db`
+    INSERT INTO vehicles (shop_id, customer_id, year, make, model)
+    VALUES (${shop}, ${identity.customer_id}, 2022, 'Toyota', 'Corolla')
+    RETURNING id`;
+  const walkIns = await Promise.allSettled([
+    checkIn(writer, walkInVehicle),
+    checkIn(publisher, walkInVehicle),
+  ]);
+  assert.equal(walkIns.filter((r) => r.status === "fulfilled").length, 1);
+  assert.equal(
+    walkIns.find((r) => r.status === "rejected")?.reason.message,
+    "VEHICLE_ALREADY_ACTIVE",
+  );
+  console.log("PASS: simultaneous walk-ins cannot open two orders for the same vehicle");
 } finally {
   await Promise.all([db.end(), writer.end(), publisher.end()]);
 }
