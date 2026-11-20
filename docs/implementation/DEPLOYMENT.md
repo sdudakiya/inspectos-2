@@ -76,3 +76,26 @@ Service links last 90 days; issuing another link preserves earlier links until r
 PDF export uses the browser's Print / Save PDF dialog. Itemized invoices and manual payment/refund records are supported; this application does not process payments. WhatsApp click-to-chat opens a prefilled message and requires the staff member to send it; a share action is not proof of delivery.
 
 If deployment fails, stop traffic and repair forward or restore a known compatible database/application pair using your verified backups. Do not restore permissive legacy grants as a workaround or delete protected evidence to make an older app work. Preserve Lovable history: do not force-push or rewrite published commits.
+
+## Dev rollout through migration 0020
+
+On staging, apply only migrations missing from the target, in order through
+`0020_safe_checkin.sql`. Run `verify-safe-checkin.sql` after 0020. The earlier
+0016 verifier is specific to that release and expects the older
+`operations_action` body. Deploy the matching frontend with 0020.
+
+Before production, use a synthetic customer with two vehicles. Book a service
+appointment with a pickup promise at least a day later, mark it Arrived, then
+check it in from the board against the older vehicle. Verify that the other
+vehicle's odometer is unchanged, the pickup promise is on the repair order,
+and intermediate appointment slots remain available. Try checking in the same
+appointment from two sessions and confirm one linked order. Walk that order
+through inspection review, an explicit approval and decline, typed signature
+and consent, advisor acknowledgment, repair, QC, and collection. Verify an
+owner can correct a separate untouched order and that a shared order cannot
+be reassigned.
+
+0020 converts legacy service bookings longer than 12 hours to a 30-minute
+arrival slot and preserves their previous end as the pickup promise. Review
+existing shorter bookings in Schedule if their end represented a pickup
+promise. Older data used the same field for both meanings.

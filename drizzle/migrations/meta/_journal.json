@@ -141,6 +141,13 @@
       "when": 1794995000000,
       "tag": "0019_customer_vehicle_deduplication",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1795018122311,
+      "tag": "0020_safe_checkin",
+      "breakpoints": true
     }
   ]
 }

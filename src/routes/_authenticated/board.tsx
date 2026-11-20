@@ -90,10 +90,12 @@ function Board() {
   const [quickAddInitial, setQuickAddInitial] = useState<QuickAddInitialData | null>(null);
 
   // Active appointments for the "Appointment Booked" column:
-  // Only show appointments that are booked and have not yet been checked in to a repair order
+  // Keep eligible arrivals on the board until an order is linked.
   const appointments = useMemo(() => {
     const list = appointmentsResult.data ?? [];
-    return list.filter((a) => a.state === "booked" && !a.repair_order_id);
+    return list.filter(
+      (a) => a.kind === "service" && ["booked", "arrived"].includes(a.state) && !a.repair_order_id,
+    );
   }, [appointmentsResult.data]);
 
   // Filter appointments according to user search and wait type
@@ -127,7 +129,7 @@ function Board() {
       phone: a.phone,
       concern: a.note ?? `Appointment: ${a.title}`,
       bayId: a.bay_id ?? undefined,
-      promisedDate: a.ends_at,
+      promisedDate: a.promised_pickup_at ?? undefined,
     });
     setAdding(true);
   };
@@ -238,7 +240,8 @@ function Board() {
             <div className="flex items-center gap-2 text-secondary">
               <Sparkles className="h-4 w-4 shrink-0" />
               <span className="font-semibold">
-                {inbox.data.count} customer decision{inbox.data.count === 1 ? "" : "s"} ready for review
+                {inbox.data.count} customer decision{inbox.data.count === 1 ? "" : "s"} ready for
+                review
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -381,6 +384,17 @@ function Board() {
                         bay={o.bay_id ? bayById.get(o.bay_id) : undefined}
                         onMove={setMoving}
                         canMove={can("ro.transition")}
+                        nextAction={
+                          s.status_code === "QUALITY_CONTROL"
+                            ? { label: "Open QC", tab: "work" }
+                            : s.status_code === "WAITING_PARTS"
+                              ? { label: "Open parts", tab: "parts" }
+                              : o.dvi_status === "sent"
+                                ? { label: "Awaiting customer approval", tab: "inspection" }
+                                : s.status_code === "DVI_INSPECTION"
+                                  ? { label: "Open inspection / advisor review", tab: "inspection" }
+                                  : undefined
+                        }
                       />
                     ))}
 

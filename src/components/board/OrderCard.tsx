@@ -25,11 +25,13 @@ export function OrderCard({
   bay,
   onMove,
   canMove,
+  nextAction,
 }: {
   order: BoardOrder;
   bay?: Bay | undefined;
   onMove: (o: BoardOrder) => void;
   canMove: boolean;
+  nextAction?: { label: string; tab: "inspection" | "parts" | "work" };
 }) {
   const now = useNow();
   const inStatus = order.status_updated_at
@@ -91,7 +93,8 @@ export function OrderCard({
             <span
               className={cn(
                 "inline-flex items-center rounded-md px-2 py-0.5 font-mono font-medium text-xs",
-                eta.tone === "late" && "bg-destructive/15 text-destructive border border-destructive/30",
+                eta.tone === "late" &&
+                  "bg-destructive/15 text-destructive border border-destructive/30",
                 eta.tone === "soon" && "bg-warning/15 text-warning border border-warning/30",
                 eta.tone === "ok" && "bg-muted/70 text-muted-foreground",
               )}
@@ -133,6 +136,17 @@ export function OrderCard({
       </Link>
 
       {/* Move action button - always visible on touch / accessible */}
+      {nextAction && (
+        <Link
+          to="/ro/$orderId"
+          params={{ orderId: order.id }}
+          search={{ tab: nextAction.tab }}
+          className="mt-2 inline-flex rounded-md px-2 py-1 text-xs font-medium text-primary hover:underline"
+        >
+          {nextAction.label}
+        </Link>
+      )}
+
       {canMove && (
         <Button
           variant="secondary"

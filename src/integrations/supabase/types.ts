@@ -38,6 +38,7 @@ export type Database = {
           state: string;
           note: string | null;
           created_at: string;
+          promised_pickup_at: string | null;
         };
         Insert: {
           id?: string;
@@ -52,6 +53,7 @@ export type Database = {
           state?: string;
           note?: string | null;
           created_at?: string;
+          promised_pickup_at?: string | null;
         };
         Update: {
           id?: string;
@@ -66,6 +68,7 @@ export type Database = {
           state?: string;
           note?: string | null;
           created_at?: string;
+          promised_pickup_at?: string | null;
         };
         Relationships: [
           {
@@ -1862,6 +1865,7 @@ export type Database = {
     Functions: {
       acknowledge_approval: { Args: { p_dvi: string }; Returns: undefined };
       archive_order: { Args: { p_order: string }; Returns: undefined };
+      assign_advisor: { Args: { p_order: string; p_advisor: string }; Returns: undefined };
       assign_bay: {
         Args: { p_order: string; p_bay: string; p_expected_version?: number };
         Returns: Json;
@@ -1888,6 +1892,16 @@ export type Database = {
           p_max_requests: number;
         };
         Returns: boolean;
+      };
+      correct_order_identity: {
+        Args: {
+          p_order: string;
+          p_customer: string;
+          p_vehicle: string;
+          p_reason: string;
+          p_expected_version: number;
+        };
+        Returns: undefined;
       };
       create_service_link: { Args: { p_order: string }; Returns: Json };
       current_shop_id: { Args: Record<PropertyKey, never>; Returns: string };
@@ -2024,6 +2038,10 @@ export type Database = {
           p_bay?: string;
         };
         Returns: Json;
+      };
+      update_profile_name: {
+        Args: { p_first_name: string; p_last_name?: string };
+        Returns: undefined;
       };
     };
     Enums: {

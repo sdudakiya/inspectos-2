@@ -1,3 +1,4 @@
+import { CorrectOrderIdentity } from "@/components/operations/CorrectOrderIdentity";
 import { RepairWorkPanel } from "@/components/operations/RepairWorkPanel";
 import { PartsPanel } from "@/components/operations/PartsPanel";
 import { CoordinationPanel } from "@/components/operations/CoordinationPanel";
@@ -60,7 +61,24 @@ import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/ro/$orderId")({
   validateSearch: (search) =>
-    z.object({ inspectionId: z.string().uuid().optional() }).parse(search),
+    z
+      .object({
+        inspectionId: z.string().uuid().optional(),
+        tab: z
+          .enum([
+            "inspection",
+            "work",
+            "parts",
+            "coordination",
+            "service",
+            "billing",
+            "documents",
+            "messages",
+            "history",
+          ])
+          .optional(),
+      })
+      .parse(search),
   head: () => ({
     meta: [
       { title: "Repair order — ClaritAuto" },
@@ -82,9 +100,9 @@ export const Route = createFileRoute("/_authenticated/ro/$orderId")({
 
 function OrderPage() {
   const { orderId } = Route.useParams();
-  const { inspectionId } = Route.useSearch();
+  const { inspectionId, tab: requestedTab } = Route.useSearch();
   const [pendingEdits, setPendingEdits] = useState(false);
-  const [tab, setTab] = useState("inspection");
+  const tab = requestedTab ?? "inspection";
 
   useBlocker({
     shouldBlockFn: () =>
@@ -194,7 +212,11 @@ function OrderPage() {
           <span>Back to Board</span>
         </Link>
         <span className="font-mono text-xs text-muted-foreground">
-          Updated {new Date(order.status_updated_at ?? order.created_at ?? Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+          Updated{" "}
+          {new Date(order.status_updated_at ?? order.created_at ?? Date.now()).toLocaleTimeString(
+            [],
+            { hour: "2-digit", minute: "2-digit" },
+          )}
         </span>
       </div>
 
@@ -336,10 +358,13 @@ function OrderPage() {
             onValueChange={async (v) => {
               const advisorId = v === "none" ? null : v;
               // 1. Try direct RPC first (SECURITY DEFINER, no serverless service-role secret needed)
-              const { error: rpcError } = await supabase.rpc("assign_advisor" as never, {
-                p_order: order.id!,
-                p_advisor: advisorId,
-              } as never);
+              const { error: rpcError } = await supabase.rpc(
+                "assign_advisor" as never,
+                {
+                  p_order: order.id!,
+                  p_advisor: advisorId,
+                } as never,
+              );
 
               if (rpcError) {
                 // 2. Fallback to server function
@@ -439,6 +464,12 @@ function OrderPage() {
       </div>
 
       {/* ── Sub-panels Tabs ── */}
+      {can("ro.reopen") && !order.is_archived && status?.status_code === "CHECKED_IN" && (
+        <div className="mt-4">
+          <CorrectOrderIdentity key={orderId} order={order} />
+        </div>
+      )}
+
       <Tabs
         value={tab}
         onValueChange={(value) => {
@@ -447,13 +478,22 @@ function OrderPage() {
             !confirm("Discard unsaved inspection changes or pending uploads and switch tabs?")
           )
             return;
-          setTab(value);
+          void navigate({
+            to: "/ro/$orderId",
+            params: { orderId },
+            search: { inspectionId, tab: value as typeof requestedTab },
+            replace: true,
+            resetScroll: false,
+          });
         }}
         className="mt-6"
       >
         <div className="overflow-x-auto pb-1 scrollbar-none">
           <TabsList className="h-auto gap-1 rounded-2xl border border-border/60 bg-card/40 p-1.5">
-            <TabsTrigger value="inspection" className="h-8 gap-1.5 rounded-xl px-3 text-xs font-semibold">
+            <TabsTrigger
+              value="inspection"
+              className="h-8 gap-1.5 rounded-xl px-3 text-xs font-semibold"
+            >
               <CheckCircle2 className="h-3.5 w-3.5" />
               Inspection
             </TabsTrigger>
@@ -461,33 +501,54 @@ function OrderPage() {
               <Wrench className="h-3.5 w-3.5" />
               Work & QC
             </TabsTrigger>
-            <TabsTrigger value="parts" className="h-8 gap-1.5 rounded-xl px-3 text-xs font-semibold">
+            <TabsTrigger
+              value="parts"
+              className="h-8 gap-1.5 rounded-xl px-3 text-xs font-semibold"
+            >
               <Package className="h-3.5 w-3.5" />
               Parts
             </TabsTrigger>
-            <TabsTrigger value="coordination" className="h-8 gap-1.5 rounded-xl px-3 text-xs font-semibold">
+            <TabsTrigger
+              value="coordination"
+              className="h-8 gap-1.5 rounded-xl px-3 text-xs font-semibold"
+            >
               <Clock className="h-3.5 w-3.5" />
               Follow-ups
             </TabsTrigger>
             {can("reports.shop") && (
-              <TabsTrigger value="billing" className="h-8 gap-1.5 rounded-xl px-3 text-xs font-semibold">
+              <TabsTrigger
+                value="billing"
+                className="h-8 gap-1.5 rounded-xl px-3 text-xs font-semibold"
+              >
                 <Receipt className="h-3.5 w-3.5" />
                 Billing
               </TabsTrigger>
             )}
-            <TabsTrigger value="documents" className="h-8 gap-1.5 rounded-xl px-3 text-xs font-semibold">
+            <TabsTrigger
+              value="documents"
+              className="h-8 gap-1.5 rounded-xl px-3 text-xs font-semibold"
+            >
               <FileText className="h-3.5 w-3.5" />
               Documents
             </TabsTrigger>
-            <TabsTrigger value="service" className="h-8 gap-1.5 rounded-xl px-3 text-xs font-semibold">
+            <TabsTrigger
+              value="service"
+              className="h-8 gap-1.5 rounded-xl px-3 text-xs font-semibold"
+            >
               <Car className="h-3.5 w-3.5" />
               Customer View
             </TabsTrigger>
-            <TabsTrigger value="messages" className="h-8 gap-1.5 rounded-xl px-3 text-xs font-semibold">
+            <TabsTrigger
+              value="messages"
+              className="h-8 gap-1.5 rounded-xl px-3 text-xs font-semibold"
+            >
               <MessageSquare className="h-3.5 w-3.5" />
               Messages
             </TabsTrigger>
-            <TabsTrigger value="history" className="h-8 gap-1.5 rounded-xl px-3 text-xs font-semibold">
+            <TabsTrigger
+              value="history"
+              className="h-8 gap-1.5 rounded-xl px-3 text-xs font-semibold"
+            >
               <History className="h-3.5 w-3.5" />
               Audit Trail
             </TabsTrigger>
@@ -564,6 +625,11 @@ function OrderPage() {
                         <b className="text-primary">{statusName(p.toStatusId)}</b> after{" "}
                         {formatDuration(Number(p.durationSeconds ?? 0))}
                         {p.notes ? ` — ${p.notes}` : ""}
+                      </>
+                    ) : h.event_type === "RO_IDENTITY_CORRECTED" ? (
+                      <>
+                        Check-in identity corrected
+                        {typeof p.reason === "string" ? ` · ${p.reason}` : ""}
                       </>
                     ) : (
                       h.event_type.replace(/_/g, " ").toLowerCase()

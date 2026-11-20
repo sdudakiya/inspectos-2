@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { CustomerServicePage } from "@/components/portal/CustomerServicePage";
 import { serviceRecord } from "./fixtures/service-record";
@@ -11,7 +11,7 @@ const setup = (data = serviceRecord) => {
 describe("customer choices and durable service record", () => {
   it("requires every explicit decision, typed signature and consent before submitting the exact displayed version", async () => {
     const { onAuthorize } = setup();
-    const submit = screen.getByRole("button", { name: "Confirm my decisions" });
+    const submit = screen.getByRole("button", { name: "Confirm & Authorize Selected Work" });
     expect(submit).toBeDisabled();
     expect(screen.getByRole("button", { name: "Approve Front brakes" })).toHaveAttribute(
       "aria-pressed",
@@ -21,7 +21,7 @@ describe("customer choices and durable service record", () => {
       "aria-pressed",
       "false",
     );
-    fireEvent.change(screen.getByLabelText("Type your full name to sign"), {
+    fireEvent.change(screen.getByLabelText("Type your full name to sign electronically"), {
       target: { value: "Asha Kumar" },
     });
     fireEvent.click(screen.getByRole("checkbox"));
@@ -46,7 +46,7 @@ describe("customer choices and durable service record", () => {
   it("preserves choices on progress refresh, but resets consent when a different estimate version arrives", () => {
     const { rerender, props } = setup();
     fireEvent.click(screen.getByRole("button", { name: "Approve Front brakes" }));
-    fireEvent.change(screen.getByLabelText("Type your full name to sign"), {
+    fireEvent.change(screen.getByLabelText("Type your full name to sign electronically"), {
       target: { value: "Asha Kumar" },
     });
     rerender(
@@ -56,7 +56,9 @@ describe("customer choices and durable service record", () => {
       "aria-pressed",
       "true",
     );
-    expect(screen.getByLabelText("Type your full name to sign")).toHaveValue("Asha Kumar");
+    expect(screen.getByLabelText("Type your full name to sign electronically")).toHaveValue(
+      "Asha Kumar",
+    );
     rerender(
       <CustomerServicePage
         {...props}
@@ -71,7 +73,7 @@ describe("customer choices and durable service record", () => {
       "aria-pressed",
       "false",
     );
-    expect(screen.getByLabelText("Type your full name to sign")).toHaveValue("");
+    expect(screen.getByLabelText("Type your full name to sign electronically")).toHaveValue("");
   });
   it("reconstructs approved and declined labels and acknowledgment after a reload", () => {
     setup({
@@ -84,17 +86,17 @@ describe("customer choices and durable service record", () => {
         customerApproved: index === 0 ? true : index === 1 ? false : null,
       })),
     });
-    expect(screen.getByText("Approved", { exact: true })).toBeVisible();
-    expect(screen.getByText("Declined", { exact: true })).toBeVisible();
-    expect(screen.getByText(/The shop acknowledged/)).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Confirm my decisions" })).toBeNull();
-    expect(screen.getByText(/approved estimate ₹1,250.00/)).toBeVisible();
+    expect(screen.getByText("Approved for repair", { exact: true })).toBeVisible();
+    expect(screen.getByText("Declined by customer", { exact: true })).toBeVisible();
+    expect(screen.getByText(/Shop acknowledged/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Confirm & Authorize Selected Work" })).toBeNull();
+    expect(within(screen.getByRole("status")).getByText("₹1,250.00")).toBeVisible();
   });
   it("shows healthy findings, photo failures and pending revisions without allowing stale approval", () => {
     setup({ ...serviceRecord, revisionPending: true });
     expect(screen.getByText("Level and condition look good.")).toBeVisible();
     expect(screen.getByText(/Photo unavailable/)).toBeVisible();
     expect(screen.getByText(/shop is preparing an estimate/)).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Confirm my decisions" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Confirm & Authorize Selected Work" })).toBeNull();
   });
 });

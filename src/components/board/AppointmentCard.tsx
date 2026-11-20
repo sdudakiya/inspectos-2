@@ -19,7 +19,7 @@ export const AppointmentCard = memo(function AppointmentCard({
   canCheckIn = true,
 }: AppointmentCardProps) {
   const startDate = new Date(a.starts_at);
-  const endDate = new Date(a.ends_at);
+  const endDate = new Date(a.promised_pickup_at ?? a.ends_at);
   const now = Date.now();
   const isPast = startDate.getTime() < now;
   const isToday = startDate.toDateString() === new Date().toDateString();
@@ -91,9 +91,10 @@ export const AppointmentCard = memo(function AppointmentCard({
           )}
         </div>
 
-        {a.ends_at && (
+        {a.promised_pickup_at && (
           <div className="text-[11px] text-muted-foreground pl-5">
-            Promised pickup: <strong className="text-foreground/90 font-mono">{formattedEnd}</strong>
+            Promised pickup:{" "}
+            <strong className="text-foreground/90 font-mono">{formattedEnd}</strong>
           </div>
         )}
 

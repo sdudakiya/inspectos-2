@@ -88,9 +88,12 @@ function Schedule() {
   const [bayId, setBay] = useState("");
   const [note, setNote] = useState("");
   const [showBooking, setShowBooking] = useState(false);
-  const [selectedCustomer, setSelectedCustomer] = useState<{ id: string; name: string } | null>(null);
+  const [selectedCustomer, setSelectedCustomer] = useState<{ id: string; name: string } | null>(
+    null,
+  );
 
-  const searchTerm = title.trim().length >= 2 ? title.trim() : phone.trim().length >= 3 ? phone.trim() : "";
+  const searchTerm =
+    title.trim().length >= 2 ? title.trim() : phone.trim().length >= 3 ? phone.trim() : "";
   const [debouncedSearch, setDebouncedSearch] = useState(searchTerm);
 
   useEffect(() => {
@@ -118,14 +121,21 @@ function Schedule() {
       // 1. Search vehicles by plate
       const { data: vehData } = await supabase
         .from("vehicles")
-        .select("id, year, make, model, license_plate, customers!inner(id, first_name, last_name, phone_mobile)")
+        .select(
+          "id, year, make, model, license_plate, customers!inner(id, first_name, last_name, phone_mobile)",
+        )
         .eq("shop_id", me!.shop!.id)
         .ilike("license_plate", `%${safe}%`)
         .limit(4);
 
       if (vehData) {
         for (const item of vehData) {
-          const c = item.customers as unknown as { id: string; first_name: string; last_name: string; phone_mobile: string };
+          const c = item.customers as unknown as {
+            id: string;
+            first_name: string;
+            last_name: string;
+            phone_mobile: string;
+          };
           if (c && !seen.has(c.id)) {
             seen.add(c.id);
             const vText = `${item.year} ${item.make} ${item.model}${item.license_plate ? ` (${item.license_plate})` : ""}`;
@@ -141,11 +151,17 @@ function Schedule() {
       }
 
       // 2. Search customers by name, phone, email
-      const ors = [`first_name.ilike.%${safe}%`, `last_name.ilike.%${safe}%`, `email.ilike.%${safe}%`];
+      const ors = [
+        `first_name.ilike.%${safe}%`,
+        `last_name.ilike.%${safe}%`,
+        `email.ilike.%${safe}%`,
+      ];
       if (digits.length >= 3) ors.push(`phone_mobile.ilike.%${digits}%`);
       const { data: custData } = await supabase
         .from("customers")
-        .select("id, first_name, last_name, phone_mobile, vehicles(id, year, make, model, license_plate)")
+        .select(
+          "id, first_name, last_name, phone_mobile, vehicles(id, year, make, model, license_plate)",
+        )
         .eq("shop_id", me!.shop!.id)
         .or(ors.join(","))
         .limit(5);
@@ -155,7 +171,9 @@ function Schedule() {
           if (!seen.has(c.id)) {
             seen.add(c.id);
             const v = c.vehicles?.[0];
-            const vText = v ? `${v.year} ${v.make} ${v.model}${v.license_plate ? ` (${v.license_plate})` : ""}` : "";
+            const vText = v
+              ? `${v.year} ${v.make} ${v.model}${v.license_plate ? ` (${v.license_plate})` : ""}`
+              : "";
             list.push({
               customerId: c.id,
               customerName: `${c.first_name} ${c.last_name}`.trim(),
@@ -241,8 +259,8 @@ function Schedule() {
     Boolean(starts) &&
     Boolean(ends) &&
     !isNaN(durationMs) &&
-    durationMs > 0 &&
-    durationMs <= 90 * 24 * 3600 * 1000 &&
+    durationMs >= (kind === "service" ? 30 * 60_000 : 1) &&
+    durationMs <= (kind === "service" ? 90 * 24 : 12) * 3600 * 1000 &&
     !isPast &&
     (kind !== "collection" || Boolean(orderId));
 
@@ -256,7 +274,8 @@ function Schedule() {
             Appointments & Schedule
           </h1>
           <p className="mt-1.5 text-xs text-muted-foreground">
-            Scheduled customer arrivals, drop-offs, and vehicle collections ({Intl.DateTimeFormat().resolvedOptions().timeZone}).
+            Scheduled customer arrivals, drop-offs, and vehicle collections (
+            {Intl.DateTimeFormat().resolvedOptions().timeZone}).
           </p>
         </div>
 
@@ -330,7 +349,12 @@ function Schedule() {
         </div>
 
         <span className="ml-auto text-xs font-mono text-muted-foreground">
-          {list.length} booked for {new Date(day + "T00:00:00").toLocaleDateString(undefined, { month: 'short', day: 'numeric', weekday: 'short' })}
+          {list.length} booked for{" "}
+          {new Date(day + "T00:00:00").toLocaleDateString(undefined, {
+            month: "short",
+            day: "numeric",
+            weekday: "short",
+          })}
         </span>
       </div>
 
@@ -394,7 +418,9 @@ function Schedule() {
                       key={s.customerId}
                       type="button"
                       onClick={() => {
-                        setTitle(s.vehicleText ? `${s.customerName} (${s.vehicleText})` : s.customerName);
+                        setTitle(
+                          s.vehicleText ? `${s.customerName} (${s.vehicleText})` : s.customerName,
+                        );
                         setPhone(s.phone);
                         setSelectedCustomer({ id: s.customerId, name: s.customerName });
                       }}
@@ -402,7 +428,9 @@ function Schedule() {
                     >
                       <div>
                         <span className="font-semibold text-foreground">{s.customerName}</span>
-                        <span className="ml-2 font-mono text-[11px] text-muted-foreground">{s.phone}</span>
+                        <span className="ml-2 font-mono text-[11px] text-muted-foreground">
+                          {s.phone}
+                        </span>
                       </div>
                       {s.vehicleText && (
                         <span className="text-primary text-[11px] font-semibold bg-primary/10 px-2 py-0.5 rounded-md">
@@ -441,10 +469,7 @@ function Schedule() {
             <div className="space-y-1.5">
               <Field label="Drop-off / Arrival Time">
                 <input
-                  className={cn(
-                    inputClass,
-                    isPast && "border-warning/60 focus:ring-warning",
-                  )}
+                  className={cn(inputClass, isPast && "border-warning/60 focus:ring-warning")}
                   type="datetime-local"
                   value={starts}
                   onChange={(e) => handleStartChange(e.target.value)}
@@ -461,7 +486,9 @@ function Schedule() {
             {/* End Time Field & Quick Duration */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-foreground/90">Promised Ready / Pick-up Date</span>
+                <span className="text-xs font-semibold text-foreground/90">
+                  Promised Ready / Pick-up Date
+                </span>
                 {!isNaN(durationMs) && durationMs > 0 && (
                   <span className="text-[11px] font-mono text-primary flex items-center gap-1 font-semibold">
                     <Clock className="h-3 w-3" />
@@ -557,7 +584,8 @@ function Schedule() {
                 phone,
                 kind,
                 startsAt: starts ? new Date(starts).toISOString() : null,
-                endsAt: ends ? new Date(ends).toISOString() : null,
+                endsAt: new Date(kind === "service" ? sTime + 30 * 60_000 : eTime).toISOString(),
+                promisedPickupAt: kind === "service" ? new Date(eTime).toISOString() : null,
                 bayId,
                 note,
               }}
@@ -577,7 +605,10 @@ function Schedule() {
 
       {/* ── Appointment List ── */}
       {appointments.isError ? (
-        <div role="alert" className="flex items-center justify-between gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 p-4 text-xs text-destructive">
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 p-4 text-xs text-destructive"
+        >
           <span>Appointments could not be refreshed.</span>
           <Button size="sm" variant="secondary" onClick={() => void appointments.refetch()}>
             <RefreshCw className="mr-1.5 h-3 w-3" /> Retry
@@ -619,11 +650,17 @@ function AppointmentCard({
 }) {
   const [reschedule, setReschedule] = useState(false);
   const [starts, setStarts] = useState(localInput(new Date(a.starts_at)));
-  const [ends, setEnds] = useState(localInput(new Date(a.ends_at)));
+  const [ends, setEnds] = useState(localInput(new Date(a.promised_pickup_at ?? a.ends_at)));
 
   const bayName = bays.find((b) => b.id === a.bay_id)?.name;
-  const startTime = new Date(a.starts_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  const endTime = new Date(a.ends_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const startTime = new Date(a.starts_at).toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  const endTime = new Date(a.promised_pickup_at ?? a.ends_at).toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 
   const stateColors: Record<string, string> = {
     booked: "bg-secondary/15 text-secondary border-secondary/30",
@@ -655,8 +692,8 @@ function AppointmentCard({
     Boolean(starts) &&
     Boolean(ends) &&
     !isNaN(durationMs) &&
-    durationMs > 0 &&
-    durationMs <= 90 * 24 * 3600 * 1000 &&
+    durationMs >= (a.kind === "service" ? 30 * 60_000 : 1) &&
+    durationMs <= (a.kind === "service" ? 90 * 24 : 12) * 3600 * 1000 &&
     !isPast;
 
   return (
@@ -756,7 +793,9 @@ function AppointmentCard({
 
           <div className="space-y-1">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-foreground/90">New Promised Pick-up Date</span>
+              <span className="text-xs font-semibold text-foreground/90">
+                New Promised Pick-up Date
+              </span>
               {!isNaN(durationMs) && durationMs > 0 && (
                 <span className="text-[11px] font-mono text-primary flex items-center gap-1">
                   <Clock className="h-3 w-3" />
@@ -790,7 +829,8 @@ function AppointmentCard({
                 kind: a.kind,
                 bayId: a.bay_id,
                 startsAt: starts ? new Date(starts).toISOString() : null,
-                endsAt: ends ? new Date(ends).toISOString() : null,
+                endsAt: new Date(a.kind === "service" ? sTime + 30 * 60_000 : eTime).toISOString(),
+                promisedPickupAt: a.kind === "service" ? new Date(eTime).toISOString() : null,
               }}
               disabled={!isRescheduleValid}
               onDone={() => setReschedule(false)}

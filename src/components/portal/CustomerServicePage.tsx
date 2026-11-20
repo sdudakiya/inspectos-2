@@ -195,9 +195,7 @@ export function CustomerServicePage({
 
         <p className="mt-2 text-xs text-muted-foreground">
           {data.eta ? (
-            <span className="font-medium text-foreground">
-              Estimated Ready: {date(data.eta)}
-            </span>
+            <span className="font-medium text-foreground">Estimated Ready: {date(data.eta)}</span>
           ) : (
             "The shop has not set a collection time yet."
           )}
@@ -227,9 +225,7 @@ export function CustomerServicePage({
                 className="flex items-center justify-between gap-3 rounded-xl border border-border/50 glass p-3.5"
               >
                 <div className="min-w-0">
-                  <p className="truncate font-semibold text-xs text-foreground">
-                    {document.title}
-                  </p>
+                  <p className="truncate font-semibold text-xs text-foreground">{document.title}</p>
                   <p className="text-[11px] text-muted-foreground">
                     v{document.version} · {Math.ceil(document.byteSize / 1024)} KB
                   </p>
@@ -313,6 +309,12 @@ export function CustomerServicePage({
                 <p className="mt-1 text-muted-foreground">No item or price modifications.</p>
               )}
             </div>
+          )}
+
+          {data.revisionPending && (
+            <p role="status" className="rounded-lg border border-warning/40 p-3 text-sm">
+              The shop is preparing an estimate. Previous decisions remain on record.
+            </p>
           )}
 
           {/* Inspection items list */}
@@ -512,7 +514,11 @@ function FindingCard({
                   className="h-20 w-32 shrink-0 rounded-xl object-cover"
                 />
               )
-            ) : null,
+            ) : (
+              <span key={media.id} className="text-xs text-muted-foreground">
+                {media.type === "image" ? "Photo unavailable" : "Video unavailable"}
+              </span>
+            ),
           )}
         </div>
       )}
@@ -539,6 +545,8 @@ function FindingCard({
         <div className="mt-3.5 flex flex-wrap items-center gap-2 pt-2 border-t border-border/30">
           <button
             type="button"
+            aria-label={`Approve ${item.title}`}
+            aria-pressed={decision === true}
             onClick={() => onDecide(true)}
             className={cn(
               "flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border text-xs font-semibold transition-all active:scale-95",
@@ -553,6 +561,8 @@ function FindingCard({
 
           <button
             type="button"
+            aria-label={`Decline ${item.title}`}
+            aria-pressed={decision === false}
             onClick={() => onDecide(false)}
             className={cn(
               "flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border text-xs font-semibold transition-all active:scale-95",

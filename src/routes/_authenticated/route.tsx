@@ -62,8 +62,20 @@ const NAV_ITEMS = [
   { to: "/schedule", label: "Schedule", icon: CalendarDays, bottom: true, perm: null },
   { to: "/bays", label: "BayWatch", icon: Warehouse, bottom: false, perm: null },
   { to: "/history", label: "History", icon: History, bottom: true, perm: null },
-  { to: "/reports", label: "Reports", icon: TrendingUp, bottom: false, perm: "reports.shop" as const },
-  { to: "/branches", label: "Branches", icon: ClipboardList, bottom: false, perm: "staff.manage" as const },
+  {
+    to: "/reports",
+    label: "Reports",
+    icon: TrendingUp,
+    bottom: false,
+    perm: "reports.shop" as const,
+  },
+  {
+    to: "/branches",
+    label: "Branches",
+    icon: ClipboardList,
+    bottom: false,
+    perm: "staff.manage" as const,
+  },
   { to: "/settings", label: "Settings", icon: Settings, bottom: false, perm: null },
 ] as const;
 
@@ -102,7 +114,9 @@ function AppShell() {
               C
             </div>
             <div className="leading-tight">
-              <div className="font-display text-base font-bold">{me?.shop?.name ?? "ClaritAuto"}</div>
+              <div className="font-display text-base font-bold">
+                {me?.shop?.name ?? "ClaritAuto"}
+              </div>
               {me?.role && (
                 <div className="text-xs text-muted-foreground">{ROLE_LABELS[me.role]}</div>
               )}
@@ -206,7 +220,10 @@ function AppShell() {
 
         {/* ── More drawer (bottom sheet) ── */}
         {moreOpen && (
-          <div className="fixed inset-0 z-50 flex flex-col justify-end" onClick={() => setMoreOpen(false)}>
+          <div
+            className="fixed inset-0 z-50 flex flex-col justify-end"
+            onClick={() => setMoreOpen(false)}
+          >
             <div className="absolute inset-0 bg-black/60 animate-fade-in" />
             <div
               className="relative z-10 glass-raised rounded-t-2xl pb-6 safe-bottom animate-slide-up"
@@ -271,14 +288,19 @@ function AppShell() {
               {sidebarOpen && (
                 <div className="min-w-0 animate-fade-in leading-tight">
                   <div className="font-display text-base font-bold tracking-tight">ClaritAuto</div>
-                  <div className="truncate text-xs text-muted-foreground">{me?.shop?.name ?? "…"}</div>
+                  <div className="truncate text-xs text-muted-foreground">
+                    {me?.shop?.name ?? "…"}
+                  </div>
                 </div>
               )}
             </Link>
           </div>
 
           {/* Nav items */}
-          <nav aria-label="Primary navigation" className="flex-1 space-y-1 overflow-y-auto px-2 py-3">
+          <nav
+            aria-label="Primary navigation"
+            className="flex-1 space-y-1 overflow-y-auto px-2 py-3"
+          >
             {visibleNav.map((n) => {
               const isActive = activePath.startsWith(n.to);
               const link = (
@@ -298,12 +320,8 @@ function AppShell() {
                       isActive && "text-primary",
                     )}
                   />
-                  {sidebarOpen && (
-                    <span className="truncate animate-fade-in">{n.label}</span>
-                  )}
-                  {isActive && !sidebarOpen && (
-                    <span className="sr-only">{n.label} (current)</span>
-                  )}
+                  {sidebarOpen && <span className="truncate animate-fade-in">{n.label}</span>}
+                  {isActive && !sidebarOpen && <span className="sr-only">{n.label} (current)</span>}
                 </Link>
               );
 
@@ -374,9 +392,7 @@ function AppShell() {
                     }
                   />
                 </TooltipTrigger>
-                <TooltipContent side="right">
-                  Theme: {currentThemeConfig.name}
-                </TooltipContent>
+                <TooltipContent side="right">Theme: {currentThemeConfig.name}</TooltipContent>
               </Tooltip>
             )}
 
@@ -431,10 +447,22 @@ function AppShell() {
                     }
                   />
                 </TooltipTrigger>
-                <TooltipContent side="right">
-                  {displayName} (Click to edit)
-                </TooltipContent>
+                <TooltipContent side="right">{displayName} (Click to edit)</TooltipContent>
               </Tooltip>
+            )}
+
+            {!sidebarOpen && (
+              <button
+                aria-label="Sign out"
+                title="Sign out"
+                className="flex h-9 w-full items-center justify-center rounded-lg text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
+                onClick={async () => {
+                  await signOut();
+                  void navigate({ to: "/" });
+                }}
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
             )}
 
             {/* Collapse toggle */}
@@ -452,9 +480,7 @@ function AppShell() {
                   )}
                 </button>
               </TooltipTrigger>
-              <TooltipContent side="right">
-                {sidebarOpen ? "Collapse" : "Expand"}
-              </TooltipContent>
+              <TooltipContent side="right">{sidebarOpen ? "Collapse" : "Expand"}</TooltipContent>
             </Tooltip>
           </div>
         </aside>
@@ -489,13 +515,7 @@ function AppShell() {
    Bottom tab (mobile)
    ═══════════════════════════════════════════════════════ */
 
-function BottomTab({
-  item,
-  active,
-}: {
-  item: (typeof NAV_ITEMS)[number];
-  active: boolean;
-}) {
+function BottomTab({ item, active }: { item: (typeof NAV_ITEMS)[number]; active: boolean }) {
   return (
     <Link
       to={item.to}
@@ -504,7 +524,9 @@ function BottomTab({
         active ? "text-primary" : "text-muted-foreground active:text-foreground",
       )}
     >
-      <item.icon className={cn("h-5 w-5", active && "drop-shadow-[0_0_6px_oklch(0.82_0.165_75/40%)]")} />
+      <item.icon
+        className={cn("h-5 w-5", active && "drop-shadow-[0_0_6px_oklch(0.82_0.165_75/40%)]")}
+      />
       <span className={cn("text-[10px] font-medium leading-none", active && "font-semibold")}>
         {item.label}
       </span>

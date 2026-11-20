@@ -10,6 +10,11 @@
     "sha256": "6d9f3b3be147413c97fe1ad9dfa391501b801f8df0a598dea77b88a362c0b1bb"
   },
   {
+    "function": "assign_advisor",
+    "arguments": "p_order uuid, p_advisor uuid",
+    "sha256": "e7ff33b04d5987a1729c21ad8c1f6a411bef6655e97f1f1ff1c684f01a18dfa2"
+  },
+  {
     "function": "assign_bay",
     "arguments": "p_order uuid, p_bay uuid, p_expected_version integer",
     "sha256": "76d16f52112d93bbc549bd62ab4ca93b767d396ec81d5e476a575013e94214d6"
@@ -38,6 +43,11 @@
     "function": "consume_api_rate_limit",
     "arguments": "p_bucket text, p_subject text, p_window_seconds integer, p_max_requests integer",
     "sha256": "545203f64bae610427340b8a1b3a2c320c2d2a7e9be13caf0cb83a0a9c30e6a6"
+  },
+  {
+    "function": "correct_order_identity",
+    "arguments": "p_order uuid, p_customer uuid, p_vehicle uuid, p_reason text, p_expected_version integer",
+    "sha256": "ea2de2e21d2b0abae6e7bd400f2efd807a3b3b94d901dd5ec3140e94be80297d"
   },
   {
     "function": "create_service_link",
@@ -137,7 +147,7 @@
   {
     "function": "operations_action",
     "arguments": "p_action text, p_order uuid, p_data jsonb",
-    "sha256": "c324ac541e7e05a1fa3a85839ab1d98ecf05730edf885b121d1419f8a318b3f1"
+    "sha256": "b8a56a0a3a0c565622a4ccd77ec51cc8a3dedc3012460298aa04635ca5466cc1"
   },
   {
     "function": "operations_report",
@@ -202,7 +212,7 @@
   {
     "function": "quick_add_order",
     "arguments": "p jsonb",
-    "sha256": "849751a998b0dba7999e0224fd120f49a71a5bba102b4b2e989b8b9bcb5baa69"
+    "sha256": "f5d6e58dfa7de3f7f99bafedb76df932f256cb8e2309d14a315df821fb7d1405"
   },
   {
     "function": "record_inspection_share",
@@ -298,5 +308,10 @@
     "function": "transition_order",
     "arguments": "p_order uuid, p_status uuid, p_expected_version integer, p_eta_minutes integer, p_parts_vendor uuid, p_qc_signoff boolean, p_notes text, p_technician uuid, p_bay uuid",
     "sha256": "b0ee3b2a70b37f1ceec6845522711161c7c66463bedd2a0db121173a141c91fe"
+  },
+  {
+    "function": "update_profile_name",
+    "arguments": "p_first_name text, p_last_name text",
+    "sha256": "e60997daaa998d15c4f76dc501d491b66ae04718b4afebac8f6c3b8416acd996"
   }
 ]

@@ -139,6 +139,32 @@ try {
     ),
   );
   console.log("PASS: concurrent appointments serialize on shop capacity");
+  const [appointment] =
+    await db`SELECT id FROM appointments WHERE shop_id=${shop} AND title='Concurrent visit'`;
+  const [identity] =
+    await db`SELECT customer_id,vehicle_id FROM repair_orders WHERE id=${fixture.order}`;
+  const checkIn = (client) =>
+    client.begin(async (tx) => {
+      await auth(tx);
+      const input = {
+        appointmentId: appointment.id,
+        customer: { id: identity.customer_id },
+        vehicle: { id: identity.vehicle_id },
+      };
+      const [row] = await tx`SELECT quick_add_order(${tx.json(input)}::jsonb) AS id`;
+      return row.id;
+    });
+  const checkIns = await Promise.allSettled([checkIn(writer), checkIn(publisher)]);
+  const linked = checkIns.filter((r) => r.status === "fulfilled");
+  assert.equal(linked.length, 1);
+  assert.equal(
+    checkIns.find((r) => r.status === "rejected")?.reason.message,
+    "APPOINTMENT_UNAVAILABLE",
+  );
+  const [booking] =
+    await db`SELECT state,repair_order_id FROM appointments WHERE id=${appointment.id}`;
+  assert.deepEqual(booking, { state: "completed", repair_order_id: linked[0].value });
+  console.log("PASS: concurrent check-ins produce one linked repair order");
 } finally {
   await Promise.all([db.end(), writer.end(), publisher.end()]);
 }

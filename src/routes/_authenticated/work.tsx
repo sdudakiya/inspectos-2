@@ -171,7 +171,10 @@ function Work() {
 
       {/* ── Error Banner ── */}
       {qs.some((q) => q.isError) && (
-        <div role="alert" className="flex items-center justify-between gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 p-3.5 text-xs text-destructive">
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 p-3.5 text-xs text-destructive"
+        >
           <span>Some queue items could not be refreshed.</span>
           <button
             className="flex items-center gap-1 rounded-lg border border-destructive/30 px-2 py-1 font-semibold hover:bg-destructive/20"
@@ -192,7 +195,9 @@ function Work() {
       ) : (
         <div className="space-y-3">
           <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
-            <span>{visible.length} repair order{visible.length === 1 ? "" : "s"} in queue</span>
+            <span>
+              {visible.length} repair order{visible.length === 1 ? "" : "s"} in queue
+            </span>
           </div>
 
           <div className="space-y-2.5">
@@ -224,9 +229,7 @@ function Work() {
                       )}
                     </div>
 
-                    <p className="text-xs text-muted-foreground font-medium">
-                      {vehicleLabel(o)}
-                    </p>
+                    <p className="text-xs text-muted-foreground font-medium">{vehicleLabel(o)}</p>
 
                     <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
                       <span className="rounded-md bg-accent/60 px-2 py-0.5 text-[11px] font-semibold text-foreground">
@@ -267,7 +270,9 @@ function Work() {
                     {waiting(o.id!).map((f) => (
                       <p key={f.id} className="mt-1 text-xs text-warning flex items-center gap-1">
                         <Clock className="h-3 w-3" />
-                        <span>{new Date(f.due_at) < new Date() ? "Overdue" : "Due"}: {f.title}</span>
+                        <span>
+                          {new Date(f.due_at) < new Date() ? "Overdue" : "Due"}: {f.title}
+                        </span>
                       </p>
                     ))}
                   </div>
@@ -276,9 +281,29 @@ function Work() {
                     <Link
                       to="/ro/$orderId"
                       params={{ orderId: o.id! }}
+                      search={{
+                        tab:
+                          queue === "parts"
+                            ? "parts"
+                            : queue === "qc" || queue === "mine"
+                              ? "work"
+                              : queue === "followups" || queue === "questions"
+                                ? "coordination"
+                                : "inspection",
+                      }}
                       className="inline-flex h-9 w-full sm:w-auto items-center justify-center gap-1.5 rounded-xl bg-card border border-border/60 px-4 text-xs font-semibold text-foreground transition-all hover:bg-primary hover:text-primary-foreground hover:border-primary shadow-xs"
                     >
-                      <span>Open Record</span>
+                      <span>
+                        {queue === "parts"
+                          ? "Open parts"
+                          : queue === "qc"
+                            ? "Open QC"
+                            : queue === "followups" || queue === "questions"
+                              ? "Open follow-up"
+                              : queue === "mine"
+                                ? "Open repair work"
+                                : "Open inspection"}
+                      </span>
                       <ArrowRight className="h-3.5 w-3.5" />
                     </Link>
                   </div>

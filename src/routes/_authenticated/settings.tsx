@@ -3,7 +3,22 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Building2, Check, ClipboardCheck, GitBranch, Loader2, Moon, Palette, ShieldCheck, Store, Sun, Trash2, User, Users, Warehouse } from "lucide-react";
+import {
+  Building2,
+  Check,
+  ClipboardCheck,
+  GitBranch,
+  Loader2,
+  Moon,
+  Palette,
+  ShieldCheck,
+  Store,
+  Sun,
+  Trash2,
+  User,
+  Users,
+  Warehouse,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -67,40 +82,62 @@ function Settings() {
           Shop Settings
         </h1>
         <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed">
-          Configure workshop identity, pipeline statuses, inspection checklists, stalls, and staff access.
+          Configure workshop identity, pipeline statuses, inspection checklists, stalls, and staff
+          access.
         </p>
       </div>
 
       <Tabs defaultValue={can("settings.shop") ? "shop" : "profile"} className="space-y-6">
         <div className="overflow-x-auto pb-1 scrollbar-none">
           <TabsList className="h-auto gap-1 rounded-2xl border border-border/60 bg-card/40 p-1.5 w-max min-w-full sm:min-w-0">
-            <TabsTrigger value="profile" className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold">
+            <TabsTrigger
+              value="profile"
+              className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold"
+            >
               <User className="h-3.5 w-3.5" />
               <span>My Profile</span>
             </TabsTrigger>
             {can("settings.shop") && (
-              <TabsTrigger value="shop" className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold">
+              <TabsTrigger
+                value="shop"
+                className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold"
+              >
                 <Store className="h-3.5 w-3.5" />
                 <span>Shop Profile</span>
               </TabsTrigger>
             )}
-            <TabsTrigger value="staff" className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold">
+            <TabsTrigger
+              value="staff"
+              className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold"
+            >
               <Users className="h-3.5 w-3.5" />
               <span>Staff & Roles</span>
             </TabsTrigger>
-            <TabsTrigger value="bays" className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold">
+            <TabsTrigger
+              value="bays"
+              className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold"
+            >
               <Warehouse className="h-3.5 w-3.5" />
               <span>Bays & Vendors</span>
             </TabsTrigger>
-            <TabsTrigger value="pipeline" className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold">
+            <TabsTrigger
+              value="pipeline"
+              className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold"
+            >
               <GitBranch className="h-3.5 w-3.5" />
               <span>Pipeline</span>
             </TabsTrigger>
-            <TabsTrigger value="dvi" className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold">
+            <TabsTrigger
+              value="dvi"
+              className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold"
+            >
               <ClipboardCheck className="h-3.5 w-3.5" />
               <span>DVI Templates</span>
             </TabsTrigger>
-            <TabsTrigger value="appearance" className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold">
+            <TabsTrigger
+              value="appearance"
+              className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold"
+            >
               <Palette className="h-3.5 w-3.5" />
               <span>Appearance</span>
             </TabsTrigger>
@@ -119,13 +156,34 @@ function Settings() {
           <StaffTab />
         </TabsContent>
         <TabsContent value="bays" className="space-y-4">
-          <BaysTab />
+          {!can("settings.shop") && (
+            <p className="text-sm text-muted-foreground">
+              Read only. Ask a shop manager to make changes.
+            </p>
+          )}
+          <fieldset disabled={!can("settings.shop")} className="min-w-0">
+            <BaysTab />
+          </fieldset>
         </TabsContent>
         <TabsContent value="pipeline" className="space-y-4">
-          <PipelineTab />
+          {!can("settings.pipeline") && (
+            <p className="text-sm text-muted-foreground">
+              Read only. Ask a shop manager to make changes.
+            </p>
+          )}
+          <fieldset disabled={!can("settings.pipeline")} className="min-w-0">
+            <PipelineTab />
+          </fieldset>
         </TabsContent>
         <TabsContent value="dvi" className="space-y-4">
-          <DviTemplatesTab />
+          {!can("settings.shop") && (
+            <p className="text-sm text-muted-foreground">
+              Read only. Ask a shop manager to make changes.
+            </p>
+          )}
+          <fieldset disabled={!can("settings.shop")} className="min-w-0">
+            <DviTemplatesTab />
+          </fieldset>
         </TabsContent>
         <TabsContent value="appearance" className="space-y-4">
           <AppearanceTab />
@@ -162,10 +220,13 @@ function ProfileTab() {
       });
 
       // 2. Update profiles table via RPC update_profile_name
-      const { error: rpcError } = await supabase.rpc("update_profile_name" as never, {
-        p_first_name: firstName.trim(),
-        p_last_name: lastName.trim(),
-      } as never);
+      const { error: rpcError } = await supabase.rpc(
+        "update_profile_name" as never,
+        {
+          p_first_name: firstName.trim(),
+          p_last_name: lastName.trim(),
+        } as never,
+      );
 
       if (rpcError) {
         // Fallback to updateProfile server function
@@ -196,7 +257,8 @@ function ProfileTab() {
         <div>
           <h2 className="font-display text-lg font-bold text-foreground">My Profile</h2>
           <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
-            Your name and contact identity displayed on repair orders, digital inspections, and customer portal communications.
+            Your name and contact identity displayed on repair orders, digital inspections, and
+            customer portal communications.
           </p>
         </div>
 
@@ -273,9 +335,12 @@ function AppearanceTab() {
     <div className="space-y-6">
       <div className="rounded-2xl border border-border/60 glass p-5 shadow-glass space-y-4">
         <div>
-          <h2 className="font-display text-lg font-bold text-foreground">Workshop Themes & Display</h2>
+          <h2 className="font-display text-lg font-bold text-foreground">
+            Workshop Themes & Display
+          </h2>
           <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
-            Choose your preferred color theme. Changes take effect across all workshop boards, service queues, and management screens on this device.
+            Choose your preferred color theme. Changes take effect across all workshop boards,
+            service queues, and management screens on this device.
           </p>
         </div>
 
@@ -296,7 +361,9 @@ function AppearanceTab() {
               >
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <span className="font-display text-base font-bold text-foreground">{t.name}</span>
+                    <span className="font-display text-base font-bold text-foreground">
+                      {t.name}
+                    </span>
                     <span className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                       {t.mode === "light" ? (
                         <>
@@ -309,9 +376,7 @@ function AppearanceTab() {
                       )}
                     </span>
                   </div>
-                  <p className="text-xs text-muted-foreground leading-relaxed">
-                    {t.tagline}
-                  </p>
+                  <p className="text-xs text-muted-foreground leading-relaxed">{t.tagline}</p>
                 </div>
 
                 <div className="flex items-center justify-between pt-2 border-t border-border/30">

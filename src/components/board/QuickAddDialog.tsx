@@ -79,7 +79,9 @@ function toLocalDatetimeInput(date: Date) {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 }
 
-function getPresetDatetime(type: "2h" | "4h" | "today5pm" | "tomorrow12pm" | "tomorrow5pm" | "in2days") {
+function getPresetDatetime(
+  type: "2h" | "4h" | "today5pm" | "tomorrow12pm" | "tomorrow5pm" | "in2days",
+) {
   const now = new Date();
   if (type === "2h") return toLocalDatetimeInput(new Date(now.getTime() + 2 * 3600 * 1000));
   if (type === "4h") return toLocalDatetimeInput(new Date(now.getTime() + 4 * 3600 * 1000));
@@ -176,29 +178,35 @@ export function QuickAddDialog({
 
   useEffect(() => {
     if (open) {
-      if (initialData) {
-        setF({
-          ...empty,
-          firstName: initialData.firstName ?? "",
-          lastName: initialData.lastName ?? "",
-          phone: initialData.phone ?? "",
-          concern: initialData.concern ?? "",
-          eta: initialData.promisedDate
-            ? toLocalDatetimeInput(new Date(initialData.promisedDate))
-            : getPresetDatetime("today5pm"),
-        });
-      } else {
-        setF((prev) => ({
-          ...prev,
-          eta: prev.eta || getPresetDatetime("today5pm"),
-        }));
-      }
+      setCustomer(null);
+      setVehicleId("new");
+      setTouched({});
+      setSubmitted(false);
+      setSearch("");
+      setF({
+        ...empty,
+        firstName: initialData?.firstName ?? "",
+        lastName: initialData?.lastName ?? "",
+        phone: initialData?.phone ?? "",
+        concern: initialData?.concern ?? "",
+        eta: initialData?.promisedDate
+          ? toLocalDatetimeInput(new Date(initialData.promisedDate))
+          : getPresetDatetime("today5pm"),
+      });
     }
   }, [open, initialData]);
 
   // Proactive search across customers and vehicles by plate, phone, email, or name
   const { data: autoMatch } = useQuery({
-    queryKey: ["customer-auto-match", shopId, lookupPhone, lookupPlate, lookupEmail, lookupFirst],
+    queryKey: [
+      "customer-auto-match",
+      shopId,
+      lookupPhone,
+      lookupPlate,
+      lookupEmail,
+      lookupFirst,
+      f.lastName,
+    ],
     enabled:
       !!shopId &&
       !customer &&
@@ -213,14 +221,15 @@ export function QuickAddDialog({
         const cleanPlate = lookupPlate.toUpperCase().replace(/\s+/g, "");
         const { data: vehMatch } = await supabase
           .from("vehicles")
-          .select("id, customer_id, customers!inner(*)")
+          .select("id, license_plate, customer_id, customers!inner(*)")
           .eq("shop_id", shopId!)
-          .ilike("license_plate", `%${cleanPlate}%`)
-          .limit(1);
-        if (vehMatch && vehMatch[0]?.customers) {
+          .ilike("license_plate", cleanPlate.replace(/[%_\\]/g, ""))
+          .limit(2);
+        if (vehMatch?.length === 1 && vehMatch[0]?.customers) {
           return {
             customer: vehMatch[0].customers as unknown as Customer,
             vehicleId: vehMatch[0].id,
+            plate: vehMatch[0].license_plate,
             matchedBy: `License plate ${lookupPlate}`,
           };
         }
@@ -286,23 +295,6 @@ export function QuickAddDialog({
     },
   });
 
-  useEffect(() => {
-    if (autoMatch?.customer && !customer) {
-      setCustomer(autoMatch.customer);
-      setF((prev) => ({
-        ...prev,
-        firstName: autoMatch.customer.first_name,
-        lastName: autoMatch.customer.last_name,
-        phone: autoMatch.customer.phone_mobile,
-        email: autoMatch.customer.email ?? prev.email,
-        optIn: autoMatch.customer.whatsapp_opt_in,
-      }));
-      if (autoMatch.vehicleId) {
-        setVehicleId(autoMatch.vehicleId);
-      }
-    }
-  }, [autoMatch, customer]);
-
   const { data: matches = [] } = useQuery({
     queryKey: ["customer-search", shopId, term],
     enabled: !!shopId && term.length >= 2 && !customer,
@@ -329,7 +321,11 @@ export function QuickAddDialog({
       }
 
       // Search customers by name, email, phone
-      const ors = [`first_name.ilike.%${safe}%`, `last_name.ilike.%${safe}%`, `email.ilike.%${safe}%`];
+      const ors = [
+        `first_name.ilike.%${safe}%`,
+        `last_name.ilike.%${safe}%`,
+        `email.ilike.%${safe}%`,
+      ];
       if (digits.length >= 3) ors.push(`phone_mobile.ilike.%${digits}%`);
       const { data, error } = await supabase
         .from("customers")
@@ -361,10 +357,6 @@ export function QuickAddDialog({
       return data as Vehicle[];
     },
   });
-
-  useEffect(() => {
-    setVehicleId(garage[0]?.id ?? "new");
-  }, [garage]);
 
   const [proceedAnyway, setProceedAnyway] = useState(false);
   useEffect(() => {
@@ -437,7 +429,12 @@ export function QuickAddDialog({
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setSubmitted(true);
-    if (Object.keys(errors).length || blockedByActive) return;
+    if (
+      Object.keys(errors).length ||
+      blockedByActive ||
+      (vehicleId !== "new" && !garage.some((v) => v.id === vehicleId))
+    )
+      return;
     setBusy(true);
     try {
       const res = await quickAddOrder({
@@ -472,26 +469,14 @@ export function QuickAddDialog({
                 ? Number(f.eta)
                 : undefined,
           etaDueAt:
-            f.eta && !isNaN(new Date(f.eta).getTime())
-              ? new Date(f.eta).toISOString()
-              : undefined,
+            f.eta && !isNaN(new Date(f.eta).getTime()) ? new Date(f.eta).toISOString() : undefined,
           appointmentId: initialData?.appointmentId,
         },
       });
       if (!res.ok) return toast.error(parseAppError(res.error).message);
 
-      if (initialData?.appointmentId) {
-        try {
-          await supabase.rpc("operations_action", {
-            p_action: "appointment_state",
-            p_order: res.data.orderId,
-            p_data: { id: initialData.appointmentId, state: "completed" } as never,
-          });
-          qc.invalidateQueries({ queryKey: ["operations", "appointments"] });
-        } catch {
-          // Non-blocking if appointment update fails
-        }
-      }
+      if (initialData?.appointmentId)
+        void qc.invalidateQueries({ queryKey: ["operations", "appointments"] });
 
       toast.success("Vehicle checked in", {
         description: "Open the order’s Messages tab to share a WhatsApp check-in update.",
@@ -563,6 +548,7 @@ export function QuickAddDialog({
                           aria-selected={false}
                           key={c.id}
                           onClick={() => {
+                            setVehicleId("new");
                             setCustomer(c);
                             setSearch("");
                           }}
@@ -579,6 +565,26 @@ export function QuickAddDialog({
                     </div>
                   )}
                 </div>
+                {autoMatch &&
+                  lookupPhone === f.phone.trim() &&
+                  lookupPlate === f.plate.trim() &&
+                  lookupEmail === f.email.trim() &&
+                  lookupFirst === f.firstName.trim() && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        setCustomer(autoMatch.customer);
+                        setVehicleId(autoMatch.vehicleId ?? "new");
+                        setSearch("");
+                      }}
+                    >
+                      Use existing customer: {autoMatch.customer.first_name}{" "}
+                      {autoMatch.customer.last_name}
+                      {" · "}•••• {autoMatch.customer.phone_mobile.slice(-4)}
+                      {"plate" in autoMatch && autoMatch.plate ? ` · ${autoMatch.plate}` : ""}
+                    </Button>
+                  )}
                 <div className="grid grid-cols-2 gap-3">
                   <Field id="qa-firstName" label="First name" error={show("firstName")}>
                     <Input {...inp("firstName")} />
@@ -612,6 +618,7 @@ export function QuickAddDialog({
                   <button
                     type="button"
                     key={v.id}
+                    aria-pressed={vehicleId === v.id}
                     onClick={() => setVehicleId(v.id)}
                     className={cn(
                       "flex items-center gap-2 rounded-md border px-3 py-2 text-left text-sm",
@@ -631,6 +638,7 @@ export function QuickAddDialog({
                 ))}
                 <button
                   type="button"
+                  aria-pressed={vehicleId === "new"}
                   onClick={() => setVehicleId("new")}
                   className={cn(
                     "rounded-md border border-dashed px-3 py-2 text-left text-sm",
@@ -741,9 +749,7 @@ export function QuickAddDialog({
                   Promised Completion (Date & Time)
                 </Label>
                 {etaSummary && (
-                  <span className="text-xs font-mono font-semibold text-primary">
-                    {etaSummary}
-                  </span>
+                  <span className="text-xs font-mono font-semibold text-primary">{etaSummary}</span>
                 )}
               </div>
               <Input
@@ -812,6 +818,30 @@ export function QuickAddDialog({
               Fix the highlighted fields to check in.
             </p>
           )}
+          <section
+            aria-label="Check-in summary"
+            className="space-y-1 rounded-md border p-3 text-sm"
+          >
+            <p>
+              <strong>{customer ? "Existing customer" : "New customer"}</strong>
+              {" · "}
+              {customer
+                ? `${customer.first_name} ${customer.last_name}`
+                : `${f.firstName} ${f.lastName}`}
+              {" · "}•••• {(customer?.phone_mobile ?? f.phone).replace(/\D/g, "").slice(-4)}
+            </p>
+            <p>
+              <strong>{vehicleId === "new" ? "New vehicle" : "Existing vehicle"}</strong>
+              {" · "}
+              {vehicleId === "new"
+                ? [f.year, f.make, f.model, f.plate].filter(Boolean).join(" ")
+                : (garage
+                    .filter((v) => v.id === vehicleId)
+                    .map((v) =>
+                      [v.year, v.make, v.model, v.license_plate].filter(Boolean).join(" "),
+                    )[0] ?? "Loading selected vehicle…")}
+            </p>
+          </section>
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={onClose}>
               Cancel
