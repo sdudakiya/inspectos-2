@@ -274,10 +274,17 @@ export function TransitionDialog({
           {askEta && (
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-1">
-                <Label htmlFor="eta">Promised Ready (Date & Time)</Label>
+                <Label htmlFor="eta">Promised pickup</Label>
                 {eta && !isNaN(new Date(eta).getTime()) && (
                   <span className="text-[11px] font-mono text-primary font-semibold">
-                    Target: {new Date(eta).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+                    Target:{" "}
+                    {new Date(eta).toLocaleString(undefined, {
+                      weekday: "short",
+                      month: "short",
+                      day: "numeric",
+                      hour: "numeric",
+                      minute: "2-digit",
+                    })}
                   </span>
                 )}
               </div>
@@ -287,6 +294,13 @@ export function TransitionDialog({
                 value={eta}
                 onChange={(e) => setEta(e.target.value)}
               />
+              <p className="text-xs text-muted-foreground">
+                {order?.eta_due_at
+                  ? `Leave blank to keep ${new Date(order.eta_due_at).toLocaleString()}.`
+                  : "Leave blank to keep the pickup time unset."}
+                {tgt.default_duration_minutes > 0 &&
+                  ` Internal stage target: ${tgt.default_duration_minutes} min.`}
+              </p>
               <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                 <span className="text-[11px] text-muted-foreground mr-1">Presets:</span>
                 <button

@@ -18,6 +18,17 @@ const fail = (e: {
   error: { message: e.message, details: e.details ?? undefined, hint: e.hint ?? undefined },
 });
 
+function publicAppOrigin(request: Request) {
+  const origin = new URL(process.env["APP_ORIGIN"] || request.url);
+  if (
+    origin.protocol === "http:" &&
+    !["localhost", "127.0.0.1", "[::1]"].includes(origin.hostname)
+  ) {
+    origin.protocol = "https:";
+  }
+  return origin.origin;
+}
+
 async function shopOf(supabase: SupabaseClient<Database>, userId: string): Promise<string | null> {
   const { data } = await supabase.from("profiles").select("shop_id").eq("id", userId).maybeSingle();
   return data?.shop_id ?? null;
@@ -205,7 +216,7 @@ export const sendInspection = createServerFn({ method: "POST" })
     const { data: res, error } = await context.supabase.rpc("dvi_send", { p_dvi: data.dviId });
     if (error) return fail(error);
     const r = res as { token: string; repairOrderId: string; customerId: string };
-    const origin = new URL(getRequest().url).origin;
+    const origin = publicAppOrigin(getRequest());
     const portalUrl = `${origin}/portal/${r.token}`;
     return { ok: true, data: { portalUrl } };
   });
@@ -254,7 +265,7 @@ export const inviteStaff = createServerFn({ method: "POST" })
       if (error) return fail(error);
     }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const origin = new URL(getRequest().url).origin;
+    const origin = publicAppOrigin(getRequest());
     const { error: invErr } = await supabaseAdmin.auth.admin.inviteUserByEmail(data.email, {
       redirectTo: `${origin}/reset-password`,
       data: { first_name: data.firstName, last_name: data.lastName },
@@ -272,7 +283,7 @@ export const createServiceLink = createServerFn({ method: "POST" })
     });
     if (error) return fail(error);
     const { token } = result as { token: string };
-    return { ok: true, data: { portalUrl: `${new URL(getRequest().url).origin}/portal/${token}` } };
+    return { ok: true, data: { portalUrl: `${publicAppOrigin(getRequest())}/portal/${token}` } };
   });
 
 const assignAdvisorInput = z.object({
@@ -284,10 +295,13 @@ export const assignAdvisor = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: z.infer<typeof assignAdvisorInput>) => assignAdvisorInput.parse(d))
   .handler(async ({ data, context }): Promise<FnResult<null>> => {
-    const { error: rpcError } = await context.supabase.rpc("assign_advisor" as never, {
-      p_order: data.orderId,
-      p_advisor: data.advisorId,
-    } as never);
+    const { error: rpcError } = await context.supabase.rpc(
+      "assign_advisor" as never,
+      {
+        p_order: data.orderId,
+        p_advisor: data.advisorId,
+      } as never,
+    );
     if (rpcError) return fail(rpcError);
     return { ok: true, data: null };
   });
@@ -300,22 +314,26 @@ const updateProfileInput = z.object({
 export const updateProfile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: z.infer<typeof updateProfileInput>) => updateProfileInput.parse(d))
-  .handler(async ({ data, context }): Promise<FnResult<{ firstName: string; lastName: string }>> => {
-    const { error: rpcError } = await context.supabase.rpc("update_profile_name" as never, {
-      p_first_name: data.firstName,
-      p_last_name: data.lastName ?? "",
-    } as never);
-    if (rpcError) {
-      const { error } = await context.supabase
-        .from("profiles")
-        .update({
-          first_name: data.firstName,
-          last_name: data.lastName ?? "",
-        })
-        .eq("id", context.userId);
-      if (error) return fail(error);
-    }
+  .handler(
+    async ({ data, context }): Promise<FnResult<{ firstName: string; lastName: string }>> => {
+      const { error: rpcError } = await context.supabase.rpc(
+        "update_profile_name" as never,
+        {
+          p_first_name: data.firstName,
+          p_last_name: data.lastName ?? "",
+        } as never,
+      );
+      if (rpcError) {
+        const { error } = await context.supabase
+          .from("profiles")
+          .update({
+            first_name: data.firstName,
+            last_name: data.lastName ?? "",
+          })
+          .eq("id", context.userId);
+        if (error) return fail(error);
+      }
 
-    return { ok: true, data: { firstName: data.firstName, lastName: data.lastName ?? "" } };
-  });
-
+      return { ok: true, data: { firstName: data.firstName, lastName: data.lastName ?? "" } };
+    },
+  );

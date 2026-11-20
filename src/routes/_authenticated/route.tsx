@@ -42,9 +42,9 @@ import { Palette, User } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
-  beforeLoad: async () => {
+  beforeLoad: async ({ location }) => {
     const { data } = await supabase.auth.getUser();
-    if (!data.user) throw redirect({ to: "/" });
+    if (!data.user) throw redirect({ to: "/", search: { next: location.href } });
     const { data: shop, error } = await supabase.rpc("current_shop_id");
     if (error) throw new Error("Could not verify your shop access. Please retry.");
     if (!shop) throw redirect({ to: "/customer" });
@@ -160,15 +160,7 @@ function AppShell() {
           </div>
         </header>
 
-        {/* ── Setup banner ── */}
-        {can("settings.shop") && me?.shop && !me.shop.setup_completed_at && (
-          <div className="shrink-0 border-b bg-primary/10 px-4 py-2 text-sm animate-slide-down">
-            Finish setting up your shop.{" "}
-            <Link to="/settings" className="font-semibold text-primary underline">
-              Open setup
-            </Link>
-          </div>
-        )}
+        {can("settings.shop") && me?.shop && !me.shop.setup_completed_at && <ShopSetupBanner />}
 
         <OfflineInspectionQueue />
 
@@ -487,16 +479,7 @@ function AppShell() {
 
         {/* ── Main area ── */}
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-          {/* Setup banner */}
-          {can("settings.shop") && me?.shop && !me.shop.setup_completed_at && (
-            <div className="shrink-0 border-b bg-primary/10 px-5 py-2.5 text-sm animate-slide-down">
-              Finish setting up {me.shop.name}: choose regional settings, review your inspection
-              template and invite your team.{" "}
-              <Link to="/settings" className="font-semibold text-primary underline">
-                Open setup
-              </Link>
-            </div>
-          )}
+          {can("settings.shop") && me?.shop && !me.shop.setup_completed_at && <ShopSetupBanner />}
 
           <OfflineInspectionQueue />
 
@@ -514,6 +497,29 @@ function AppShell() {
 /* ═══════════════════════════════════════════════════════
    Bottom tab (mobile)
    ═══════════════════════════════════════════════════════ */
+
+function ShopSetupBanner() {
+  return (
+    <aside
+      aria-label="First-time shop setup"
+      className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-primary/30 bg-primary/10 px-4 py-3 text-sm"
+    >
+      <div>
+        <p className="font-semibold">Set up your shop</p>
+        <p className="text-muted-foreground">
+          Choose the region, currency and time zone for customer estimates and pickup.
+        </p>
+      </div>
+      <Link
+        to="/settings"
+        search={{ section: "shop" }}
+        className="rounded-md bg-primary px-3 py-2 font-semibold text-primary-foreground"
+      >
+        Open shop setup
+      </Link>
+    </aside>
+  );
+}
 
 function BottomTab({ item, active }: { item: (typeof NAV_ITEMS)[number]; active: boolean }) {
   return (

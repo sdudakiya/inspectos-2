@@ -26,6 +26,7 @@ export interface AuthState {
   session: Session | null;
   me: Me | null;
   loading: boolean;
+  passwordLink: boolean;
   can: (permission: Permission) => boolean;
   refresh: () => Promise<void>;
   signOut: () => Promise<void>;

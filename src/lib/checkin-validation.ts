@@ -48,3 +48,33 @@ export function validateCheckin(
   }
   return e;
 }
+
+export type QuickAddInitialData = {
+  appointmentId?: string;
+  firstName?: string;
+  lastName?: string;
+  phone?: string;
+  concern?: string;
+  bayId?: string;
+  promisedDate?: string;
+};
+
+export function appointmentCheckIn(appointment: {
+  id: string;
+  title: string;
+  phone: string;
+  note: string | null;
+  bay_id: string | null;
+  promised_pickup_at: string | null;
+}): QuickAddInitialData {
+  const [firstName, ...lastName] = appointment.title.trim().split(/\s+/);
+  return {
+    appointmentId: appointment.id,
+    firstName,
+    lastName: lastName.join(" "),
+    phone: appointment.phone,
+    concern: appointment.note ?? `Appointment: ${appointment.title}`,
+    bayId: appointment.bay_id ?? undefined,
+    promisedDate: appointment.promised_pickup_at ?? undefined,
+  };
+}

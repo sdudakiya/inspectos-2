@@ -361,3 +361,29 @@ export const approvalInboxQuery = queryOptions({
   },
   refetchInterval: 30_000,
 });
+
+export const activeVehicleOrderQuery = (
+  shopId?: string,
+  vehicleId?: string,
+  exceptOrderId?: string,
+) =>
+  queryOptions({
+    queryKey: ["board", "active-vehicle-order", shopId, vehicleId, exceptOrderId],
+    enabled: !!shopId && !!vehicleId,
+    queryFn: async () => {
+      let query = supabase
+        .from("repair_orders")
+        .select("id, ro_number, status_pipelines!inner(label, is_terminal)")
+        .eq("shop_id", shopId!)
+        .eq("vehicle_id", vehicleId!)
+        .eq("is_archived", false)
+        .eq("status_pipelines.is_terminal", false);
+      if (exceptOrderId) query = query.neq("id", exceptOrderId);
+      const { data, error } = await query.order("created_at", { ascending: false }).limit(1);
+      if (error) throw error;
+      const order = data?.[0];
+      return order
+        ? { id: order.id, roNumber: order.ro_number, status: order.status_pipelines!.label }
+        : null;
+    },
+  });

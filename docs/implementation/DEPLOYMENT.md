@@ -99,3 +99,20 @@ be reassigned.
 arrival slot and preserves their previous end as the pickup promise. Review
 existing shorter bookings in Schedule if their end represented a pickup
 promise. Older data used the same field for both meanings.
+
+## UX testing branch through migration 0021
+
+Apply pending migrations through `0021_ux_workflow_guards.sql` on the test database, then run
+`verify-ux-workflow-guards.sql` and deploy the matching application. Set the application's
+`APP_ORIGIN` to that environment's public HTTPS origin. For Google sign-in, allow the app root as
+well as `/board` in the Auth redirect configuration so signed-out staff links can restore their
+destination.
+
+Verify that moving an order with the pickup field blank preserves the existing timestamp. Start
+a service appointment from Schedule, check it in, and confirm it links exactly one order. For a
+separate arrived visit, close without service and verify the reason on the appointment.
+Check that identity correction and normal check-in both block a vehicle with another open order.
+Existing duplicate orders and historically closed appointments are preserved for manual review.
+If a shop had multiple default inspection templates, 0021 keeps the standard template when present
+and retains the others as selectable templates. Use a test database snapshot if exact pre-upgrade
+flags and status labels need to be restored.

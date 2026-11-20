@@ -19,8 +19,12 @@ export function formatShopDate(
 ): string {
   try {
     return new Intl.DateTimeFormat(locale || undefined, {
-      dateStyle: "medium",
-      timeStyle: "short",
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      timeZoneName: timezone ? "short" : undefined,
       timeZone: timezone || undefined,
     }).format(new Date(value));
   } catch {

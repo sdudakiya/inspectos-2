@@ -16,7 +16,28 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import shopFloor from "@/assets/shop-floor.jpg";
 
+function staffDestination(value: unknown) {
+  if (
+    typeof value !== "string" ||
+    !value.startsWith("/") ||
+    value.startsWith("//") ||
+    value.includes("\\") ||
+    /\s/.test(value)
+  )
+    return undefined;
+  const path = value.split(/[?#]/, 1)[0] ?? "";
+  return /^\/(board|work|schedule|bays|history|reports|branches|settings|ro\/[0-9a-f-]{36})$/i.test(
+    path,
+  )
+    ? value
+    : undefined;
+}
+
 export const Route = createFileRoute("/")({
+  validateSearch: (search: Record<string, unknown>): { next?: string; reset?: boolean } => ({
+    next: staffDestination(search.next),
+    reset: search.reset === true ? true : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "ClaritAuto — Document every detail. Share every step." },
@@ -42,8 +63,9 @@ type Mode = "signin" | "signup" | "reset";
 function SignIn() {
   const { session, loading, me } = useAuth();
   const navigate = useNavigate();
-  const [mode, setMode] = useState<Mode>("signin");
-  const [authOpen, setAuthOpen] = useState(false);
+  const { next, reset } = Route.useSearch();
+  const [mode, setMode] = useState<Mode>(reset ? "reset" : "signin");
+  const [authOpen, setAuthOpen] = useState(!!next || !!reset);
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState({
     email: "",
@@ -54,8 +76,10 @@ function SignIn() {
   });
 
   useEffect(() => {
-    if (!loading && session) navigate({ to: me?.shop ? "/board" : "/customer" });
-  }, [loading, session, navigate, me?.shop]);
+    if (loading || !session || mode === "reset") return;
+    if (me?.shop && next) void navigate({ href: next, replace: true });
+    else void navigate({ to: me?.shop ? "/board" : "/customer" });
+  }, [loading, session, navigate, me?.shop, next, mode]);
 
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setForm({ ...form, [k]: e.target.value });
@@ -112,10 +136,12 @@ function SignIn() {
   }
 
   async function oauth(provider: "google") {
+    const callback = new URL(next ? "/" : "/board", window.location.origin);
+    if (next) callback.searchParams.set("next", next);
     const { error } = await supabase.auth.signInWithOAuth({
       provider,
       options: {
-        redirectTo: `${window.location.origin}/board`,
+        redirectTo: callback.href,
       },
     });
     if (error) toast.error(error.message);
@@ -182,7 +208,9 @@ function SignIn() {
               ? "Creates an empty shop with a starter pipeline, bays, vendors, and inspection template. Invited staff join their shop automatically."
               : mode === "reset"
                 ? "Enter your email to choose a new password."
-                : "Welcome back to the floor."}
+                : next
+                  ? "Sign in to continue to your requested page."
+                  : "Welcome back to the floor."}
           </p>
 
           <form onSubmit={submit} className="mt-6 space-y-4">

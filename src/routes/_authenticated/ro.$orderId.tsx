@@ -1,3 +1,4 @@
+import { operationsQuery } from "@/lib/operations";
 import { CorrectOrderIdentity } from "@/components/operations/CorrectOrderIdentity";
 import { RepairWorkPanel } from "@/components/operations/RepairWorkPanel";
 import { PartsPanel } from "@/components/operations/PartsPanel";
@@ -6,7 +7,7 @@ import { BillingPanel } from "@/components/operations/BillingPanel";
 import { createFileRoute, Link, useNavigate, useBlocker } from "@tanstack/react-router";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   Archive,
@@ -103,6 +104,7 @@ function OrderPage() {
   const { inspectionId, tab: requestedTab } = Route.useSearch();
   const [pendingEdits, setPendingEdits] = useState(false);
   const tab = requestedTab ?? "inspection";
+  const tabStrip = useRef<HTMLDivElement>(null);
 
   useBlocker({
     shouldBlockFn: () =>
@@ -110,12 +112,27 @@ function OrderPage() {
     enableBeforeUnload: pendingEdits,
   });
 
-  const { can } = useAuth();
+  const { can, me } = useAuth();
+  const canBill = can("reports.shop");
+  const invoices = useQuery(
+    operationsQuery("invoices", canBill ? me?.shop?.id : undefined, orderId),
+  );
   const qc = useQueryClient();
   const navigate = useNavigate();
   const now = useNow();
 
   const orderResult = useQuery(orderQuery(orderId));
+  const loadedOrderId = orderResult.data?.id;
+  useEffect(() => {
+    const strip = tabStrip.current;
+    const active = strip?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+    if (!strip || !active) return;
+    const visible = strip.getBoundingClientRect();
+    const button = active.getBoundingClientRect();
+    if (button.left < visible.left || button.right > visible.right) {
+      strip.scrollLeft += (button.left + button.right - visible.left - visible.right) / 2;
+    }
+  }, [tab, loadedOrderId, canBill]);
   const statusesResult = useQuery(statusesQuery);
   const baysResult = useQuery(baysQuery);
   const staffResult = useQuery(staffQuery);
@@ -333,7 +350,7 @@ function OrderPage() {
         </Stat>
 
         {/* Promised ETA */}
-        <Stat label="Promised ETA">
+        <Stat label="Promised pickup">
           <span
             className={cn(
               "font-mono font-medium",
@@ -488,7 +505,8 @@ function OrderPage() {
         }}
         className="mt-6"
       >
-        <div className="overflow-x-auto pb-1 scrollbar-none">
+        <p className="mb-1 text-xs text-muted-foreground sm:hidden">Swipe for more sections</p>
+        <div className="overflow-x-auto pb-1" ref={tabStrip}>
           <TabsList className="h-auto gap-1 rounded-2xl border border-border/60 bg-card/40 p-1.5">
             <TabsTrigger
               value="inspection"
@@ -522,6 +540,11 @@ function OrderPage() {
               >
                 <Receipt className="h-3.5 w-3.5" />
                 Billing
+                {status?.is_terminal &&
+                  invoices.isSuccess &&
+                  (invoices.data.some((invoice) => invoice.state === "issued")
+                    ? " · Issued"
+                    : " · Pending")}
               </TabsTrigger>
             )}
             <TabsTrigger

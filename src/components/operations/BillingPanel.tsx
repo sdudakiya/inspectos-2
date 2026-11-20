@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth-context";
 import { operationsQuery, cents, isMoneyAmount, type Row } from "@/lib/operations";
@@ -121,6 +121,17 @@ export function BillingPanel({ order }: { order: BoardOrder }) {
             >
               Add line
             </Button>
+            {!lines.length && (
+              <p className="text-sm text-muted-foreground">
+                Enter an item above and select Add line to include it in the total and enable
+                issuing.
+              </p>
+            )}
+            {!!lines.length && (description.trim() || unit.trim()) && (
+              <p className="text-sm text-muted-foreground">
+                Select Add line to include the item you are editing before issuing.
+              </p>
+            )}
             <ol className="space-y-2">
               {lines.map((line, index) => (
                 <li key={index} className="flex items-center justify-between gap-3 text-sm">
@@ -166,6 +177,8 @@ export function BillingPanel({ order }: { order: BoardOrder }) {
               data={{ number, lines, taxCents: validTax ? cents(tax) : 0, note }}
               disabled={
                 !lines.length ||
+                !!description.trim() ||
+                !!unit.trim() ||
                 !number.trim() ||
                 note.trim().length < 3 ||
                 !validTax ||
@@ -194,6 +207,11 @@ function Invoice({
   const [reference, setReference] = useState("");
   const [kind, setKind] = useState("payment");
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
+  const latestDraft = useRef(requestId);
+  function editDraft() {
+    latestDraft.current = crypto.randomUUID();
+    setRequestId(latestDraft.current);
+  }
   const net = payments.reduce(
     (sum, p) => sum + (p.kind === "payment" ? p.amount_cents : -p.amount_cents),
     0,
@@ -240,7 +258,7 @@ function Invoice({
                 value={kind}
                 onChange={(e) => {
                   setKind(e.target.value);
-                  setRequestId(crypto.randomUUID());
+                  editDraft();
                 }}
               >
                 <option value="payment">Payment received</option>
@@ -254,7 +272,7 @@ function Invoice({
                 value={amount}
                 onChange={(e) => {
                   setAmount(e.target.value);
-                  setRequestId(crypto.randomUUID());
+                  editDraft();
                 }}
               />
             </Field>
@@ -264,7 +282,7 @@ function Invoice({
                 value={method}
                 onChange={(e) => {
                   setMethod(e.target.value);
-                  setRequestId(crypto.randomUUID());
+                  editDraft();
                 }}
               >
                 {["cash", "card", "bank", "upi", "other"].map((m) => (
@@ -279,7 +297,7 @@ function Invoice({
                 maxLength={200}
                 onChange={(e) => {
                   setReference(e.target.value);
-                  setRequestId(crypto.randomUUID());
+                  editDraft();
                 }}
               />
             </Field>
@@ -297,9 +315,10 @@ function Invoice({
               }}
               disabled={!valid || Number(amount) <= 0 || !reference.trim()}
               onDone={() => {
+                if (latestDraft.current !== requestId) return;
                 setAmount("");
                 setReference("");
-                setRequestId(crypto.randomUUID());
+                editDraft();
               }}
             >
               Record {kind}

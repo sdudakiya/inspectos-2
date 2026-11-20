@@ -208,6 +208,12 @@ function Work() {
                 [];
               const doneCount = work.filter((t) => t.state === "done").length;
               const openP = openParts(o.id!).length;
+              const status = statuses.data?.find((s) => s.id === o.current_status_id);
+              const needsInspection =
+                queue === "mine" &&
+                (status?.status_code === "CHECKED_IN" ||
+                  status?.status_code === "DVI_INSPECTION") &&
+                (!d?.advisor_acknowledged_at || !work.length);
 
               return (
                 <article
@@ -233,7 +239,7 @@ function Work() {
 
                     <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
                       <span className="rounded-md bg-accent/60 px-2 py-0.5 text-[11px] font-semibold text-foreground">
-                        {statuses.data?.find((s) => s.id === o.current_status_id)?.label ?? "—"}
+                        {status?.label ?? "—"}
                       </span>
 
                       {work.length > 0 && (
@@ -285,7 +291,7 @@ function Work() {
                         tab:
                           queue === "parts"
                             ? "parts"
-                            : queue === "qc" || queue === "mine"
+                            : queue === "qc" || (queue === "mine" && !needsInspection)
                               ? "work"
                               : queue === "followups" || queue === "questions"
                                 ? "coordination"
@@ -300,7 +306,7 @@ function Work() {
                             ? "Open QC"
                             : queue === "followups" || queue === "questions"
                               ? "Open follow-up"
-                              : queue === "mine"
+                              : queue === "mine" && !needsInspection
                                 ? "Open repair work"
                                 : "Open inspection"}
                       </span>

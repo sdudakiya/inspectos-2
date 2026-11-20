@@ -47,7 +47,7 @@
   {
     "function": "correct_order_identity",
     "arguments": "p_order uuid, p_customer uuid, p_vehicle uuid, p_reason text, p_expected_version integer",
-    "sha256": "ea2de2e21d2b0abae6e7bd400f2efd807a3b3b94d901dd5ec3140e94be80297d"
+    "sha256": "6bc9c5face55df5b9c5b134c7b0713eebbcffd1221edec8cb991e2af4d4e4b31"
   },
   {
     "function": "create_service_link",
@@ -147,7 +147,7 @@
   {
     "function": "operations_action",
     "arguments": "p_action text, p_order uuid, p_data jsonb",
-    "sha256": "b8a56a0a3a0c565622a4ccd77ec51cc8a3dedc3012460298aa04635ca5466cc1"
+    "sha256": "500a0301d3fc9d143bbd9ff6d3dfdef49a62043d4e6878e181d70ecb48f5618a"
   },
   {
     "function": "operations_report",
@@ -212,7 +212,7 @@
   {
     "function": "quick_add_order",
     "arguments": "p jsonb",
-    "sha256": "f5d6e58dfa7de3f7f99bafedb76df932f256cb8e2309d14a315df821fb7d1405"
+    "sha256": "1526807312e1cae2f56548dbc4faf726bf287e3ba99ddfd8d46302f6957564a8"
   },
   {
     "function": "record_inspection_share",
@@ -245,6 +245,11 @@
     "sha256": "b2a2b76d5760910cd0152b11ccf9485d4c9d03338196f038b4cbdb4ce438772e"
   },
   {
+    "function": "require_vehicle_available",
+    "arguments": "p_shop uuid, p_vehicle uuid, p_except uuid",
+    "sha256": "fbb25a0abcdc53585437d551bd3c8c686ed366894cd06bf40fbb4793faae2122"
+  },
+  {
     "function": "revoke_service_document",
     "arguments": "p_document uuid",
     "sha256": "32791d40e3c5c3998ce1c0893613f2e9a754695c0e1a5e73fd7730228bfd05e5"
@@ -265,6 +270,11 @@
     "sha256": "9aaa09acd5967d7c5a2c92a5ca4feba9fa551ef9050896367345f4229f81b067"
   },
   {
+    "function": "save_inspection_template",
+    "arguments": "p_title text, p_categories jsonb, p_default boolean, p_template uuid",
+    "sha256": "10dd258a4bd1b1ff5864d50e0192e902295645beafdd4450291e83a4f836ed2b"
+  },
+  {
     "function": "schedule_estimate_followup",
     "arguments": "",
     "sha256": "b2631a304f7917d65e15589bf88d98ed2239e5d8531599846689a483f824833a"
@@ -282,7 +292,7 @@
   {
     "function": "seed_shop",
     "arguments": "p_shop uuid, p_with_samples boolean",
-    "sha256": "2ac4e857059b1ae36596864be2811be7b82af0bea00d17375e84c4078b485496"
+    "sha256": "68653660bc3e9968f892446e331114a732634b92687514710ae8e87998e37e48"
   },
   {
     "function": "set_staff_active",
@@ -307,7 +317,7 @@
   {
     "function": "transition_order",
     "arguments": "p_order uuid, p_status uuid, p_expected_version integer, p_eta_minutes integer, p_parts_vendor uuid, p_qc_signoff boolean, p_notes text, p_technician uuid, p_bay uuid",
-    "sha256": "b0ee3b2a70b37f1ceec6845522711161c7c66463bedd2a0db121173a141c91fe"
+    "sha256": "b88361144ea9415c1350ff1189895d5916203660b33b579ff0ae10bdaa50f152"
   },
   {
     "function": "update_profile_name",

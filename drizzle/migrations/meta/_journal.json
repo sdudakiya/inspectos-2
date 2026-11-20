@@ -148,6 +148,13 @@
       "when": 1795018122311,
       "tag": "0020_safe_checkin",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1795023600000,
+      "tag": "0021_ux_workflow_guards",
+      "breakpoints": true
     }
   ]
 }

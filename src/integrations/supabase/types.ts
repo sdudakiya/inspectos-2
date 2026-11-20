@@ -1988,6 +1988,10 @@ export type Database = {
       };
       request_replacement_link: { Args: { p_token: string; p_phone: string }; Returns: undefined };
       require_permission: { Args: { _perm: string }; Returns: string };
+      require_vehicle_available: {
+        Args: { p_shop: string; p_vehicle: string; p_except?: string };
+        Returns: undefined;
+      };
       revoke_service_document: { Args: { p_document: string }; Returns: undefined };
       revoke_service_links: { Args: { p_order: string }; Returns: undefined };
       role_permissions: {
@@ -2005,6 +2009,10 @@ export type Database = {
           p_item?: string;
           p_expected_updated_at?: string;
         };
+        Returns: string;
+      };
+      save_inspection_template: {
+        Args: { p_title: string; p_categories: Json; p_default: boolean; p_template?: string };
         Returns: string;
       };
       search_orders: {

@@ -195,7 +195,7 @@ export function CustomerServicePage({
 
         <p className="mt-2 text-xs text-muted-foreground">
           {data.eta ? (
-            <span className="font-medium text-foreground">Estimated Ready: {date(data.eta)}</span>
+            <span className="font-medium text-foreground">Promised pickup: {date(data.eta)}</span>
           ) : (
             "The shop has not set a collection time yet."
           )}
