@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Persona Test Matrix — ClaritAuto UX Audit</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #090d16;
+      --card-bg: rgba(22, 28, 45, 0.75);
+      --card-border: rgba(255, 255, 255, 0.08);
+      --sidebar-bg: #0d121f;
+      --sidebar-border: rgba(255, 255, 255, 0.07);
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --primary: #38bdf8;
+      --primary-glow: rgba(56, 189, 248, 0.2);
+      --accent: #0ea5e9;
+      --danger: #f87171;
+      --warning: #fbbf24;
+      --success: #34d399;
+      --code-bg: #0b1120;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-display: 'Inter Tight', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    [data-theme="light"] {
+      --bg: #f8fafc;
+      --card-bg: #ffffff;
+      --card-border: #e2e8f0;
+      --sidebar-bg: #f1f5f9;
+      --sidebar-border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --text-dim: #94a3b8;
+      --primary: #0284c7;
+      --primary-glow: rgba(2, 132, 199, 0.15);
+      --accent: #0369a1;
+      --danger: #dc2626;
+      --warning: #d97706;
+      --success: #059669;
+      --code-bg: #f1f5f9;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      display: flex;
+      min-height: 100vh;
+      overflow-x: hidden;
+      font-size: 15px;
+    }
+
+    /* ── Sidebar ── */
+    .sidebar {
+      width: 280px;
+      background: var(--sidebar-bg);
+      border-right: 1px solid var(--sidebar-border);
+      display: flex;
+      flex-direction: column;
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 40;
+      transition: transform 0.25s ease;
+    }
+
+    .sidebar-header {
+      padding: 1.25rem 1.25rem 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--sidebar-border);
+    }
+
+    .brand-logo { display: flex; align-items: center; gap: 0.75rem; }
+    .logo-mark {
+      width: 32px;
+      height: 32px;
+      background: linear-gradient(135deg, #0ea5e9, #38bdf8);
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      color: #fff;
+      font-family: var(--font-display);
+      font-size: 16px;
+      box-shadow: 0 0 15px var(--primary-glow);
+    }
+
+    .logo-text { display: flex; flex-direction: column; line-height: 1.2; }
+    .brand-name { font-family: var(--font-display); font-weight: 700; font-size: 16px; color: var(--text); }
+    .brand-sub { font-size: 11px; color: var(--text-muted); letter-spacing: 0.5px; }
+    .sidebar-toggle { display: none; background: transparent; border: 0; color: var(--text); font-size: 20px; cursor: pointer; }
+
+    .sidebar-search { padding: 0.75rem 1.25rem; }
+    .sidebar-search input {
+      width: 100%;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 0.5rem 0.75rem;
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .sidebar-search input:focus { border-color: var(--primary); }
+
+    .sidebar-nav {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0.5rem 0.75rem 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+    }
+
+    .nav-group-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      color: var(--text-dim);
+      padding: 0.5rem 0.5rem 0.25rem;
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.6rem 0.75rem;
+      border-radius: 8px;
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 500;
+      transition: all 0.15s ease;
+    }
+
+    .nav-item:hover { background: rgba(255, 255, 255, 0.04); color: var(--text); }
+    .nav-item.active {
+      background: var(--primary-glow);
+      color: var(--primary);
+      font-weight: 600;
+    }
+    .nav-icon { font-size: 15px; }
+    .nav-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .sidebar-footer {
+      padding: 1rem 1.25rem;
+      border-top: 1px solid var(--sidebar-border);
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      font-size: 12px;
+    }
+    .theme-switch-row { display: flex; justify-content: space-between; align-items: center; color: var(--text-muted); }
+    .theme-btn {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      color: var(--text);
+      padding: 0.3rem 0.6rem;
+      border-radius: 6px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .meta-tag { font-family: var(--font-mono); font-size: 11px; color: var(--text-dim); }
+
+    /* ── Main Content Area ── */
+    .app-main {
+      margin-left: 280px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(9, 13, 22, 0.85);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--card-border);
+      padding: 0.75rem 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    [data-theme="light"] .app-header { background: rgba(248, 250, 252, 0.85); }
+
+    .header-left { display: flex; align-items: center; gap: 1rem; }
+    .mobile-menu-btn { display: none; background: transparent; border: 0; color: var(--text); font-size: 20px; cursor: pointer; }
+    .breadcrumbs { display: flex; align-items: center; gap: 0.5rem; font-size: 13px; font-weight: 500; }
+    .breadcrumbs a { color: var(--text-muted); text-decoration: none; }
+    .breadcrumbs a:hover { color: var(--text); }
+    .bc-sep { color: var(--text-dim); }
+    .bc-current { color: var(--text); font-weight: 600; }
+
+    .header-right { display: flex; align-items: center; gap: 0.75rem; }
+    .action-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      color: var(--text);
+      padding: 0.4rem 0.75rem;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.15s;
+    }
+    .action-btn:hover { border-color: var(--primary); color: var(--primary); }
+
+    .content-body {
+      padding: 2.5rem 2.5rem 6rem;
+      max-width: 1080px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    /* ── Typography & Prose ── */
+    .heading-h1 {
+      font-family: var(--font-display);
+      font-size: 2.25rem;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      margin-bottom: 1.5rem;
+      line-height: 1.25;
+      color: var(--text);
+      border-bottom: 1px solid var(--card-border);
+      padding-bottom: 0.75rem;
+    }
+    .heading-h2 {
+      font-family: var(--font-display);
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-top: 2.5rem;
+      margin-bottom: 1rem;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .heading-h3 {
+      font-family: var(--font-display);
+      font-size: 1.15rem;
+      font-weight: 600;
+      margin-top: 1.75rem;
+      margin-bottom: 0.75rem;
+      color: var(--text);
+    }
+    .heading-h4 {
+      font-size: 1rem;
+      font-weight: 600;
+      margin-top: 1.25rem;
+      margin-bottom: 0.5rem;
+      color: var(--text-muted);
+    }
+
+    .anchor-link { opacity: 0; color: var(--primary); text-decoration: none; font-size: 0.85em; margin-right: 0.25rem; transition: opacity 0.15s; }
+    h1:hover .anchor-link, h2:hover .anchor-link, h3:hover .anchor-link { opacity: 1; }
+
+    .prose-p { margin-bottom: 1.25rem; color: var(--text-muted); line-height: 1.75; font-size: 15px; }
+    .prose-p strong { color: var(--text); font-weight: 600; }
+
+    .divider { border: 0; height: 1px; background: var(--card-border); margin: 2.5rem 0; }
+
+    .callout {
+      margin: 1.5rem 0;
+      padding: 1rem 1.25rem;
+      background: rgba(14, 165, 233, 0.08);
+      border-left: 3px solid var(--primary);
+      border-radius: 0 8px 8px 0;
+      color: var(--text);
+      font-size: 14px;
+    }
+
+    /* ── Badges ── */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.15rem 0.5rem;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
+      font-family: var(--font-mono);
+    }
+    .badge-p0 { background: rgba(248, 113, 113, 0.18); color: #f87171; border: 1px solid rgba(248, 113, 113, 0.3); }
+    .badge-p1 { background: rgba(251, 146, 60, 0.18); color: #fb923c; border: 1px solid rgba(251, 146, 60, 0.3); }
+    .badge-p2 { background: rgba(251, 191, 36, 0.18); color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.3); }
+    .badge-p3 { background: rgba(56, 189, 248, 0.18); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3); }
+    .badge-pass { background: rgba(52, 211, 153, 0.18); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.3); }
+    .badge-fail { background: rgba(248, 113, 113, 0.18); color: #f87171; border: 1px solid rgba(248, 113, 113, 0.3); }
+    .badge-blocked { background: rgba(168, 85, 247, 0.18); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.3); }
+    .badge-red { background: rgba(239, 68, 68, 0.15); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.3); }
+    .badge-yellow { background: rgba(245, 158, 11, 0.15); color: #f59e0b; border: 1px solid rgba(245, 158, 11, 0.3); }
+    .badge-green { background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.3); }
+
+    /* ── Tables ── */
+    .table-container {
+      margin: 1.5rem 0 2rem;
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      overflow-x: auto;
+      background: var(--card-bg);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+    }
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      text-align: left;
+    }
+    .data-table th {
+      background: rgba(255, 255, 255, 0.03);
+      padding: 0.75rem 1rem;
+      font-weight: 600;
+      color: var(--text);
+      border-bottom: 1px solid var(--card-border);
+      text-transform: uppercase;
+      font-size: 11px;
+      letter-spacing: 0.5px;
+    }
+    .data-table td {
+      padding: 0.75rem 1rem;
+      border-bottom: 1px solid var(--card-border);
+      color: var(--text-muted);
+      vertical-align: top;
+    }
+    .data-table tr:last-child td { border-bottom: 0; }
+    .data-table tr:hover td { background: rgba(255, 255, 255, 0.02); color: var(--text); }
+
+    /* ── Lists ── */
+    .custom-list { margin: 1rem 0 1.5rem 1.5rem; color: var(--text-muted); line-height: 1.7; font-size: 14px; }
+    .custom-list li { margin-bottom: 0.5rem; }
+    .custom-list li strong { color: var(--text); }
+
+    /* ── Code Blocks ── */
+    .inline-code {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      background: var(--code-bg);
+      border: 1px solid var(--card-border);
+      padding: 0.15rem 0.4rem;
+      border-radius: 4px;
+      color: #38bdf8;
+    }
+    .code-wrapper {
+      margin: 1.5rem 0;
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      background: var(--code-bg);
+      overflow: hidden;
+    }
+    .code-header {
+      background: rgba(255, 255, 255, 0.04);
+      padding: 0.4rem 0.8rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-family: var(--font-mono);
+      color: var(--text-dim);
+      border-bottom: 1px solid var(--card-border);
+    }
+    .copy-btn {
+      background: transparent;
+      border: 0;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 11px;
+    }
+    .copy-btn:hover { color: var(--primary); }
+    .code-wrapper pre {
+      padding: 1rem;
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.6;
+      color: #e2e8f0;
+    }
+
+    /* ── Mermaid Diagrams ── */
+    .mermaid-wrapper {
+      margin: 2rem 0;
+      padding: 1.5rem;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      display: flex;
+      justify-content: center;
+      overflow-x: auto;
+    }
+
+    /* ── Evidence Pills & Thumbnails ── */
+    .evidence-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      background: rgba(14, 165, 233, 0.12);
+      border: 1px solid rgba(14, 165, 233, 0.3);
+      padding: 0.2rem 0.5rem;
+      border-radius: 6px;
+      font-size: 12px;
+      color: #38bdf8;
+      cursor: pointer;
+      font-family: var(--font-mono);
+      margin: 0.15rem 0;
+      transition: all 0.15s;
+    }
+    .evidence-pill:hover {
+      background: rgba(14, 165, 233, 0.25);
+      border-color: #38bdf8;
+      transform: translateY(-1px);
+    }
+    .pill-icon { font-size: 12px; }
+    .pill-name { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pill-action { font-size: 10px; background: rgba(56, 189, 248, 0.2); padding: 0.1rem 0.3rem; border-radius: 4px; text-transform: uppercase; font-weight: 700; }
+
+    .img-preview-card {
+      position: relative;
+      margin: 1.5rem 0;
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      overflow: hidden;
+      cursor: pointer;
+      background: #000;
+      max-height: 480px;
+      display: flex;
+      justify-content: center;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25);
+    }
+    .img-preview-card img {
+      max-width: 100%;
+      height: auto;
+      object-fit: contain;
+      transition: transform 0.2s ease;
+    }
+    .img-preview-card:hover img { transform: scale(1.015); }
+    .img-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.35);
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .img-preview-card:hover .img-overlay { opacity: 1; }
+    .img-zoom-btn {
+      background: var(--primary);
+      color: #000;
+      font-weight: 700;
+      font-size: 13px;
+      padding: 0.5rem 1rem;
+      border-radius: 8px;
+    }
+    .img-caption { color: #fff; font-size: 12px; font-weight: 500; }
+
+    .internal-link, .external-link { color: var(--primary); text-decoration: none; font-weight: 500; }
+    .internal-link:hover, .external-link:hover { text-decoration: underline; }
+
+    /* ── Lightbox Modal ── */
+    .lightbox-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.92);
+      backdrop-filter: blur(8px);
+      z-index: 100;
+      justify-content: center;
+      align-items: center;
+      padding: 1.5rem;
+      cursor: zoom-out;
+    }
+    .lightbox-modal.active { display: flex; }
+    .lightbox-content {
+      max-width: 95vw;
+      max-height: 95vh;
+      object-fit: contain;
+      border-radius: 8px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.8);
+      cursor: default;
+    }
+    .lightbox-close {
+      position: absolute;
+      top: 1.5rem;
+      right: 1.5rem;
+      background: rgba(255, 255, 255, 0.15);
+      color: #fff;
+      border: 0;
+      font-size: 24px;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+    .lightbox-caption {
+      position: absolute;
+      bottom: 1.5rem;
+      background: rgba(0, 0, 0, 0.7);
+      color: #fff;
+      padding: 0.5rem 1rem;
+      border-radius: 6px;
+      font-size: 13px;
+      font-family: var(--font-mono);
+    }
+
+    /* ── Responsiveness ── */
+    @media (max-width: 900px) {
+      .sidebar { transform: translateX(-100%); }
+      .sidebar.open { transform: translateX(0); }
+      .app-main { margin-left: 0; }
+      .mobile-menu-btn { display: block; }
+      .sidebar-toggle { display: block; }
+      .content-body { padding: 1.5rem 1rem 4rem; }
+      .action-btn.prev-btn, .action-btn.next-btn { display: none; }
+    }
+
+    @media print {
+      .sidebar, .app-header { display: none; }
+      .app-main { margin-left: 0; }
+      body { background: #fff; color: #000; }
+    }
+  </style>
+</head>
+<body>
+  
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="brand-logo">
+          <span class="logo-mark">C</span>
+          <div class="logo-text">
+            <span class="brand-name">ClaritAuto</span>
+            <span class="brand-sub">UX & QA Audit</span>
+          </div>
+        </div>
+        <button class="sidebar-toggle" onclick="toggleSidebar()" aria-label="Toggle Navigation">☰</button>
+      </div>
+
+      <div class="sidebar-search">
+        <input type="text" id="searchInput" placeholder="Filter sections & findings..." oninput="filterNavigation(this.value)" />
+      </div>
+
+      <nav class="sidebar-nav" id="sidebarNav">
+        <div class="nav-group-title">AUDIT REPORTS</div>
+        
+            <a href="01-executive-summary.html" class="nav-item " data-title="executive summary">
+              <span class="nav-icon">📊</span>
+              <span class="nav-label">01. Executive Summary</span>
+            </a>
+          
+            <a href="02-application-persona-map.html" class="nav-item " data-title="application & persona map">
+              <span class="nav-icon">🗺️</span>
+              <span class="nav-label">02. Application & Persona Map</span>
+            </a>
+          
+            <a href="03-persona-test-matrix.html" class="nav-item active" data-title="persona test matrix">
+              <span class="nav-icon">🧪</span>
+              <span class="nav-label">03. Persona Test Matrix</span>
+            </a>
+          
+            <a href="04-ux-findings.html" class="nav-item " data-title="ux findings & defects">
+              <span class="nav-icon">🔍</span>
+              <span class="nav-label">04. UX Findings & Defects</span>
+            </a>
+          
+            <a href="05-workflow-contradictions.html" class="nav-item " data-title="workflow contradictions">
+              <span class="nav-icon">⚡</span>
+              <span class="nav-label">05. Workflow Contradictions</span>
+            </a>
+          
+            <a href="06-functional-test-results.html" class="nav-item " data-title="functional test results">
+              <span class="nav-icon">✅</span>
+              <span class="nav-label">06. Functional Test Results</span>
+            </a>
+          
+            <a href="07-recommended-improvements.html" class="nav-item " data-title="strategic roadmap">
+              <span class="nav-icon">🚀</span>
+              <span class="nav-label">07. Strategic Roadmap</span>
+            </a>
+          
+            <a href="08-test-accounts.html" class="nav-item " data-title="test accounts registry">
+              <span class="nav-icon">👥</span>
+              <span class="nav-label">08. Test Accounts Registry</span>
+            </a>
+          
+            <a href="09-coverage-and-limitations.html" class="nav-item " data-title="coverage & limitations">
+              <span class="nav-icon">🛡️</span>
+              <span class="nav-label">09. Coverage & Limitations</span>
+            </a>
+          
+
+        <div class="nav-group-title" style="margin-top: 1.5rem;">EVIDENCE ARCHIVE</div>
+        <a href="../evidence/" target="_blank" class="nav-item">
+          <span class="nav-icon">🖼️</span>
+          <span class="nav-label">100+ Screenshots Folder</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="theme-switch-row">
+          <span>Theme</span>
+          <button id="themeToggleBtn" onclick="toggleTheme()" class="theme-btn">🌓 Mode</button>
+        </div>
+        <div class="meta-tag">Target: Staging/Dev</div>
+      </div>
+    </aside>
+  
+
+  <main class="app-main">
+    
+    <header class="app-header">
+      <div class="header-left">
+        <button class="mobile-menu-btn" onclick="toggleSidebar()">☰</button>
+        <div class="breadcrumbs">
+          <a href="index.html">Audit Portal</a>
+          <span class="bc-sep">/</span>
+          <span class="bc-current">Persona Test Matrix</span>
+        </div>
+      </div>
+      <div class="header-right">
+        <button class="action-btn" onclick="window.print()">🖨️ Print Report</button>
+        <a href="02-application-persona-map.html" class="action-btn prev-btn" title="Previous: Application & Persona Map">← Application & …</a>
+        <a href="04-ux-findings.html" class="action-btn next-btn" title="Next: UX Findings & Defects">UX Findings & … →</a>
+      </div>
+    </header>
+  
+
+    <article class="content-body">
+      <h1 id="claritauto-persona-based-end-to-end-test-matrix" class="heading-h1"><a href="#claritauto-persona-based-end-to-end-test-matrix" class="anchor-link">#</a> ClaritAuto Persona-Based End-to-End Test Matrix</h1>
+<p class="prose-p"><strong>Document Reference:</strong> <code class="inline-code">docs/ux-audit/03-persona-test-matrix.md</code>  </p>
+<p class="prose-p"><strong>Test Environment:</strong> <code class="inline-code">https://dev-inspectos.kalindimarketing.com</code>  </p>
+<p class="prose-p"><strong>Execution Mode:</strong> Real Playwright Chromium Automation & Authenticated User Sessions  </p>
+<p class="prose-p"><strong>Primary Live Test Record:</strong> Repair Order #1002 (<code class="inline-code">cdb1a3d1-fa5f-4608-9310-e209397fc64f</code>)</p>
+<p class="prose-p">---</p>
+<h2 id="1-test-matrix-summary" class="heading-h2"><a href="#1-test-matrix-summary" class="anchor-link">#</a> 1. Test Matrix Summary</h2>
+<div class="table-container"><table class="data-table">
+<thead><tr><th>Persona</th><th>Tested Routes</th><th>Workflows Executed</th><th>Functional Status</th><th>UX Usability Status</th><th>Evidence Screenshots</th></tr></thead><tbody>
+<tr><td><strong>Service Advisor</strong></td><td><code class="inline-code">/board</code>, <code class="inline-code">/schedule</code>, <code class="inline-code">/bays</code>, <code class="inline-code">/history</code>, <code class="inline-code">/ro/:id</code></td><td>Vehicle Intake Check-in, Bay/Tech Assignment, DVI Review, Pricing, Estimate Publish, Customer Acknowledgment, Status Transitions</td><td><strong><span class="badge badge-pass">PASS</span></strong></td><td>🟡 Friction (Unpriced Publish Blocker, Hydration Form Drops)</td><td><button class="evidence-pill" onclick="openLightbox('../evidence/advisor-04-published-success.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">advisor-04-published-success.png</span> <span class="pill-action">Inspect</span></button>, <button class="evidence-pill" onclick="openLightbox('../evidence/advisor-08-work-qc-tab.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">advisor-08-work-qc-tab.png</span> <span class="pill-action">Inspect</span></button></td></tr>
+<tr><td><strong>Technician</strong></td><td><code class="inline-code">/board</code>, <code class="inline-code">/work</code>, <code class="inline-code">/bays</code>, <code class="inline-code">/ro/:id</code></td><td>Open Assigned RO, Start DVI, Grade 13 Inspection Items, Upload Notes, Submit for Advisor Review, Labor Clock, Complete Tasks, QC Sign-off</td><td><strong><span class="badge badge-pass">PASS</span></strong></td><td>🟡 Friction (Can submit unpriced items, no guidance on pricing requirement)</td><td><button class="evidence-pill" onclick="openLightbox('../evidence/tech-inspection-submitted.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">tech-inspection-submitted.png</span> <span class="pill-action">Inspect</span></button>, <button class="evidence-pill" onclick="openLightbox('../evidence/tech-03-work-completed.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">tech-03-work-completed.png</span> <span class="pill-action">Inspect</span></button></td></tr>
+<tr><td><strong>Customer (Vehicle Owner)</strong></td><td><code class="inline-code">/portal/$token</code>, <code class="inline-code">/customer</code></td><td>Review Inspection Findings, Condition Badges, Photos, Approve Brakes ($250), Decline Tires ($120), Electronic Signature, Consent Checkbox, Submit Authorization, View Invoice & Chat</td><td><strong><span class="badge badge-pass">PASS</span></strong></td><td>🟢 Smooth (Clear touch targets, intuitive decision cards, instant confirmation)</td><td><button class="evidence-pill" onclick="openLightbox('../evidence/customer-01-portal-findings.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">customer-01-portal-findings.png</span> <span class="pill-action">Inspect</span></button>, <button class="evidence-pill" onclick="openLightbox('../evidence/customer-03-authorized-success.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">customer-03-authorized-success.png</span> <span class="pill-action">Inspect</span></button></td></tr>
+<tr><td><strong>Parts Specialist</strong></td><td><code class="inline-code">/board</code>, <code class="inline-code">/work</code>, <code class="inline-code">/ro/:id</code></td><td>Filter Parts Queue, Request Part Line Item (<code class="inline-code">BP-CRV-2023</code>), Record Quantity & Cost, Assign Vendor, Track Sourcing Status</td><td><strong><span class="badge badge-pass">PASS</span></strong></td><td>🟡 Friction (Inline form validation silently disables button without field hints)</td><td><button class="evidence-pill" onclick="openLightbox('../evidence/parts-01-parts-tab-initial.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">parts-01-parts-tab-initial.png</span> <span class="pill-action">Inspect</span></button>, <button class="evidence-pill" onclick="openLightbox('../evidence/parts-02-parts-tab-updated.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">parts-02-parts-tab-updated.png</span> <span class="pill-action">Inspect</span></button></td></tr>
+<tr><td><strong>Shop Owner</strong></td><td><code class="inline-code">/board</code>, <code class="inline-code">/work</code>, <code class="inline-code">/schedule</code>, <code class="inline-code">/bays</code>, <code class="inline-code">/reports</code>, <code class="inline-code">/settings</code></td><td>Global Floor Oversight, Issue Invoice (<code class="inline-code">INV-1002</code>), Record Manual Card Payment ($250.00), Balance Verification ($0.00), Shop Settings & Staff Inspection</td><td><strong><span class="badge badge-pass">PASS</span></strong></td><td>🟢 Strong (Clean billing UI, real-time balance calculations)</td><td><button class="evidence-pill" onclick="openLightbox('../evidence/owner-02-billing-tab-initial.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">owner-02-billing-tab-initial.png</span> <span class="pill-action">Inspect</span></button>, <button class="evidence-pill" onclick="openLightbox('../evidence/owner-03-billing-paid.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">owner-03-billing-paid.png</span> <span class="pill-action">Inspect</span></button></td></tr>
+<tr><td><strong>MSO Enterprise Owner</strong></td><td><code class="inline-code">/branches</code>, <code class="inline-code">/reports</code>, <code class="inline-code">/board</code>, <code class="inline-code">/settings</code></td><td>Multi-branch inspection, branch switching, cross-location revenue and ARO analytics, global operational audits</td><td><strong><span class="badge badge-pass">PASS</span></strong></td><td>🟡 Friction (Branch switcher requires full page reload; empty reports if shop lacks historical baseline)</td><td><button class="evidence-pill" onclick="openLightbox('../evidence/mso-03-branches-view.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">mso-03-branches-view.png</span> <span class="pill-action">Inspect</span></button>, <button class="evidence-pill" onclick="openLightbox('../evidence/mso-04-reports-view.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">mso-04-reports-view.png</span> <span class="pill-action">Inspect</span></button></td></tr>
+</tbody></table></div>
+<p class="prose-p">---</p>
+<h2 id="2-detailed-persona-workflow-execution-logs" class="heading-h2"><a href="#2-detailed-persona-workflow-execution-logs" class="anchor-link">#</a> 2. Detailed Persona Workflow Execution Logs</h2>
+<h3 id="persona-1-service-advisor-sdudakiya-uxauditsa-gmail-com" class="heading-h3"><a href="#persona-1-service-advisor-sdudakiya-uxauditsa-gmail-com" class="anchor-link">#</a> Persona 1: Service Advisor (<code class="inline-code">sdudakiya+uxauditsa@gmail.com</code>)</h3>
+<div class="table-container"><table class="data-table">
+<thead><tr><th>Workflow ID</th><th>Workflow Step</th><th>Preconditions</th><th>Executed Action</th><th>Functional Result</th><th>UX Evaluation</th><th>Evidence</th></tr></thead><tbody>
+<tr><td><strong>SA-01</strong></td><td>Landing & Auth</td><td>User signed out</td><td>Navigate to <code class="inline-code">/?next=/board</code>, enter credentials, click "Sign in"</td><td><strong><span class="badge badge-pass">PASS</span></strong></td><td>Form inputs lack pre-hydration lock; clicking before JS loads causes native form submit</td><td><button class="evidence-pill" onclick="openLightbox('../evidence/auth-screen-service-advisor.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">auth-screen-service-advisor.png</span> <span class="pill-action">Inspect</span></button></td></tr>
+<tr><td><strong>SA-02</strong></td><td>Vehicle Intake Check-in</td><td>On <code class="inline-code">/board</code></td><td>Click "Quick check-in", fill Customer: <code class="inline-code">[UX-AUDIT] Sarah Auditor</code>, Phone: <code class="inline-code">5552345678</code>, Vehicle: <code class="inline-code">2023 Honda CR-V</code>, Plate: <code class="inline-code">AUDIT99</code>, Odo: <code class="inline-code">38500</code>, Concern: <code class="inline-code">Brake squeal...</code></td><td><strong><span class="badge badge-pass">PASS</span></strong></td><td>Fast modal intake; RO #1002 generated instantly with clean toast feedback</td><td><button class="evidence-pill" onclick="openLightbox('../evidence/step01-checkin-filled.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">step01-checkin-filled.png</span> <span class="pill-action">Inspect</span></button>, <button class="evidence-pill" onclick="openLightbox('../evidence/step01-checkin-after-submit.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">step01-checkin-after-submit.png</span> <span class="pill-action">Inspect</span></button></td></tr>
+<tr><td><strong>SA-03</strong></td><td>Floor Assignment</td><td>RO #1002 created</td><td>Select Bay: <code class="inline-code">Bay 1</code>, Select Technician: <code class="inline-code">Technician</code></td><td><strong><span class="badge badge-pass">PASS</span></strong></td><td>Inline dropdown saves immediately; no extraneous save button required</td><td><button class="evidence-pill" onclick="openLightbox('../evidence/stage2-ro-assigned.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">stage2-ro-assigned.png</span> <span class="pill-action">Inspect</span></button></td></tr>
+<tr><td><strong>SA-04</strong></td><td>Status Transition to DVI</td><td>RO in Intake</td><td>Click "Move Status", select "Digital Inspection (DVI)", confirm</td><td><strong><span class="badge badge-pass">PASS</span></strong></td><td>Modal has high vertical height on mobile viewports; confirm button text dynamic</td><td><button class="evidence-pill" onclick="openLightbox('../evidence/advisor-07-status-dialog.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">advisor-07-status-dialog.png</span> <span class="pill-action">Inspect</span></button></td></tr>
+<tr><td><strong>SA-05</strong></td><td>Pricing & Recommendation Review</td><td>DVI submitted by tech</td><td>Open Inspection tab, fill $250.00 for Front Brakes, $120.00 for Tires, click "Save changes"</td><td><strong><span class="badge badge-pass">PASS</span></strong></td><td>Individual "Save changes" button required per card; bulk save or autosave on blur missing</td><td><button class="evidence-pill" onclick="openLightbox('../evidence/sa-inspection-priced.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">sa-inspection-priced.png</span> <span class="pill-action">Inspect</span></button></td></tr>
+<tr><td><strong>SA-06</strong></td><td>Record Advisor Review</td><td>All items priced</td><td>Click "Record advisor review"</td><td><strong><span class="badge badge-pass">PASS</span></strong></td><td>Button updates instantly; advisor review timestamp recorded</td><td><button class="evidence-pill" onclick="openLightbox('../evidence/sa-review-recorded.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">sa-review-recorded.png</span> <span class="pill-action">Inspect</span></button></td></tr>
+<tr><td><strong>SA-07</strong></td><td>Publish Customer Estimate</td><td>Advisor review recorded</td><td>Click "Publish estimate & create link"</td><td><strong><span class="badge badge-pass">PASS</span></strong></td><td>Previous unpriced items caused unhandled exception; once priced, green portal link container appears</td><td><button class="evidence-pill" onclick="openLightbox('../evidence/advisor-04-published-success.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">advisor-04-published-success.png</span> <span class="pill-action">Inspect</span></button></td></tr>
+<tr><td><strong>SA-08</strong></td><td>Acknowledge Customer Authorization</td><td>Customer approved work</td><td>Click "Acknowledge customer decisions" banner</td><td><strong><span class="badge badge-pass">PASS</span></strong></td><td>Banner clears, tasks automatically populate in Work & QC tab</td><td><button class="evidence-pill" onclick="openLightbox('../evidence/advisor-06-acknowledged.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">advisor-06-acknowledged.png</span> <span class="pill-action">Inspect</span></button></td></tr>
+</tbody></table></div>
+<p class="prose-p">---</p>
+<h3 id="persona-2-technician-sdudakiya-uxaudittech-gmail-com" class="heading-h3"><a href="#persona-2-technician-sdudakiya-uxaudittech-gmail-com" class="anchor-link">#</a> Persona 2: Technician (<code class="inline-code">sdudakiya+uxaudittech@gmail.com</code>)</h3>
+<div class="table-container"><table class="data-table">
+<thead><tr><th>Workflow ID</th><th>Workflow Step</th><th>Preconditions</th><th>Executed Action</th><th>Functional Result</th><th>UX Evaluation</th><th>Evidence</th></tr></thead><tbody>
+<tr><td><strong>TECH-01</strong></td><td>View Assigned Work</td><td>Signed in as Tech</td><td>Navigate to <code class="inline-code">/work</code> and <code class="inline-code">/board</code></td><td><strong><span class="badge badge-pass">PASS</span></strong></td><td>Board automatically highlights RO #1002 assigned to technician</td><td><button class="evidence-pill" onclick="openLightbox('../evidence/landing-technician.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">landing-technician.png</span> <span class="pill-action">Inspect</span></button></td></tr>
+<tr><td><strong>TECH-02</strong></td><td>Start Inspection</td><td>RO assigned</td><td>Select default DVI template, click "Start inspection"</td><td><strong><span class="badge badge-pass">PASS</span></strong></td><td>Generates 13 checklist items grouped by categories (Brakes, Engine, Suspension, Lights)</td><td><button class="evidence-pill" onclick="openLightbox('../evidence/tech-inspection-started.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">tech-inspection-started.png</span> <span class="pill-action">Inspect</span></button></td></tr>
+<tr><td><strong>TECH-03</strong></td><td>Grade Checklist Items</td><td>DVI active</td><td>Mark Brakes as Red (Now), Tires as Yellow (Soon), Remaining as Green (Good)</td><td><strong><span class="badge badge-pass">PASS</span></strong></td><td>Clear color coding (Red/Yellow/Green); clicking condition creates item immediately</td><td><button class="evidence-pill" onclick="openLightbox('../evidence/tech-inspection-items-filled.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">tech-inspection-items-filled.png</span> <span class="pill-action">Inspect</span></button></td></tr>
+<tr><td><strong>TECH-04</strong></td><td>Submit Inspection</td><td>All items graded</td><td>Click "Submit for advisor review"</td><td><strong><span class="badge badge-pass">PASS</span></strong></td><td>UI allows submission without pricing; does not warn technician that unpriced items block publication</td><td><button class="evidence-pill" onclick="openLightbox('../evidence/tech-inspection-submitted.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">tech-inspection-submitted.png</span> <span class="pill-action">Inspect</span></button></td></tr>
+<tr><td><strong>TECH-05</strong></td><td>Labor Clock Tracking</td><td>Approved work acknowledged</td><td>Click "Start labor clock", record repair work, click "Stop labor clock"</td><td><strong><span class="badge badge-pass">PASS</span></strong></td><td>Active timer badge displays running elapsed time; entries persist in labor audit</td><td><button class="evidence-pill" onclick="openLightbox('../evidence/tech-02-work-tab-initial.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">tech-02-work-tab-initial.png</span> <span class="pill-action">Inspect</span></button></td></tr>
+<tr><td><strong>TECH-06</strong></td><td>Task Completion & QC</td><td>Work finished</td><td>Click "Complete task", check road test & repair verification, record QC pass</td><td><strong><span class="badge badge-pass">PASS</span></strong></td><td>Clean checkbox list; prevents marking complete if unacknowledged</td><td><button class="evidence-pill" onclick="openLightbox('../evidence/tech-03-work-completed.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">tech-03-work-completed.png</span> <span class="pill-action">Inspect</span></button></td></tr>
+</tbody></table></div>
+<p class="prose-p">---</p>
+<h3 id="persona-3-customer-vehicle-owner-consumer-persona" class="heading-h3"><a href="#persona-3-customer-vehicle-owner-consumer-persona" class="anchor-link">#</a> Persona 3: Customer / Vehicle Owner (Consumer Persona)</h3>
+<div class="table-container"><table class="data-table">
+<thead><tr><th>Workflow ID</th><th>Workflow Step</th><th>Preconditions</th><th>Executed Action</th><th>Functional Result</th><th>UX Evaluation</th><th>Evidence</th></tr></thead><tbody>
+<tr><td><strong>CUST-01</strong></td><td>Open Service Portal</td><td>Token generated</td><td>Navigate to <code class="inline-code">/portal/JGFFv93ThKuVD2mM3D9Yh9LY6WCAgpP0gpGUsZ4_7fU</code></td><td><strong><span class="badge badge-pass">PASS</span></strong></td><td>Beautiful mobile-optimized portal; displays vehicle, shop contact, and floor status</td><td><button class="evidence-pill" onclick="openLightbox('../evidence/customer-01-portal-findings.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">customer-01-portal-findings.png</span> <span class="pill-action">Inspect</span></button></td></tr>
+<tr><td><strong>CUST-02</strong></td><td>Review Inspection Findings</td><td>Estimate published</td><td>Expand Front Brakes (Red, ₹250.00) and Tire Tread (Yellow, ₹120.00)</td><td><strong><span class="badge badge-pass">PASS</span></strong></td><td>Findings explain safety urgency; price is prominently displayed in shop currency</td><td><button class="evidence-pill" onclick="openLightbox('../evidence/customer-01-portal-findings.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">customer-01-portal-findings.png</span> <span class="pill-action">Inspect</span></button></td></tr>
+<tr><td><strong>CUST-03</strong></td><td>Record Decisions</td><td>In Review Card</td><td>Click "Approve" on Brakes ($250.00), click "Decline" on Tires ($120.00)</td><td><strong><span class="badge badge-pass">PASS</span></strong></td><td>Touch targets are 44px+ min-height; estimated approval total updates dynamically to $250.00</td><td><button class="evidence-pill" onclick="openLightbox('../evidence/customer-02-decisions-selected.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">customer-02-decisions-selected.png</span> <span class="pill-action">Inspect</span></button></td></tr>
+<tr><td><strong>CUST-04</strong></td><td>Authorize & E-Sign</td><td>All decisions made</td><td>Type "Sarah Auditor" in signature input, check legal consent box, click "Confirm & Authorize Selected Work"</td><td><strong><span class="badge badge-pass">PASS</span></strong></td><td>Instant confirmation banner appears; scope locks; cannot be resubmitted or tampered with</td><td><button class="evidence-pill" onclick="openLightbox('../evidence/customer-03-authorized-success.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">customer-03-authorized-success.png</span> <span class="pill-action">Inspect</span></button></td></tr>
+<tr><td><strong>CUST-05</strong></td><td>View Invoice & Chat Tabs</td><td>Decisions submitted</td><td>Switch to "Invoice & Pickup" and "Chat" tabs</td><td><strong><span class="badge badge-pass">PASS</span></strong></td><td>Clean tabbed navigation; chat allows direct message sending to shop</td><td><button class="evidence-pill" onclick="openLightbox('../evidence/customer-04-invoice-pickup-tab.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">customer-04-invoice-pickup-tab.png</span> <span class="pill-action">Inspect</span></button>, <button class="evidence-pill" onclick="openLightbox('../evidence/customer-05-chat-tab.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">customer-05-chat-tab.png</span> <span class="pill-action">Inspect</span></button></td></tr>
+</tbody></table></div>
+<p class="prose-p">---</p>
+<h3 id="persona-4-parts-specialist-sdudakiya-uxauditps-gmail-com" class="heading-h3"><a href="#persona-4-parts-specialist-sdudakiya-uxauditps-gmail-com" class="anchor-link">#</a> Persona 4: Parts Specialist (<code class="inline-code">sdudakiya+uxauditps@gmail.com</code>)</h3>
+<div class="table-container"><table class="data-table">
+<thead><tr><th>Workflow ID</th><th>Workflow Step</th><th>Preconditions</th><th>Executed Action</th><th>Functional Result</th><th>UX Evaluation</th><th>Evidence</th></tr></thead><tbody>
+<tr><td><strong>PS-01</strong></td><td>Access Parts Queue</td><td>Signed in as PS</td><td>Navigate to <code class="inline-code">/work</code> and RO #1002 Parts tab</td><td><strong><span class="badge badge-pass">PASS</span></strong></td><td>Shows parts requested across all active repair orders</td><td><button class="evidence-pill" onclick="openLightbox('../evidence/route-parts-specialist-work.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">route-parts-specialist-work.png</span> <span class="pill-action">Inspect</span></button></td></tr>
+<tr><td><strong>PS-02</strong></td><td>Request Part Line Item</td><td>In Parts Panel</td><td>Enter Description: <code class="inline-code">[UX-AUDIT] Front Ceramic Brake Pad Set</code>, SKU: <code class="inline-code">BP-CRV-2023</code>, Qty: <code class="inline-code">1</code>, click "Request part"</td><td><strong><span class="badge badge-pass">PASS</span></strong></td><td>Inline input fields clear upon submission; part card populates in order list</td><td><button class="evidence-pill" onclick="openLightbox('../evidence/parts-01-parts-tab-initial.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">parts-01-parts-tab-initial.png</span> <span class="pill-action">Inspect</span></button>, <button class="evidence-pill" onclick="openLightbox('../evidence/parts-02-parts-tab-updated.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">parts-02-parts-tab-updated.png</span> <span class="pill-action">Inspect</span></button></td></tr>
+<tr><td><strong>PS-03</strong></td><td>Restricted Route Enforcement</td><td>Signed in as PS</td><td>Attempt to navigate to <code class="inline-code">/reports</code> and <code class="inline-code">/branches</code></td><td><strong><span class="badge badge-pass">PASS</span></strong></td><td>UI renders empty container with text "Shop performance reports are restricted..."; no 403 or back button</td><td><button class="evidence-pill" onclick="openLightbox('../evidence/route-parts-specialist-reports.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">route-parts-specialist-reports.png</span> <span class="pill-action">Inspect</span></button>, <button class="evidence-pill" onclick="openLightbox('../evidence/route-parts-specialist-branches.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">route-parts-specialist-branches.png</span> <span class="pill-action">Inspect</span></button></td></tr>
+</tbody></table></div>
+<p class="prose-p">---</p>
+<h3 id="persona-5-shop-owner-sdudakiya-uxauditso-gmail-com" class="heading-h3"><a href="#persona-5-shop-owner-sdudakiya-uxauditso-gmail-com" class="anchor-link">#</a> Persona 5: Shop Owner (<code class="inline-code">sdudakiya+uxauditso@gmail.com</code>)</h3>
+<div class="table-container"><table class="data-table">
+<thead><tr><th>Workflow ID</th><th>Workflow Step</th><th>Preconditions</th><th>Executed Action</th><th>Functional Result</th><th>UX Evaluation</th><th>Evidence</th></tr></thead><tbody>
+<tr><td><strong>SO-01</strong></td><td>Billing & Invoicing</td><td>Approved work complete</td><td>Open RO #1002 Billing tab, add line item $250.00, click "Issue invoice"</td><td><strong><span class="badge badge-pass">PASS</span></strong></td><td>Generates invoice <code class="inline-code">INV-1002</code> with clean subtotal, tax, and total breakdown</td><td><button class="evidence-pill" onclick="openLightbox('../evidence/owner-02-billing-tab-initial.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">owner-02-billing-tab-initial.png</span> <span class="pill-action">Inspect</span></button></td></tr>
+<tr><td><strong>SO-02</strong></td><td>Record External Payment</td><td>Invoice issued</td><td>Click "Record payment", enter $250.00, select payment method Card/Cash, submit</td><td><strong><span class="badge badge-pass">PASS</span></strong></td><td>Updates invoice balance due to $0.00; payment badge marks invoice as fully paid</td><td><button class="evidence-pill" onclick="openLightbox('../evidence/owner-03-billing-paid.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">owner-03-billing-paid.png</span> <span class="pill-action">Inspect</span></button></td></tr>
+<tr><td><strong>SO-03</strong></td><td>Shop Settings & Staff Config</td><td>Signed in as SO</td><td>Navigate to <code class="inline-code">/settings</code></td><td><strong><span class="badge badge-pass">PASS</span></strong></td><td>Full access to DVI templates, bay configurations, operational hours, and staff invites</td><td><button class="evidence-pill" onclick="openLightbox('../evidence/owner-04-settings-view.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">owner-04-settings-view.png</span> <span class="pill-action">Inspect</span></button></td></tr>
+</tbody></table></div>
+<p class="prose-p">---</p>
+<h3 id="persona-6-mso-enterprise-owner-sdudakiya-uxauditowner-gmail-com" class="heading-h3"><a href="#persona-6-mso-enterprise-owner-sdudakiya-uxauditowner-gmail-com" class="anchor-link">#</a> Persona 6: MSO Enterprise Owner (<code class="inline-code">sdudakiya+uxauditowner@gmail.com</code>)</h3>
+<div class="table-container"><table class="data-table">
+<thead><tr><th>Workflow ID</th><th>Workflow Step</th><th>Preconditions</th><th>Executed Action</th><th>Functional Result</th><th>UX Evaluation</th><th>Evidence</th></tr></thead><tbody>
+<tr><td><strong>MSO-01</strong></td><td>Multi-Branch Navigation</td><td>Signed in as MSO</td><td>Navigate to <code class="inline-code">/branches</code></td><td><strong><span class="badge badge-pass">PASS</span></strong></td><td>Displays active enterprise branches with location metadata and shop IDs</td><td><button class="evidence-pill" onclick="openLightbox('../evidence/mso-03-branches-view.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">mso-03-branches-view.png</span> <span class="pill-action">Inspect</span></button></td></tr>
+<tr><td><strong>MSO-02</strong></td><td>Cross-Shop Reporting</td><td>Signed in as MSO</td><td>Navigate to <code class="inline-code">/reports</code></td><td><strong><span class="badge badge-pass">PASS</span></strong></td><td>Displays consolidated ARO, gross revenue, inspection approval rates, and tech efficiency</td><td><button class="evidence-pill" onclick="openLightbox('../evidence/mso-04-reports-view.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">mso-04-reports-view.png</span> <span class="pill-action">Inspect</span></button></td></tr>
+</tbody></table></div>
+    </article>
+  </main>
+
+  <div class="lightbox-modal" id="lightboxModal" onclick="closeLightbox()">
+    <button class="lightbox-close" onclick="closeLightbox()">✕</button>
+    <img class="lightbox-content" id="lightboxImg" onclick="event.stopPropagation()" />
+    <div class="lightbox-caption" id="lightboxCaption"></div>
+  </div>
+
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: document.documentElement.getAttribute('data-theme') === 'light' ? 'default' : 'dark',
+      themeVariables: {
+        darkMode: document.documentElement.getAttribute('data-theme') !== 'light',
+        fontFamily: 'Inter, sans-serif'
+      }
+    });
+  </script>
+
+  <script>
+    function toggleSidebar() {
+      document.getElementById('sidebar').classList.toggle('open');
+    }
+
+    function toggleTheme() {
+      const current = document.documentElement.getAttribute('data-theme');
+      const next = current === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      localStorage.setItem('audit_theme', next);
+      location.reload();
+    }
+
+    // Restore theme
+    const savedTheme = localStorage.getItem('audit_theme');
+    if (savedTheme) {
+      document.documentElement.setAttribute('data-theme', savedTheme);
+    }
+
+    function filterNavigation(query) {
+      query = query.toLowerCase().trim();
+      const items = document.querySelectorAll('#sidebarNav .nav-item');
+      items.forEach(el => {
+        const title = el.getAttribute('data-title') || el.innerText.toLowerCase();
+        if (!query || title.includes(query)) {
+          el.style.display = 'flex';
+        } else {
+          el.style.display = 'none';
+        }
+      });
+    }
+
+    function openLightbox(src) {
+      const modal = document.getElementById('lightboxModal');
+      const img = document.getElementById('lightboxImg');
+      const caption = document.getElementById('lightboxCaption');
+      img.src = src;
+      caption.innerText = src.split('/').pop();
+      modal.classList.add('active');
+    }
+
+    function closeLightbox() {
+      document.getElementById('lightboxModal').classList.remove('active');
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeLightbox();
+    });
+  </script>
+</body>
+</html>

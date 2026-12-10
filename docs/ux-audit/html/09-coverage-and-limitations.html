@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Coverage & Limitations — ClaritAuto UX Audit</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #090d16;
+      --card-bg: rgba(22, 28, 45, 0.75);
+      --card-border: rgba(255, 255, 255, 0.08);
+      --sidebar-bg: #0d121f;
+      --sidebar-border: rgba(255, 255, 255, 0.07);
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --primary: #38bdf8;
+      --primary-glow: rgba(56, 189, 248, 0.2);
+      --accent: #0ea5e9;
+      --danger: #f87171;
+      --warning: #fbbf24;
+      --success: #34d399;
+      --code-bg: #0b1120;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-display: 'Inter Tight', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    [data-theme="light"] {
+      --bg: #f8fafc;
+      --card-bg: #ffffff;
+      --card-border: #e2e8f0;
+      --sidebar-bg: #f1f5f9;
+      --sidebar-border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --text-dim: #94a3b8;
+      --primary: #0284c7;
+      --primary-glow: rgba(2, 132, 199, 0.15);
+      --accent: #0369a1;
+      --danger: #dc2626;
+      --warning: #d97706;
+      --success: #059669;
+      --code-bg: #f1f5f9;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      display: flex;
+      min-height: 100vh;
+      overflow-x: hidden;
+      font-size: 15px;
+    }
+
+    /* ── Sidebar ── */
+    .sidebar {
+      width: 280px;
+      background: var(--sidebar-bg);
+      border-right: 1px solid var(--sidebar-border);
+      display: flex;
+      flex-direction: column;
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 40;
+      transition: transform 0.25s ease;
+    }
+
+    .sidebar-header {
+      padding: 1.25rem 1.25rem 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--sidebar-border);
+    }
+
+    .brand-logo { display: flex; align-items: center; gap: 0.75rem; }
+    .logo-mark {
+      width: 32px;
+      height: 32px;
+      background: linear-gradient(135deg, #0ea5e9, #38bdf8);
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      color: #fff;
+      font-family: var(--font-display);
+      font-size: 16px;
+      box-shadow: 0 0 15px var(--primary-glow);
+    }
+
+    .logo-text { display: flex; flex-direction: column; line-height: 1.2; }
+    .brand-name { font-family: var(--font-display); font-weight: 700; font-size: 16px; color: var(--text); }
+    .brand-sub { font-size: 11px; color: var(--text-muted); letter-spacing: 0.5px; }
+    .sidebar-toggle { display: none; background: transparent; border: 0; color: var(--text); font-size: 20px; cursor: pointer; }
+
+    .sidebar-search { padding: 0.75rem 1.25rem; }
+    .sidebar-search input {
+      width: 100%;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 0.5rem 0.75rem;
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .sidebar-search input:focus { border-color: var(--primary); }
+
+    .sidebar-nav {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0.5rem 0.75rem 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+    }
+
+    .nav-group-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      color: var(--text-dim);
+      padding: 0.5rem 0.5rem 0.25rem;
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.6rem 0.75rem;
+      border-radius: 8px;
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 500;
+      transition: all 0.15s ease;
+    }
+
+    .nav-item:hover { background: rgba(255, 255, 255, 0.04); color: var(--text); }
+    .nav-item.active {
+      background: var(--primary-glow);
+      color: var(--primary);
+      font-weight: 600;
+    }
+    .nav-icon { font-size: 15px; }
+    .nav-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .sidebar-footer {
+      padding: 1rem 1.25rem;
+      border-top: 1px solid var(--sidebar-border);
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      font-size: 12px;
+    }
+    .theme-switch-row { display: flex; justify-content: space-between; align-items: center; color: var(--text-muted); }
+    .theme-btn {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      color: var(--text);
+      padding: 0.3rem 0.6rem;
+      border-radius: 6px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .meta-tag { font-family: var(--font-mono); font-size: 11px; color: var(--text-dim); }
+
+    /* ── Main Content Area ── */
+    .app-main {
+      margin-left: 280px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(9, 13, 22, 0.85);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--card-border);
+      padding: 0.75rem 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    [data-theme="light"] .app-header { background: rgba(248, 250, 252, 0.85); }
+
+    .header-left { display: flex; align-items: center; gap: 1rem; }
+    .mobile-menu-btn { display: none; background: transparent; border: 0; color: var(--text); font-size: 20px; cursor: pointer; }
+    .breadcrumbs { display: flex; align-items: center; gap: 0.5rem; font-size: 13px; font-weight: 500; }
+    .breadcrumbs a { color: var(--text-muted); text-decoration: none; }
+    .breadcrumbs a:hover { color: var(--text); }
+    .bc-sep { color: var(--text-dim); }
+    .bc-current { color: var(--text); font-weight: 600; }
+
+    .header-right { display: flex; align-items: center; gap: 0.75rem; }
+    .action-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      color: var(--text);
+      padding: 0.4rem 0.75rem;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.15s;
+    }
+    .action-btn:hover { border-color: var(--primary); color: var(--primary); }
+
+    .content-body {
+      padding: 2.5rem 2.5rem 6rem;
+      max-width: 1080px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    /* ── Typography & Prose ── */
+    .heading-h1 {
+      font-family: var(--font-display);
+      font-size: 2.25rem;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      margin-bottom: 1.5rem;
+      line-height: 1.25;
+      color: var(--text);
+      border-bottom: 1px solid var(--card-border);
+      padding-bottom: 0.75rem;
+    }
+    .heading-h2 {
+      font-family: var(--font-display);
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-top: 2.5rem;
+      margin-bottom: 1rem;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .heading-h3 {
+      font-family: var(--font-display);
+      font-size: 1.15rem;
+      font-weight: 600;
+      margin-top: 1.75rem;
+      margin-bottom: 0.75rem;
+      color: var(--text);
+    }
+    .heading-h4 {
+      font-size: 1rem;
+      font-weight: 600;
+      margin-top: 1.25rem;
+      margin-bottom: 0.5rem;
+      color: var(--text-muted);
+    }
+
+    .anchor-link { opacity: 0; color: var(--primary); text-decoration: none; font-size: 0.85em; margin-right: 0.25rem; transition: opacity 0.15s; }
+    h1:hover .anchor-link, h2:hover .anchor-link, h3:hover .anchor-link { opacity: 1; }
+
+    .prose-p { margin-bottom: 1.25rem; color: var(--text-muted); line-height: 1.75; font-size: 15px; }
+    .prose-p strong { color: var(--text); font-weight: 600; }
+
+    .divider { border: 0; height: 1px; background: var(--card-border); margin: 2.5rem 0; }
+
+    .callout {
+      margin: 1.5rem 0;
+      padding: 1rem 1.25rem;
+      background: rgba(14, 165, 233, 0.08);
+      border-left: 3px solid var(--primary);
+      border-radius: 0 8px 8px 0;
+      color: var(--text);
+      font-size: 14px;
+    }
+
+    /* ── Badges ── */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.15rem 0.5rem;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
+      font-family: var(--font-mono);
+    }
+    .badge-p0 { background: rgba(248, 113, 113, 0.18); color: #f87171; border: 1px solid rgba(248, 113, 113, 0.3); }
+    .badge-p1 { background: rgba(251, 146, 60, 0.18); color: #fb923c; border: 1px solid rgba(251, 146, 60, 0.3); }
+    .badge-p2 { background: rgba(251, 191, 36, 0.18); color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.3); }
+    .badge-p3 { background: rgba(56, 189, 248, 0.18); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3); }
+    .badge-pass { background: rgba(52, 211, 153, 0.18); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.3); }
+    .badge-fail { background: rgba(248, 113, 113, 0.18); color: #f87171; border: 1px solid rgba(248, 113, 113, 0.3); }
+    .badge-blocked { background: rgba(168, 85, 247, 0.18); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.3); }
+    .badge-red { background: rgba(239, 68, 68, 0.15); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.3); }
+    .badge-yellow { background: rgba(245, 158, 11, 0.15); color: #f59e0b; border: 1px solid rgba(245, 158, 11, 0.3); }
+    .badge-green { background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.3); }
+
+    /* ── Tables ── */
+    .table-container {
+      margin: 1.5rem 0 2rem;
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      overflow-x: auto;
+      background: var(--card-bg);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+    }
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      text-align: left;
+    }
+    .data-table th {
+      background: rgba(255, 255, 255, 0.03);
+      padding: 0.75rem 1rem;
+      font-weight: 600;
+      color: var(--text);
+      border-bottom: 1px solid var(--card-border);
+      text-transform: uppercase;
+      font-size: 11px;
+      letter-spacing: 0.5px;
+    }
+    .data-table td {
+      padding: 0.75rem 1rem;
+      border-bottom: 1px solid var(--card-border);
+      color: var(--text-muted);
+      vertical-align: top;
+    }
+    .data-table tr:last-child td { border-bottom: 0; }
+    .data-table tr:hover td { background: rgba(255, 255, 255, 0.02); color: var(--text); }
+
+    /* ── Lists ── */
+    .custom-list { margin: 1rem 0 1.5rem 1.5rem; color: var(--text-muted); line-height: 1.7; font-size: 14px; }
+    .custom-list li { margin-bottom: 0.5rem; }
+    .custom-list li strong { color: var(--text); }
+
+    /* ── Code Blocks ── */
+    .inline-code {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      background: var(--code-bg);
+      border: 1px solid var(--card-border);
+      padding: 0.15rem 0.4rem;
+      border-radius: 4px;
+      color: #38bdf8;
+    }
+    .code-wrapper {
+      margin: 1.5rem 0;
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      background: var(--code-bg);
+      overflow: hidden;
+    }
+    .code-header {
+      background: rgba(255, 255, 255, 0.04);
+      padding: 0.4rem 0.8rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-family: var(--font-mono);
+      color: var(--text-dim);
+      border-bottom: 1px solid var(--card-border);
+    }
+    .copy-btn {
+      background: transparent;
+      border: 0;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 11px;
+    }
+    .copy-btn:hover { color: var(--primary); }
+    .code-wrapper pre {
+      padding: 1rem;
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.6;
+      color: #e2e8f0;
+    }
+
+    /* ── Mermaid Diagrams ── */
+    .mermaid-wrapper {
+      margin: 2rem 0;
+      padding: 1.5rem;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      display: flex;
+      justify-content: center;
+      overflow-x: auto;
+    }
+
+    /* ── Evidence Pills & Thumbnails ── */
+    .evidence-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      background: rgba(14, 165, 233, 0.12);
+      border: 1px solid rgba(14, 165, 233, 0.3);
+      padding: 0.2rem 0.5rem;
+      border-radius: 6px;
+      font-size: 12px;
+      color: #38bdf8;
+      cursor: pointer;
+      font-family: var(--font-mono);
+      margin: 0.15rem 0;
+      transition: all 0.15s;
+    }
+    .evidence-pill:hover {
+      background: rgba(14, 165, 233, 0.25);
+      border-color: #38bdf8;
+      transform: translateY(-1px);
+    }
+    .pill-icon { font-size: 12px; }
+    .pill-name { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pill-action { font-size: 10px; background: rgba(56, 189, 248, 0.2); padding: 0.1rem 0.3rem; border-radius: 4px; text-transform: uppercase; font-weight: 700; }
+
+    .img-preview-card {
+      position: relative;
+      margin: 1.5rem 0;
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      overflow: hidden;
+      cursor: pointer;
+      background: #000;
+      max-height: 480px;
+      display: flex;
+      justify-content: center;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25);
+    }
+    .img-preview-card img {
+      max-width: 100%;
+      height: auto;
+      object-fit: contain;
+      transition: transform 0.2s ease;
+    }
+    .img-preview-card:hover img { transform: scale(1.015); }
+    .img-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.35);
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .img-preview-card:hover .img-overlay { opacity: 1; }
+    .img-zoom-btn {
+      background: var(--primary);
+      color: #000;
+      font-weight: 700;
+      font-size: 13px;
+      padding: 0.5rem 1rem;
+      border-radius: 8px;
+    }
+    .img-caption { color: #fff; font-size: 12px; font-weight: 500; }
+
+    .internal-link, .external-link { color: var(--primary); text-decoration: none; font-weight: 500; }
+    .internal-link:hover, .external-link:hover { text-decoration: underline; }
+
+    /* ── Lightbox Modal ── */
+    .lightbox-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.92);
+      backdrop-filter: blur(8px);
+      z-index: 100;
+      justify-content: center;
+      align-items: center;
+      padding: 1.5rem;
+      cursor: zoom-out;
+    }
+    .lightbox-modal.active { display: flex; }
+    .lightbox-content {
+      max-width: 95vw;
+      max-height: 95vh;
+      object-fit: contain;
+      border-radius: 8px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.8);
+      cursor: default;
+    }
+    .lightbox-close {
+      position: absolute;
+      top: 1.5rem;
+      right: 1.5rem;
+      background: rgba(255, 255, 255, 0.15);
+      color: #fff;
+      border: 0;
+      font-size: 24px;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+    .lightbox-caption {
+      position: absolute;
+      bottom: 1.5rem;
+      background: rgba(0, 0, 0, 0.7);
+      color: #fff;
+      padding: 0.5rem 1rem;
+      border-radius: 6px;
+      font-size: 13px;
+      font-family: var(--font-mono);
+    }
+
+    /* ── Responsiveness ── */
+    @media (max-width: 900px) {
+      .sidebar { transform: translateX(-100%); }
+      .sidebar.open { transform: translateX(0); }
+      .app-main { margin-left: 0; }
+      .mobile-menu-btn { display: block; }
+      .sidebar-toggle { display: block; }
+      .content-body { padding: 1.5rem 1rem 4rem; }
+      .action-btn.prev-btn, .action-btn.next-btn { display: none; }
+    }
+
+    @media print {
+      .sidebar, .app-header { display: none; }
+      .app-main { margin-left: 0; }
+      body { background: #fff; color: #000; }
+    }
+  </style>
+</head>
+<body>
+  
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="brand-logo">
+          <span class="logo-mark">C</span>
+          <div class="logo-text">
+            <span class="brand-name">ClaritAuto</span>
+            <span class="brand-sub">UX & QA Audit</span>
+          </div>
+        </div>
+        <button class="sidebar-toggle" onclick="toggleSidebar()" aria-label="Toggle Navigation">☰</button>
+      </div>
+
+      <div class="sidebar-search">
+        <input type="text" id="searchInput" placeholder="Filter sections & findings..." oninput="filterNavigation(this.value)" />
+      </div>
+
+      <nav class="sidebar-nav" id="sidebarNav">
+        <div class="nav-group-title">AUDIT REPORTS</div>
+        
+            <a href="01-executive-summary.html" class="nav-item " data-title="executive summary">
+              <span class="nav-icon">📊</span>
+              <span class="nav-label">01. Executive Summary</span>
+            </a>
+          
+            <a href="02-application-persona-map.html" class="nav-item " data-title="application & persona map">
+              <span class="nav-icon">🗺️</span>
+              <span class="nav-label">02. Application & Persona Map</span>
+            </a>
+          
+            <a href="03-persona-test-matrix.html" class="nav-item " data-title="persona test matrix">
+              <span class="nav-icon">🧪</span>
+              <span class="nav-label">03. Persona Test Matrix</span>
+            </a>
+          
+            <a href="04-ux-findings.html" class="nav-item " data-title="ux findings & defects">
+              <span class="nav-icon">🔍</span>
+              <span class="nav-label">04. UX Findings & Defects</span>
+            </a>
+          
+            <a href="05-workflow-contradictions.html" class="nav-item " data-title="workflow contradictions">
+              <span class="nav-icon">⚡</span>
+              <span class="nav-label">05. Workflow Contradictions</span>
+            </a>
+          
+            <a href="06-functional-test-results.html" class="nav-item " data-title="functional test results">
+              <span class="nav-icon">✅</span>
+              <span class="nav-label">06. Functional Test Results</span>
+            </a>
+          
+            <a href="07-recommended-improvements.html" class="nav-item " data-title="strategic roadmap">
+              <span class="nav-icon">🚀</span>
+              <span class="nav-label">07. Strategic Roadmap</span>
+            </a>
+          
+            <a href="08-test-accounts.html" class="nav-item " data-title="test accounts registry">
+              <span class="nav-icon">👥</span>
+              <span class="nav-label">08. Test Accounts Registry</span>
+            </a>
+          
+            <a href="09-coverage-and-limitations.html" class="nav-item active" data-title="coverage & limitations">
+              <span class="nav-icon">🛡️</span>
+              <span class="nav-label">09. Coverage & Limitations</span>
+            </a>
+          
+
+        <div class="nav-group-title" style="margin-top: 1.5rem;">EVIDENCE ARCHIVE</div>
+        <a href="../evidence/" target="_blank" class="nav-item">
+          <span class="nav-icon">🖼️</span>
+          <span class="nav-label">100+ Screenshots Folder</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="theme-switch-row">
+          <span>Theme</span>
+          <button id="themeToggleBtn" onclick="toggleTheme()" class="theme-btn">🌓 Mode</button>
+        </div>
+        <div class="meta-tag">Target: Staging/Dev</div>
+      </div>
+    </aside>
+  
+
+  <main class="app-main">
+    
+    <header class="app-header">
+      <div class="header-left">
+        <button class="mobile-menu-btn" onclick="toggleSidebar()">☰</button>
+        <div class="breadcrumbs">
+          <a href="index.html">Audit Portal</a>
+          <span class="bc-sep">/</span>
+          <span class="bc-current">Coverage & Limitations</span>
+        </div>
+      </div>
+      <div class="header-right">
+        <button class="action-btn" onclick="window.print()">🖨️ Print Report</button>
+        <a href="08-test-accounts.html" class="action-btn prev-btn" title="Previous: Test Accounts Registry">← Test Accounts …</a>
+        
+      </div>
+    </header>
+  
+
+    <article class="content-body">
+      <h1 id="claritauto-audit-coverage-testing-limitations" class="heading-h1"><a href="#claritauto-audit-coverage-testing-limitations" class="anchor-link">#</a> ClaritAuto Audit Coverage & Testing Limitations</h1>
+<p class="prose-p"><strong>Document Reference:</strong> <code class="inline-code">docs/ux-audit/09-coverage-and-limitations.md</code>  </p>
+<p class="prose-p"><strong>Audit Scope:</strong> End-to-End Functional, Usability, Workflow, Accessibility, and Architecture Audit</p>
+<p class="prose-p">---</p>
+<h2 id="1-audit-scope-coverage-matrix" class="heading-h2"><a href="#1-audit-scope-coverage-matrix" class="anchor-link">#</a> 1. Audit Scope & Coverage Matrix</h2>
+<p class="prose-p">This audit evaluated all user-facing interfaces, workflows, and role permissions of ClaritAuto running on <code class="inline-code">https://dev-inspectos.kalindimarketing.com</code>.</p>
+<h3 id="coverage-breakdown" class="heading-h3"><a href="#coverage-breakdown" class="anchor-link">#</a> Coverage Breakdown:</h3>
+<ul class="custom-list">
+<li><strong>Routes & Pages Evaluated:</strong> 100% of top-level application routes (<code class="inline-code">/board</code>, <code class="inline-code">/work</code>, <code class="inline-code">/schedule</code>, <code class="inline-code">/bays</code>, <code class="inline-code">/history</code>, <code class="inline-code">/reports</code>, <code class="inline-code">/branches</code>, <code class="inline-code">/settings</code>, <code class="inline-code">/ro/:id</code>, <code class="inline-code">/portal/:token</code>, <code class="inline-code">/customer</code>).</li>
+<li><strong>User Personas Tested:</strong> 6 distinct roles (MSO Owner, Shop Owner, Service Advisor, Technician, Parts Specialist, Vehicle Owner).</li>
+<li><strong>Core Business Lifecycle:</strong> 100% of the primary repair order lifecycle executed end-to-end with live persistent data (Check-in -> DVI -> Estimate -> Customer Portal -> Authorization -> Acknowledgment -> Parts -> Labor -> QC -> Invoicing -> Payment Settlement).</li>
+<li><strong>Browser Automation Suite:</strong> Over 100 automated interaction runs using Playwright Chromium with real-time network interception, console error logging, and full-page screenshot capture.</li>
+</ul>
+<p class="prose-p">---</p>
+<h2 id="2-limitations-environmental-constraints" class="heading-h2"><a href="#2-limitations-environmental-constraints" class="anchor-link">#</a> 2. Limitations & Environmental Constraints</h2>
+<p class="prose-p">While the audit achieved comprehensive end-to-end coverage, several external integrations were evaluated under specific mock or staging conditions:</p>
+<h3 id="1-whatsapp-sms-multi-channel-messaging" class="heading-h3"><a href="#1-whatsapp-sms-multi-channel-messaging" class="anchor-link">#</a> 1. WhatsApp & SMS Multi-Channel Messaging</h3>
+<ul class="custom-list">
+<li><strong>Operational Mode:</strong> The staging environment operates in <code class="inline-code">WHATSAPP_MODE=mock</code>.</li>
+<li><strong>Testing Approach:</strong> WhatsApp link generation and message payload structures (<code class="inline-code">src/api/whatsapp.server.ts</code>) were verified through the UI, but external delivery to physical telecommunications carriers was simulated.</li>
+<li><strong>Audit Finding:</strong> The "Send WhatsApp" buttons correctly generate formatted WhatsApp Web deep links with URL-encoded parameters (<code class="inline-code">https://wa.me/?text=...</code>), which fall back gracefully when Meta API credentials are not configured.</li>
+</ul>
+<h3 id="2-payment-gateway-real-time-card-processing" class="heading-h3"><a href="#2-payment-gateway-real-time-card-processing" class="anchor-link">#</a> 2. Payment Gateway & Real-Time Card Processing</h3>
+<ul class="custom-list">
+<li><strong>Operational Mode:</strong> The application is architected around manual payment logging (cash, outside card terminal, bank transfer) rather than direct in-app Stripe / payment processor charging.</li>
+<li><strong>Testing Approach:</strong> Invoicing, line-item tax calculations, manual payment recording, and balance reconciliation were tested to $0.00 balance due. Real credit card transactions through payment gateways were out of scope.</li>
+</ul>
+<h3 id="3-native-mobile-device-hardware-features" class="heading-h3"><a href="#3-native-mobile-device-hardware-features" class="anchor-link">#</a> 3. Native Mobile Device Hardware Features</h3>
+<ul class="custom-list">
+<li><strong>Operational Mode:</strong> Tested via Chromium mobile viewport emulation and desktop browsers.</li>
+<li><strong>Testing Approach:</strong> Physical smartphone camera sensors, hardware gyroscopes, and biometric authentication (FaceID) could not be tested on physical iOS/Android hardware, though mobile touch targets (44px+) and viewport responsiveness were verified.</li>
+</ul>
+<p class="prose-p">---</p>
+<h2 id="3-recommendations-for-continuous-qa-regression-automation" class="heading-h2"><a href="#3-recommendations-for-continuous-qa-regression-automation" class="anchor-link">#</a> 3. Recommendations for Continuous QA & Regression Automation</h2>
+<p class="prose-p">To maintain high usability and functional stability, we recommend implementing the following QA automation practices:</p>
+<ol class="custom-list">
+<li><strong>Continuous Persona-Based E2E Smoke Tests:</strong></li>
+</ol>
+<p class="prose-p">   Incorporate the Playwright scripts developed during this audit (<code class="inline-code">e2e-full-lifecycle.js</code>) into CI/CD pipelines (e.g. GitHub Actions). Run the full 6-persona lifecycle on every release to catch regressions before staging deployment.</p>
+<ol class="custom-list">
+<li><strong>Postgres RPC Error Boundary Testing:</strong></li>
+</ol>
+<p class="prose-p">   Write automated unit tests verifying that all PostgreSQL errors raised with <code class="inline-code">RAISE EXCEPTION</code> in SECURITY DEFINER functions are cleanly mapped to human-readable error messages via <code class="inline-code">src/lib/errors.ts</code>.</p>
+<ol class="custom-list">
+<li><strong>Automated Accessibility (a11y) Auditing:</strong></li>
+</ol>
+<p class="prose-p">   Integrate <code class="inline-code">@axe-core/playwright</code> to automatically scan all routes for WCAG 2.1 AA compliance (color contrast, ARIA landmarks, form labels, keyboard focus traps).</p>
+<ol class="custom-list">
+<li><strong>Hydration Regression Gates:</strong></li>
+</ol>
+<p class="prose-p">   Add tests verifying that all form buttons are protected against pre-hydration click drops.</p>
+    </article>
+  </main>
+
+  <div class="lightbox-modal" id="lightboxModal" onclick="closeLightbox()">
+    <button class="lightbox-close" onclick="closeLightbox()">✕</button>
+    <img class="lightbox-content" id="lightboxImg" onclick="event.stopPropagation()" />
+    <div class="lightbox-caption" id="lightboxCaption"></div>
+  </div>
+
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: document.documentElement.getAttribute('data-theme') === 'light' ? 'default' : 'dark',
+      themeVariables: {
+        darkMode: document.documentElement.getAttribute('data-theme') !== 'light',
+        fontFamily: 'Inter, sans-serif'
+      }
+    });
+  </script>
+
+  <script>
+    function toggleSidebar() {
+      document.getElementById('sidebar').classList.toggle('open');
+    }
+
+    function toggleTheme() {
+      const current = document.documentElement.getAttribute('data-theme');
+      const next = current === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      localStorage.setItem('audit_theme', next);
+      location.reload();
+    }
+
+    // Restore theme
+    const savedTheme = localStorage.getItem('audit_theme');
+    if (savedTheme) {
+      document.documentElement.setAttribute('data-theme', savedTheme);
+    }
+
+    function filterNavigation(query) {
+      query = query.toLowerCase().trim();
+      const items = document.querySelectorAll('#sidebarNav .nav-item');
+      items.forEach(el => {
+        const title = el.getAttribute('data-title') || el.innerText.toLowerCase();
+        if (!query || title.includes(query)) {
+          el.style.display = 'flex';
+        } else {
+          el.style.display = 'none';
+        }
+      });
+    }
+
+    function openLightbox(src) {
+      const modal = document.getElementById('lightboxModal');
+      const img = document.getElementById('lightboxImg');
+      const caption = document.getElementById('lightboxCaption');
+      img.src = src;
+      caption.innerText = src.split('/').pop();
+      modal.classList.add('active');
+    }
+
+    function closeLightbox() {
+      document.getElementById('lightboxModal').classList.remove('active');
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeLightbox();
+    });
+  </script>
+</body>
+</html>

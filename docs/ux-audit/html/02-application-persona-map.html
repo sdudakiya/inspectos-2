@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Application & Persona Map — ClaritAuto UX Audit</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #090d16;
+      --card-bg: rgba(22, 28, 45, 0.75);
+      --card-border: rgba(255, 255, 255, 0.08);
+      --sidebar-bg: #0d121f;
+      --sidebar-border: rgba(255, 255, 255, 0.07);
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --primary: #38bdf8;
+      --primary-glow: rgba(56, 189, 248, 0.2);
+      --accent: #0ea5e9;
+      --danger: #f87171;
+      --warning: #fbbf24;
+      --success: #34d399;
+      --code-bg: #0b1120;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-display: 'Inter Tight', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    [data-theme="light"] {
+      --bg: #f8fafc;
+      --card-bg: #ffffff;
+      --card-border: #e2e8f0;
+      --sidebar-bg: #f1f5f9;
+      --sidebar-border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --text-dim: #94a3b8;
+      --primary: #0284c7;
+      --primary-glow: rgba(2, 132, 199, 0.15);
+      --accent: #0369a1;
+      --danger: #dc2626;
+      --warning: #d97706;
+      --success: #059669;
+      --code-bg: #f1f5f9;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      display: flex;
+      min-height: 100vh;
+      overflow-x: hidden;
+      font-size: 15px;
+    }
+
+    /* ── Sidebar ── */
+    .sidebar {
+      width: 280px;
+      background: var(--sidebar-bg);
+      border-right: 1px solid var(--sidebar-border);
+      display: flex;
+      flex-direction: column;
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 40;
+      transition: transform 0.25s ease;
+    }
+
+    .sidebar-header {
+      padding: 1.25rem 1.25rem 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--sidebar-border);
+    }
+
+    .brand-logo { display: flex; align-items: center; gap: 0.75rem; }
+    .logo-mark {
+      width: 32px;
+      height: 32px;
+      background: linear-gradient(135deg, #0ea5e9, #38bdf8);
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      color: #fff;
+      font-family: var(--font-display);
+      font-size: 16px;
+      box-shadow: 0 0 15px var(--primary-glow);
+    }
+
+    .logo-text { display: flex; flex-direction: column; line-height: 1.2; }
+    .brand-name { font-family: var(--font-display); font-weight: 700; font-size: 16px; color: var(--text); }
+    .brand-sub { font-size: 11px; color: var(--text-muted); letter-spacing: 0.5px; }
+    .sidebar-toggle { display: none; background: transparent; border: 0; color: var(--text); font-size: 20px; cursor: pointer; }
+
+    .sidebar-search { padding: 0.75rem 1.25rem; }
+    .sidebar-search input {
+      width: 100%;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 0.5rem 0.75rem;
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .sidebar-search input:focus { border-color: var(--primary); }
+
+    .sidebar-nav {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0.5rem 0.75rem 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+    }
+
+    .nav-group-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      color: var(--text-dim);
+      padding: 0.5rem 0.5rem 0.25rem;
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.6rem 0.75rem;
+      border-radius: 8px;
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 500;
+      transition: all 0.15s ease;
+    }
+
+    .nav-item:hover { background: rgba(255, 255, 255, 0.04); color: var(--text); }
+    .nav-item.active {
+      background: var(--primary-glow);
+      color: var(--primary);
+      font-weight: 600;
+    }
+    .nav-icon { font-size: 15px; }
+    .nav-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .sidebar-footer {
+      padding: 1rem 1.25rem;
+      border-top: 1px solid var(--sidebar-border);
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      font-size: 12px;
+    }
+    .theme-switch-row { display: flex; justify-content: space-between; align-items: center; color: var(--text-muted); }
+    .theme-btn {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      color: var(--text);
+      padding: 0.3rem 0.6rem;
+      border-radius: 6px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .meta-tag { font-family: var(--font-mono); font-size: 11px; color: var(--text-dim); }
+
+    /* ── Main Content Area ── */
+    .app-main {
+      margin-left: 280px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(9, 13, 22, 0.85);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--card-border);
+      padding: 0.75rem 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    [data-theme="light"] .app-header { background: rgba(248, 250, 252, 0.85); }
+
+    .header-left { display: flex; align-items: center; gap: 1rem; }
+    .mobile-menu-btn { display: none; background: transparent; border: 0; color: var(--text); font-size: 20px; cursor: pointer; }
+    .breadcrumbs { display: flex; align-items: center; gap: 0.5rem; font-size: 13px; font-weight: 500; }
+    .breadcrumbs a { color: var(--text-muted); text-decoration: none; }
+    .breadcrumbs a:hover { color: var(--text); }
+    .bc-sep { color: var(--text-dim); }
+    .bc-current { color: var(--text); font-weight: 600; }
+
+    .header-right { display: flex; align-items: center; gap: 0.75rem; }
+    .action-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      color: var(--text);
+      padding: 0.4rem 0.75rem;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.15s;
+    }
+    .action-btn:hover { border-color: var(--primary); color: var(--primary); }
+
+    .content-body {
+      padding: 2.5rem 2.5rem 6rem;
+      max-width: 1080px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    /* ── Typography & Prose ── */
+    .heading-h1 {
+      font-family: var(--font-display);
+      font-size: 2.25rem;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      margin-bottom: 1.5rem;
+      line-height: 1.25;
+      color: var(--text);
+      border-bottom: 1px solid var(--card-border);
+      padding-bottom: 0.75rem;
+    }
+    .heading-h2 {
+      font-family: var(--font-display);
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-top: 2.5rem;
+      margin-bottom: 1rem;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .heading-h3 {
+      font-family: var(--font-display);
+      font-size: 1.15rem;
+      font-weight: 600;
+      margin-top: 1.75rem;
+      margin-bottom: 0.75rem;
+      color: var(--text);
+    }
+    .heading-h4 {
+      font-size: 1rem;
+      font-weight: 600;
+      margin-top: 1.25rem;
+      margin-bottom: 0.5rem;
+      color: var(--text-muted);
+    }
+
+    .anchor-link { opacity: 0; color: var(--primary); text-decoration: none; font-size: 0.85em; margin-right: 0.25rem; transition: opacity 0.15s; }
+    h1:hover .anchor-link, h2:hover .anchor-link, h3:hover .anchor-link { opacity: 1; }
+
+    .prose-p { margin-bottom: 1.25rem; color: var(--text-muted); line-height: 1.75; font-size: 15px; }
+    .prose-p strong { color: var(--text); font-weight: 600; }
+
+    .divider { border: 0; height: 1px; background: var(--card-border); margin: 2.5rem 0; }
+
+    .callout {
+      margin: 1.5rem 0;
+      padding: 1rem 1.25rem;
+      background: rgba(14, 165, 233, 0.08);
+      border-left: 3px solid var(--primary);
+      border-radius: 0 8px 8px 0;
+      color: var(--text);
+      font-size: 14px;
+    }
+
+    /* ── Badges ── */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.15rem 0.5rem;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
+      font-family: var(--font-mono);
+    }
+    .badge-p0 { background: rgba(248, 113, 113, 0.18); color: #f87171; border: 1px solid rgba(248, 113, 113, 0.3); }
+    .badge-p1 { background: rgba(251, 146, 60, 0.18); color: #fb923c; border: 1px solid rgba(251, 146, 60, 0.3); }
+    .badge-p2 { background: rgba(251, 191, 36, 0.18); color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.3); }
+    .badge-p3 { background: rgba(56, 189, 248, 0.18); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3); }
+    .badge-pass { background: rgba(52, 211, 153, 0.18); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.3); }
+    .badge-fail { background: rgba(248, 113, 113, 0.18); color: #f87171; border: 1px solid rgba(248, 113, 113, 0.3); }
+    .badge-blocked { background: rgba(168, 85, 247, 0.18); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.3); }
+    .badge-red { background: rgba(239, 68, 68, 0.15); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.3); }
+    .badge-yellow { background: rgba(245, 158, 11, 0.15); color: #f59e0b; border: 1px solid rgba(245, 158, 11, 0.3); }
+    .badge-green { background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.3); }
+
+    /* ── Tables ── */
+    .table-container {
+      margin: 1.5rem 0 2rem;
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      overflow-x: auto;
+      background: var(--card-bg);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+    }
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      text-align: left;
+    }
+    .data-table th {
+      background: rgba(255, 255, 255, 0.03);
+      padding: 0.75rem 1rem;
+      font-weight: 600;
+      color: var(--text);
+      border-bottom: 1px solid var(--card-border);
+      text-transform: uppercase;
+      font-size: 11px;
+      letter-spacing: 0.5px;
+    }
+    .data-table td {
+      padding: 0.75rem 1rem;
+      border-bottom: 1px solid var(--card-border);
+      color: var(--text-muted);
+      vertical-align: top;
+    }
+    .data-table tr:last-child td { border-bottom: 0; }
+    .data-table tr:hover td { background: rgba(255, 255, 255, 0.02); color: var(--text); }
+
+    /* ── Lists ── */
+    .custom-list { margin: 1rem 0 1.5rem 1.5rem; color: var(--text-muted); line-height: 1.7; font-size: 14px; }
+    .custom-list li { margin-bottom: 0.5rem; }
+    .custom-list li strong { color: var(--text); }
+
+    /* ── Code Blocks ── */
+    .inline-code {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      background: var(--code-bg);
+      border: 1px solid var(--card-border);
+      padding: 0.15rem 0.4rem;
+      border-radius: 4px;
+      color: #38bdf8;
+    }
+    .code-wrapper {
+      margin: 1.5rem 0;
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      background: var(--code-bg);
+      overflow: hidden;
+    }
+    .code-header {
+      background: rgba(255, 255, 255, 0.04);
+      padding: 0.4rem 0.8rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-family: var(--font-mono);
+      color: var(--text-dim);
+      border-bottom: 1px solid var(--card-border);
+    }
+    .copy-btn {
+      background: transparent;
+      border: 0;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 11px;
+    }
+    .copy-btn:hover { color: var(--primary); }
+    .code-wrapper pre {
+      padding: 1rem;
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.6;
+      color: #e2e8f0;
+    }
+
+    /* ── Mermaid Diagrams ── */
+    .mermaid-wrapper {
+      margin: 2rem 0;
+      padding: 1.5rem;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      display: flex;
+      justify-content: center;
+      overflow-x: auto;
+    }
+
+    /* ── Evidence Pills & Thumbnails ── */
+    .evidence-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      background: rgba(14, 165, 233, 0.12);
+      border: 1px solid rgba(14, 165, 233, 0.3);
+      padding: 0.2rem 0.5rem;
+      border-radius: 6px;
+      font-size: 12px;
+      color: #38bdf8;
+      cursor: pointer;
+      font-family: var(--font-mono);
+      margin: 0.15rem 0;
+      transition: all 0.15s;
+    }
+    .evidence-pill:hover {
+      background: rgba(14, 165, 233, 0.25);
+      border-color: #38bdf8;
+      transform: translateY(-1px);
+    }
+    .pill-icon { font-size: 12px; }
+    .pill-name { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pill-action { font-size: 10px; background: rgba(56, 189, 248, 0.2); padding: 0.1rem 0.3rem; border-radius: 4px; text-transform: uppercase; font-weight: 700; }
+
+    .img-preview-card {
+      position: relative;
+      margin: 1.5rem 0;
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      overflow: hidden;
+      cursor: pointer;
+      background: #000;
+      max-height: 480px;
+      display: flex;
+      justify-content: center;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25);
+    }
+    .img-preview-card img {
+      max-width: 100%;
+      height: auto;
+      object-fit: contain;
+      transition: transform 0.2s ease;
+    }
+    .img-preview-card:hover img { transform: scale(1.015); }
+    .img-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.35);
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .img-preview-card:hover .img-overlay { opacity: 1; }
+    .img-zoom-btn {
+      background: var(--primary);
+      color: #000;
+      font-weight: 700;
+      font-size: 13px;
+      padding: 0.5rem 1rem;
+      border-radius: 8px;
+    }
+    .img-caption { color: #fff; font-size: 12px; font-weight: 500; }
+
+    .internal-link, .external-link { color: var(--primary); text-decoration: none; font-weight: 500; }
+    .internal-link:hover, .external-link:hover { text-decoration: underline; }
+
+    /* ── Lightbox Modal ── */
+    .lightbox-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.92);
+      backdrop-filter: blur(8px);
+      z-index: 100;
+      justify-content: center;
+      align-items: center;
+      padding: 1.5rem;
+      cursor: zoom-out;
+    }
+    .lightbox-modal.active { display: flex; }
+    .lightbox-content {
+      max-width: 95vw;
+      max-height: 95vh;
+      object-fit: contain;
+      border-radius: 8px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.8);
+      cursor: default;
+    }
+    .lightbox-close {
+      position: absolute;
+      top: 1.5rem;
+      right: 1.5rem;
+      background: rgba(255, 255, 255, 0.15);
+      color: #fff;
+      border: 0;
+      font-size: 24px;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+    .lightbox-caption {
+      position: absolute;
+      bottom: 1.5rem;
+      background: rgba(0, 0, 0, 0.7);
+      color: #fff;
+      padding: 0.5rem 1rem;
+      border-radius: 6px;
+      font-size: 13px;
+      font-family: var(--font-mono);
+    }
+
+    /* ── Responsiveness ── */
+    @media (max-width: 900px) {
+      .sidebar { transform: translateX(-100%); }
+      .sidebar.open { transform: translateX(0); }
+      .app-main { margin-left: 0; }
+      .mobile-menu-btn { display: block; }
+      .sidebar-toggle { display: block; }
+      .content-body { padding: 1.5rem 1rem 4rem; }
+      .action-btn.prev-btn, .action-btn.next-btn { display: none; }
+    }
+
+    @media print {
+      .sidebar, .app-header { display: none; }
+      .app-main { margin-left: 0; }
+      body { background: #fff; color: #000; }
+    }
+  </style>
+</head>
+<body>
+  
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="brand-logo">
+          <span class="logo-mark">C</span>
+          <div class="logo-text">
+            <span class="brand-name">ClaritAuto</span>
+            <span class="brand-sub">UX & QA Audit</span>
+          </div>
+        </div>
+        <button class="sidebar-toggle" onclick="toggleSidebar()" aria-label="Toggle Navigation">☰</button>
+      </div>
+
+      <div class="sidebar-search">
+        <input type="text" id="searchInput" placeholder="Filter sections & findings..." oninput="filterNavigation(this.value)" />
+      </div>
+
+      <nav class="sidebar-nav" id="sidebarNav">
+        <div class="nav-group-title">AUDIT REPORTS</div>
+        
+            <a href="01-executive-summary.html" class="nav-item " data-title="executive summary">
+              <span class="nav-icon">📊</span>
+              <span class="nav-label">01. Executive Summary</span>
+            </a>
+          
+            <a href="02-application-persona-map.html" class="nav-item active" data-title="application & persona map">
+              <span class="nav-icon">🗺️</span>
+              <span class="nav-label">02. Application & Persona Map</span>
+            </a>
+          
+            <a href="03-persona-test-matrix.html" class="nav-item " data-title="persona test matrix">
+              <span class="nav-icon">🧪</span>
+              <span class="nav-label">03. Persona Test Matrix</span>
+            </a>
+          
+            <a href="04-ux-findings.html" class="nav-item " data-title="ux findings & defects">
+              <span class="nav-icon">🔍</span>
+              <span class="nav-label">04. UX Findings & Defects</span>
+            </a>
+          
+            <a href="05-workflow-contradictions.html" class="nav-item " data-title="workflow contradictions">
+              <span class="nav-icon">⚡</span>
+              <span class="nav-label">05. Workflow Contradictions</span>
+            </a>
+          
+            <a href="06-functional-test-results.html" class="nav-item " data-title="functional test results">
+              <span class="nav-icon">✅</span>
+              <span class="nav-label">06. Functional Test Results</span>
+            </a>
+          
+            <a href="07-recommended-improvements.html" class="nav-item " data-title="strategic roadmap">
+              <span class="nav-icon">🚀</span>
+              <span class="nav-label">07. Strategic Roadmap</span>
+            </a>
+          
+            <a href="08-test-accounts.html" class="nav-item " data-title="test accounts registry">
+              <span class="nav-icon">👥</span>
+              <span class="nav-label">08. Test Accounts Registry</span>
+            </a>
+          
+            <a href="09-coverage-and-limitations.html" class="nav-item " data-title="coverage & limitations">
+              <span class="nav-icon">🛡️</span>
+              <span class="nav-label">09. Coverage & Limitations</span>
+            </a>
+          
+
+        <div class="nav-group-title" style="margin-top: 1.5rem;">EVIDENCE ARCHIVE</div>
+        <a href="../evidence/" target="_blank" class="nav-item">
+          <span class="nav-icon">🖼️</span>
+          <span class="nav-label">100+ Screenshots Folder</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="theme-switch-row">
+          <span>Theme</span>
+          <button id="themeToggleBtn" onclick="toggleTheme()" class="theme-btn">🌓 Mode</button>
+        </div>
+        <div class="meta-tag">Target: Staging/Dev</div>
+      </div>
+    </aside>
+  
+
+  <main class="app-main">
+    
+    <header class="app-header">
+      <div class="header-left">
+        <button class="mobile-menu-btn" onclick="toggleSidebar()">☰</button>
+        <div class="breadcrumbs">
+          <a href="index.html">Audit Portal</a>
+          <span class="bc-sep">/</span>
+          <span class="bc-current">Application & Persona Map</span>
+        </div>
+      </div>
+      <div class="header-right">
+        <button class="action-btn" onclick="window.print()">🖨️ Print Report</button>
+        <a href="01-executive-summary.html" class="action-btn prev-btn" title="Previous: Executive Summary">← Executive Summ…</a>
+        <a href="03-persona-test-matrix.html" class="action-btn next-btn" title="Next: Persona Test Matrix">Persona Test M… →</a>
+      </div>
+    </header>
+  
+
+    <article class="content-body">
+      <h1 id="claritauto-application-architecture-persona-map" class="heading-h1"><a href="#claritauto-application-architecture-persona-map" class="anchor-link">#</a> ClaritAuto Application Architecture & Persona Map</h1>
+<p class="prose-p"><strong>Document Reference:</strong> <code class="inline-code">docs/ux-audit/02-application-persona-map.md</code>  </p>
+<p class="prose-p"><strong>Application:</strong> ClaritAuto / ShopOS  </p>
+<p class="prose-p"><strong>Framework:</strong> TanStack Start (Fullstack React 19 SSR, TanStack Router, TanStack Query), Tailwind CSS, Supabase PostgreSQL with Row Level Security (RLS)</p>
+<p class="prose-p">---</p>
+<h2 id="1-high-level-architecture-business-objectives" class="heading-h2"><a href="#1-high-level-architecture-business-objectives" class="anchor-link">#</a> 1. High-Level Architecture & Business Objectives</h2>
+<p class="prose-p">ClaritAuto is an automotive service workflow management platform that streamlines communication between shop staff and car owners. It replaces fragmented paper work orders and legacy software with an integrated digital workflow.</p>
+<h3 id="core-business-objectives" class="heading-h3"><a href="#core-business-objectives" class="anchor-link">#</a> Core Business Objectives:</h3>
+<ol class="custom-list">
+<li><strong>Accelerate Vehicle Intake:</strong> Rapid check-in with license plate, VIN, and customer contact capture in under 60 seconds.</li>
+<li><strong>Increase Average Repair Order (ARO) Value:</strong> Visual digital inspections (DVI) featuring color-coded severity (Green, Yellow, Red), technician photos, and transparent estimates increase customer trust and approval rates.</li>
+<li><strong>Eliminate Approval Friction:</strong> Instant multi-channel customer authorization portals accessible on any mobile browser without requiring app downloads or logins.</li>
+<li><strong>Streamline Shop Operations:</strong> Real-time visual Kanban dispatch, bay scheduling, parts procurement tracking, technician labor timers, and itemized invoicing.</li>
+<li><strong>Multi-Location Governance:</strong> Multi-Shop Owner (MSO) oversight across geographic branch networks with consolidated reporting and performance analytics.</li>
+</ol>
+<div class="mermaid-wrapper"><pre class="mermaid">graph TD
+    Customer[&quot;Vehicle Owner (Customer)&quot;]
+    SA[&quot;Service Advisor&quot;]
+    Tech[&quot;Technician&quot;]
+    Parts[&quot;Parts Specialist&quot;]
+    SO[&quot;Shop Owner / Manager&quot;]
+    MSO[&quot;MSO Enterprise Owner&quot;]
+
+    subgraph Floor Operations
+        CheckIn[&quot;1. Vehicle Intake &amp; Check-in (/board)&quot;]
+        Assign[&quot;2. Assign Bay &amp; Technician&quot;]
+        DVI[&quot;3. Digital Vehicle Inspection (/ro/:id)&quot;]
+        Estimate[&quot;4. Cost Estimation &amp; Advisor Review&quot;]
+    end
+
+    subgraph Customer Approval
+        Portal[&quot;5. Tokenized Customer Portal (/portal/:token)&quot;]
+        Auth[&quot;6. Digital Authorization &amp; E-Signature&quot;]
+    end
+
+    subgraph Fulfillment &amp; Delivery
+        PartsOrder[&quot;7. Parts Sourcing &amp; PO (/work)&quot;]
+        Labor[&quot;8. Active Repair Labor &amp; QC (/work)&quot;]
+        Invoice[&quot;9. Invoicing &amp; Collection (/ro/:id)&quot;]
+        Pickup[&quot;10. Customer Vehicle Pickup&quot;]
+    end
+
+    SA --&gt; CheckIn --&gt; Assign
+    Tech --&gt; DVI --&gt; Estimate
+    SA --&gt; Estimate --&gt; Portal
+    Customer --&gt; Portal --&gt; Auth
+    Auth --&gt; SA
+    Parts --&gt; PartsOrder
+    Tech --&gt; Labor --&gt; Invoice
+    SO --&gt; Invoice --&gt; Pickup
+    MSO --&gt; BranchReports[&quot;Cross-Branch Analytics (/reports, /branches)&quot;]</pre></div>
+<p class="prose-p">---</p>
+<h2 id="2-persona-definitions-access-boundaries" class="heading-h2"><a href="#2-persona-definitions-access-boundaries" class="anchor-link">#</a> 2. Persona Definitions & Access Boundaries</h2>
+<p class="prose-p">The application enforces strict role-based access control (RBAC) via PostgreSQL Row Level Security (RLS) functions (<code class="inline-code">current_shop_id()</code>, <code class="inline-code">has_permission()</code>) and mirrors them in the client application (<code class="inline-code">src/lib/permissions.ts</code>).</p>
+<h3 id="persona-1-mso-enterprise-owner-sdudakiya-uxauditowner-gmail-com" class="heading-h3"><a href="#persona-1-mso-enterprise-owner-sdudakiya-uxauditowner-gmail-com" class="anchor-link">#</a> Persona 1: MSO Enterprise Owner (<code class="inline-code">sdudakiya+uxauditowner@gmail.com</code>)</h3>
+<ul class="custom-list">
+<li><strong>Business Role:</strong> Multi-shop enterprise executive overseeing operations, compliance, revenue, and staff across multiple repair locations.</li>
+<li><strong>Access Level:</strong> Super-administrator across all branches in the enterprise organization.</li>
+<li><strong>Key Modules:</strong> All standard shop operations, plus <code class="inline-code">/branches</code> (shop switcher, branch provisioning, location metadata) and <code class="inline-code">/reports</code> (cross-shop consolidated performance, ARO, revenue comparisons).</li>
+<li><strong>Core Mental Model:</strong> High-level operational throughput, branch profitability, multi-location resource allocation.</li>
+</ul>
+<h3 id="persona-2-shop-owner-general-manager-sdudakiya-uxauditso-gmail-com" class="heading-h3"><a href="#persona-2-shop-owner-general-manager-sdudakiya-uxauditso-gmail-com" class="anchor-link">#</a> Persona 2: Shop Owner / General Manager (<code class="inline-code">sdudakiya+uxauditso@gmail.com</code>)</h3>
+<ul class="custom-list">
+<li><strong>Business Role:</strong> General manager running a single shop facility. Owns customer relations, operational profitability, technician productivity, and pricing policies.</li>
+<li><strong>Access Level:</strong> Full administrator within the assigned <code class="inline-code">shop_id</code>.</li>
+<li><strong>Key Modules:</strong> <code class="inline-code">/board</code>, <code class="inline-code">/work</code>, <code class="inline-code">/schedule</code>, <code class="inline-code">/bays</code>, <code class="inline-code">/history</code>, <code class="inline-code">/reports</code>, <code class="inline-code">/settings</code> (staff invites, DVI templates, bay configurations, operational preferences).</li>
+<li><strong>Core Mental Model:</strong> Floor efficiency, billing accuracy, gross margin, customer satisfaction, workflow velocity.</li>
+</ul>
+<h3 id="persona-3-service-advisor-sdudakiya-uxauditsa-gmail-com" class="heading-h3"><a href="#persona-3-service-advisor-sdudakiya-uxauditsa-gmail-com" class="anchor-link">#</a> Persona 3: Service Advisor (<code class="inline-code">sdudakiya+uxauditsa@gmail.com</code>)</h3>
+<ul class="custom-list">
+<li><strong>Business Role:</strong> Front-of-house customer liaison and repair manager. Checks in vehicles, translates customer concerns into work orders, reviews technician inspections, creates pricing estimates, communicates with customers, and obtains approvals.</li>
+<li><strong>Access Level:</strong> Operator access (<code class="inline-code">ro.create</code>, <code class="inline-code">ro.transition</code>, <code class="inline-code">dvi.send</code>, <code class="inline-code">messages.send</code>). Restricted from shop configuration settings and global financial reports.</li>
+<li><strong>Key Modules:</strong> <code class="inline-code">/board</code>, <code class="inline-code">/schedule</code>, <code class="inline-code">/bays</code>, <code class="inline-code">/history</code>, <code class="inline-code">/ro/:id</code> (Inspection Panel, Customer View, Messages, Audit Trail).</li>
+<li><strong>Core Mental Model:</strong> Customer trust, clear explanations, quick approvals, accurate promised pickup times, seamless handoffs to technicians.</li>
+</ul>
+<h3 id="persona-4-technician-sdudakiya-uxaudittech-gmail-com" class="heading-h3"><a href="#persona-4-technician-sdudakiya-uxaudittech-gmail-com" class="anchor-link">#</a> Persona 4: Technician (<code class="inline-code">sdudakiya+uxaudittech@gmail.com</code>)</h3>
+<ul class="custom-list">
+<li><strong>Business Role:</strong> Service technician and diagnostician. Inspects vehicles, documents mechanical conditions with photos and notes, clocks labor hours, executes authorized repairs, and conducts quality checks.</li>
+<li><strong>Access Level:</strong> Floor operator (<code class="inline-code">dvi.edit</code>, <code class="inline-code">labor.clock</code>). Restricted from customer pricing, customer contact information, and billing functions.</li>
+<li><strong>Key Modules:</strong> <code class="inline-code">/board</code> (filtered technician queue), <code class="inline-code">/work</code> (active tasks and labor clock), <code class="inline-code">/bays</code>, <code class="inline-code">/ro/:id</code> (DVI Inspection Panel, Work & QC Panel).</li>
+<li><strong>Core Mental Model:</strong> Fast, mobile-first inspection checklist, clear repair instructions, frictionless photo uploads, accurate labor time tracking.</li>
+</ul>
+<h3 id="persona-5-parts-specialist-sdudakiya-uxauditps-gmail-com" class="heading-h3"><a href="#persona-5-parts-specialist-sdudakiya-uxauditps-gmail-com" class="anchor-link">#</a> Persona 5: Parts Specialist (<code class="inline-code">sdudakiya+uxauditps@gmail.com</code>)</h3>
+<ul class="custom-list">
+<li><strong>Business Role:</strong> Parts inventory and procurement manager. Sources required OEM/aftermarket components for authorized repairs, generates purchase orders, and logs receipt of parts.</li>
+<li><strong>Access Level:</strong> Sourcing specialist (<code class="inline-code">parts.manage</code>, <code class="inline-code">ro.transition</code>). Restricted from customer communications, labor logging, and shop financial reports.</li>
+<li><strong>Key Modules:</strong> <code class="inline-code">/board</code>, <code class="inline-code">/work</code> (Parts Queue), <code class="inline-code">/ro/:id</code> (Parts Panel).</li>
+<li><strong>Core Mental Model:</strong> Fast part lookups, purchase order accuracy, reliable arrival ETAs, eliminating technician downtime due to missing parts.</li>
+</ul>
+<h3 id="persona-6-customer-vehicle-owner-consumer-persona" class="heading-h3"><a href="#persona-6-customer-vehicle-owner-consumer-persona" class="anchor-link">#</a> Persona 6: Customer / Vehicle Owner (Consumer Persona)</h3>
+<ul class="custom-list">
+<li><strong>Business Role:</strong> Vehicle owner receiving automotive service.</li>
+<li><strong>Access Level:</strong> Zero-friction tokenized consumer portal (<code class="inline-code">/portal/$token</code>) or authenticated vehicle history portal (<code class="inline-code">/customer</code>).</li>
+<li><strong>Key Modules:</strong> Vehicle progress tracker, interactive DVI inspection report (photos, severity, advisor notes), itemized recommendation approval/decline controls, digital signature canvas, invoice summary, and in-app chat.</li>
+<li><strong>Core Mental Model:</strong> Transparency, cost clarity, vehicle safety, proof of recommended repairs, clear pickup timeline.</li>
+</ul>
+<p class="prose-p">---</p>
+<h2 id="3-navigation-hierarchy-route-map" class="heading-h2"><a href="#3-navigation-hierarchy-route-map" class="anchor-link">#</a> 3. Navigation Hierarchy & Route Map</h2>
+<p class="prose-p">The application utilizes TanStack Router with code-split route files under <code class="inline-code">src/routes/</code>:</p>
+<div class="code-wrapper"><div class="code-header"><span>text</span><button class="copy-btn" onclick="navigator.clipboard.writeText(this.parentElement.nextElementSibling.innerText); this.innerText='Copied!'; setTimeout(()=>this.innerText='Copy', 2000)">Copy</button></div><pre><code class="language-">/ (Root Landing &amp; Authentication)
+│
+├── _authenticated (Staff Shell Layout with Sidebar &amp; Header)
+│   ├── /board (Live Shop Floor Kanban Board)
+│   ├── /work (Technician &amp; Parts Unified Queue)
+│   ├── /schedule (Bay Calendar &amp; Pickup Timelines)
+│   ├── /bays (Physical Bay Layout &amp; Allocation)
+│   ├── /history (Archived Repair Orders &amp; Search)
+│   ├── /reports (Shop Performance &amp; Financial Analytics)
+│   ├── /branches (Multi-Shop Branch Management - MSO Only)
+│   ├── /settings (Shop Configuration, Staff, DVI Templates)
+│   └── /ro/$orderId (Deep Repair Order Details Layout)
+│       ├── Tab: Inspection (DVI Checklist, Photo Markup, Estimate)
+│       ├── Tab: Work &amp; QC (Approved Tasks, Labor Timer, QC Sign-off)
+│       ├── Tab: Parts (Parts Requests, Vendors, Sourcing Status)
+│       ├── Tab: Follow-ups (Post-Service Customer Reminders)
+│       ├── Tab: Billing (Invoicing, Line Items, Manual Payments)
+│       ├── Tab: Documents (Uploaded PDF/Scans, Waivers)
+│       ├── Tab: Customer View (Service Link Generator, WhatsApp Share)
+│       ├── Tab: Messages (WhatsApp Chat History &amp; Templates)
+│       └── Tab: Audit Trail (Immutable Event &amp; Transition Log)
+│
+├── /portal/$token (Public Tokenized Customer Authorization Portal)
+│   ├── View: Inspection (Findings, Condition Badges, Approvals, Signature)
+│   ├── View: Invoice &amp; Pickup (Completed Charges, Balance, Pickup Time)
+│   └── View: Chat (Real-time Shop Conversation)
+│
+└── /customer (Authenticated Multi-Vehicle Customer Account Portal)</code></pre></div>
+<p class="prose-p">---</p>
+<h2 id="4-permission-matrix-by-role" class="heading-h2"><a href="#4-permission-matrix-by-role" class="anchor-link">#</a> 4. Permission Matrix by Role</h2>
+<div class="table-container"><table class="data-table">
+<thead><tr><th>Route / Capability</th><th>MSO Owner</th><th>Shop Owner</th><th>Service Advisor</th><th>Technician</th><th>Parts Specialist</th></tr></thead><tbody>
+<tr><td><strong>Board View (<code class="inline-code">/board</code>)</strong></td><td>Full</td><td>Full</td><td>Full</td><td>Filtered</td><td>Filtered</td></tr>
+<tr><td><strong>Check-in RO (<code class="inline-code">QuickAddDialog</code>)</strong></td><td>Yes</td><td>Yes</td><td>Yes</td><td>No</td><td>No</td></tr>
+<tr><td><strong>Move RO Status (<code class="inline-code">TransitionDialog</code>)</strong></td><td>Yes</td><td>Yes</td><td>Yes</td><td>Restricted</td><td>Yes (Parts)</td></tr>
+<tr><td><strong>Start / Edit DVI (<code class="inline-code">dvi.edit</code>)</strong></td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td><td>No</td></tr>
+<tr><td><strong>Record Advisor Review (<code class="inline-code">dvi.send</code>)</strong></td><td>Yes</td><td>Yes</td><td>Yes</td><td>No</td><td>No</td></tr>
+<tr><td><strong>Publish Customer Estimate (<code class="inline-code">dvi.send</code>)</strong></td><td>Yes</td><td>Yes</td><td>Yes</td><td>No</td><td>No</td></tr>
+<tr><td><strong>Manage Parts (<code class="inline-code">parts.manage</code>)</strong></td><td>Yes</td><td>Yes</td><td>Yes</td><td>No</td><td>Yes</td></tr>
+<tr><td><strong>Labor Clock (<code class="inline-code">labor.clock</code>)</strong></td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td><td>No</td></tr>
+<tr><td><strong>QC Sign-off (<code class="inline-code">qc.signoff</code>)</strong></td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td><td>No</td></tr>
+<tr><td><strong>Billing & Payments (<code class="inline-code">reports.shop</code>)</strong></td><td>Yes</td><td>Yes</td><td>Yes</td><td>No</td><td>No</td></tr>
+<tr><td><strong>Performance Reports (<code class="inline-code">/reports</code>)</strong></td><td>Full Multi-Shop</td><td>Full Shop</td><td>Full Shop</td><td>Hidden (Empty)</td><td>Hidden (Empty)</td></tr>
+<tr><td><strong>Branch Management (<code class="inline-code">/branches</code>)</strong></td><td>Full Multi-Shop</td><td>Single Shop</td><td>Hidden (Empty)</td><td>Hidden (Empty)</td><td>Hidden (Empty)</td></tr>
+<tr><td><strong>Shop Settings (<code class="inline-code">/settings</code>)</strong></td><td>Full</td><td>Full</td><td>Read-Only</td><td>Read-Only</td><td>Read-Only</td></tr>
+</tbody></table></div>
+<p class="prose-p">---</p>
+<h2 id="5-primary-workflows-cross-module-dependencies" class="heading-h2"><a href="#5-primary-workflows-cross-module-dependencies" class="anchor-link">#</a> 5. Primary Workflows & Cross-Module Dependencies</h2>
+<div class="mermaid-wrapper"><pre class="mermaid">sequenceDiagram
+    autonumber
+    actor Customer as Customer
+    actor SA as Service Advisor
+    actor Tech as Technician
+    actor Parts as Parts Specialist
+    actor SO as Shop Owner
+
+    Customer-&gt;&gt;SA: Drop off vehicle with concern
+    SA-&gt;&gt;SA: Check-in vehicle on /board (Create RO #1002)
+    SA-&gt;&gt;SA: Assign Bay 1 &amp; Technician on RO Header
+    SA-&gt;&gt;Tech: Transition status to Digital Inspection
+    Tech-&gt;&gt;Tech: Open RO #1002 on /work or /ro/:id
+    Tech-&gt;&gt;Tech: Start DVI, mark conditions (Red, Yellow, Green), upload photos
+    Tech-&gt;&gt;Tech: Submit DVI for Advisor Review
+    SA-&gt;&gt;SA: Open Inspection tab, add estimated prices ($250, $120)
+    SA-&gt;&gt;SA: Record Advisor Review &amp; Click &quot;Publish Estimate&quot;
+    SA-&gt;&gt;Customer: System creates /portal/:token link (shared via WhatsApp/SMS)
+    Customer-&gt;&gt;Customer: Open /portal/:token, review inspection findings &amp; photos
+    Customer-&gt;&gt;Customer: Approve Brake Pads ($250), Decline Tires ($120)
+    Customer-&gt;&gt;Customer: Type E-Signature &quot;Sarah Auditor&quot;, check consent, submit
+    Customer-&gt;&gt;SA: Decisions recorded in database
+    SA-&gt;&gt;SA: Open RO #1002, click &quot;Acknowledge customer decisions&quot;
+    SA-&gt;&gt;Tech: Approved tasks populate in &quot;Work &amp; QC&quot; tab
+    SA-&gt;&gt;Parts: Required parts flagged in &quot;Parts&quot; tab
+    Parts-&gt;&gt;Parts: Order Brake Pad Set BP-CRV-2023, update status to Received
+    Tech-&gt;&gt;Tech: Start labor timer, complete brake repair, stop timer
+    Tech-&gt;&gt;Tech: Perform QC road-test checklist &amp; sign off
+    SO-&gt;&gt;SO: Open Billing tab, generate invoice INV-1002 for $250.00
+    SO-&gt;&gt;Customer: Collect payment outside app, record $250 card payment
+    SO-&gt;&gt;SO: Move RO status to &quot;Vehicle Ready&quot;
+    Customer-&gt;&gt;SO: Arrives at shop, picks up vehicle, service completed</pre></div>
+    </article>
+  </main>
+
+  <div class="lightbox-modal" id="lightboxModal" onclick="closeLightbox()">
+    <button class="lightbox-close" onclick="closeLightbox()">✕</button>
+    <img class="lightbox-content" id="lightboxImg" onclick="event.stopPropagation()" />
+    <div class="lightbox-caption" id="lightboxCaption"></div>
+  </div>
+
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: document.documentElement.getAttribute('data-theme') === 'light' ? 'default' : 'dark',
+      themeVariables: {
+        darkMode: document.documentElement.getAttribute('data-theme') !== 'light',
+        fontFamily: 'Inter, sans-serif'
+      }
+    });
+  </script>
+
+  <script>
+    function toggleSidebar() {
+      document.getElementById('sidebar').classList.toggle('open');
+    }
+
+    function toggleTheme() {
+      const current = document.documentElement.getAttribute('data-theme');
+      const next = current === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      localStorage.setItem('audit_theme', next);
+      location.reload();
+    }
+
+    // Restore theme
+    const savedTheme = localStorage.getItem('audit_theme');
+    if (savedTheme) {
+      document.documentElement.setAttribute('data-theme', savedTheme);
+    }
+
+    function filterNavigation(query) {
+      query = query.toLowerCase().trim();
+      const items = document.querySelectorAll('#sidebarNav .nav-item');
+      items.forEach(el => {
+        const title = el.getAttribute('data-title') || el.innerText.toLowerCase();
+        if (!query || title.includes(query)) {
+          el.style.display = 'flex';
+        } else {
+          el.style.display = 'none';
+        }
+      });
+    }
+
+    function openLightbox(src) {
+      const modal = document.getElementById('lightboxModal');
+      const img = document.getElementById('lightboxImg');
+      const caption = document.getElementById('lightboxCaption');
+      img.src = src;
+      caption.innerText = src.split('/').pop();
+      modal.classList.add('active');
+    }
+
+    function closeLightbox() {
+      document.getElementById('lightboxModal').classList.remove('active');
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeLightbox();
+    });
+  </script>
+</body>
+</html>
