@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UX Findings & Defects — ClaritAuto UX Audit</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #090d16;
+      --card-bg: rgba(22, 28, 45, 0.75);
+      --card-border: rgba(255, 255, 255, 0.08);
+      --sidebar-bg: #0d121f;
+      --sidebar-border: rgba(255, 255, 255, 0.07);
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --primary: #38bdf8;
+      --primary-glow: rgba(56, 189, 248, 0.2);
+      --accent: #0ea5e9;
+      --danger: #f87171;
+      --warning: #fbbf24;
+      --success: #34d399;
+      --code-bg: #0b1120;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-display: 'Inter Tight', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    [data-theme="light"] {
+      --bg: #f8fafc;
+      --card-bg: #ffffff;
+      --card-border: #e2e8f0;
+      --sidebar-bg: #f1f5f9;
+      --sidebar-border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --text-dim: #94a3b8;
+      --primary: #0284c7;
+      --primary-glow: rgba(2, 132, 199, 0.15);
+      --accent: #0369a1;
+      --danger: #dc2626;
+      --warning: #d97706;
+      --success: #059669;
+      --code-bg: #f1f5f9;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      display: flex;
+      min-height: 100vh;
+      overflow-x: hidden;
+      font-size: 15px;
+    }
+
+    /* ── Sidebar ── */
+    .sidebar {
+      width: 280px;
+      background: var(--sidebar-bg);
+      border-right: 1px solid var(--sidebar-border);
+      display: flex;
+      flex-direction: column;
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 40;
+      transition: transform 0.25s ease;
+    }
+
+    .sidebar-header {
+      padding: 1.25rem 1.25rem 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--sidebar-border);
+    }
+
+    .brand-logo { display: flex; align-items: center; gap: 0.75rem; }
+    .logo-mark {
+      width: 32px;
+      height: 32px;
+      background: linear-gradient(135deg, #0ea5e9, #38bdf8);
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      color: #fff;
+      font-family: var(--font-display);
+      font-size: 16px;
+      box-shadow: 0 0 15px var(--primary-glow);
+    }
+
+    .logo-text { display: flex; flex-direction: column; line-height: 1.2; }
+    .brand-name { font-family: var(--font-display); font-weight: 700; font-size: 16px; color: var(--text); }
+    .brand-sub { font-size: 11px; color: var(--text-muted); letter-spacing: 0.5px; }
+    .sidebar-toggle { display: none; background: transparent; border: 0; color: var(--text); font-size: 20px; cursor: pointer; }
+
+    .sidebar-search { padding: 0.75rem 1.25rem; }
+    .sidebar-search input {
+      width: 100%;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 0.5rem 0.75rem;
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .sidebar-search input:focus { border-color: var(--primary); }
+
+    .sidebar-nav {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0.5rem 0.75rem 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+    }
+
+    .nav-group-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      color: var(--text-dim);
+      padding: 0.5rem 0.5rem 0.25rem;
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.6rem 0.75rem;
+      border-radius: 8px;
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 500;
+      transition: all 0.15s ease;
+    }
+
+    .nav-item:hover { background: rgba(255, 255, 255, 0.04); color: var(--text); }
+    .nav-item.active {
+      background: var(--primary-glow);
+      color: var(--primary);
+      font-weight: 600;
+    }
+    .nav-icon { font-size: 15px; }
+    .nav-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .sidebar-footer {
+      padding: 1rem 1.25rem;
+      border-top: 1px solid var(--sidebar-border);
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      font-size: 12px;
+    }
+    .theme-switch-row { display: flex; justify-content: space-between; align-items: center; color: var(--text-muted); }
+    .theme-btn {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      color: var(--text);
+      padding: 0.3rem 0.6rem;
+      border-radius: 6px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .meta-tag { font-family: var(--font-mono); font-size: 11px; color: var(--text-dim); }
+
+    /* ── Main Content Area ── */
+    .app-main {
+      margin-left: 280px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(9, 13, 22, 0.85);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--card-border);
+      padding: 0.75rem 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    [data-theme="light"] .app-header { background: rgba(248, 250, 252, 0.85); }
+
+    .header-left { display: flex; align-items: center; gap: 1rem; }
+    .mobile-menu-btn { display: none; background: transparent; border: 0; color: var(--text); font-size: 20px; cursor: pointer; }
+    .breadcrumbs { display: flex; align-items: center; gap: 0.5rem; font-size: 13px; font-weight: 500; }
+    .breadcrumbs a { color: var(--text-muted); text-decoration: none; }
+    .breadcrumbs a:hover { color: var(--text); }
+    .bc-sep { color: var(--text-dim); }
+    .bc-current { color: var(--text); font-weight: 600; }
+
+    .header-right { display: flex; align-items: center; gap: 0.75rem; }
+    .action-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      color: var(--text);
+      padding: 0.4rem 0.75rem;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.15s;
+    }
+    .action-btn:hover { border-color: var(--primary); color: var(--primary); }
+
+    .content-body {
+      padding: 2.5rem 2.5rem 6rem;
+      max-width: 1080px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    /* ── Typography & Prose ── */
+    .heading-h1 {
+      font-family: var(--font-display);
+      font-size: 2.25rem;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      margin-bottom: 1.5rem;
+      line-height: 1.25;
+      color: var(--text);
+      border-bottom: 1px solid var(--card-border);
+      padding-bottom: 0.75rem;
+    }
+    .heading-h2 {
+      font-family: var(--font-display);
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-top: 2.5rem;
+      margin-bottom: 1rem;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .heading-h3 {
+      font-family: var(--font-display);
+      font-size: 1.15rem;
+      font-weight: 600;
+      margin-top: 1.75rem;
+      margin-bottom: 0.75rem;
+      color: var(--text);
+    }
+    .heading-h4 {
+      font-size: 1rem;
+      font-weight: 600;
+      margin-top: 1.25rem;
+      margin-bottom: 0.5rem;
+      color: var(--text-muted);
+    }
+
+    .anchor-link { opacity: 0; color: var(--primary); text-decoration: none; font-size: 0.85em; margin-right: 0.25rem; transition: opacity 0.15s; }
+    h1:hover .anchor-link, h2:hover .anchor-link, h3:hover .anchor-link { opacity: 1; }
+
+    .prose-p { margin-bottom: 1.25rem; color: var(--text-muted); line-height: 1.75; font-size: 15px; }
+    .prose-p strong { color: var(--text); font-weight: 600; }
+
+    .divider { border: 0; height: 1px; background: var(--card-border); margin: 2.5rem 0; }
+
+    .callout {
+      margin: 1.5rem 0;
+      padding: 1rem 1.25rem;
+      background: rgba(14, 165, 233, 0.08);
+      border-left: 3px solid var(--primary);
+      border-radius: 0 8px 8px 0;
+      color: var(--text);
+      font-size: 14px;
+    }
+
+    /* ── Badges ── */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.15rem 0.5rem;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
+      font-family: var(--font-mono);
+    }
+    .badge-p0 { background: rgba(248, 113, 113, 0.18); color: #f87171; border: 1px solid rgba(248, 113, 113, 0.3); }
+    .badge-p1 { background: rgba(251, 146, 60, 0.18); color: #fb923c; border: 1px solid rgba(251, 146, 60, 0.3); }
+    .badge-p2 { background: rgba(251, 191, 36, 0.18); color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.3); }
+    .badge-p3 { background: rgba(56, 189, 248, 0.18); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3); }
+    .badge-pass { background: rgba(52, 211, 153, 0.18); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.3); }
+    .badge-fail { background: rgba(248, 113, 113, 0.18); color: #f87171; border: 1px solid rgba(248, 113, 113, 0.3); }
+    .badge-blocked { background: rgba(168, 85, 247, 0.18); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.3); }
+    .badge-red { background: rgba(239, 68, 68, 0.15); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.3); }
+    .badge-yellow { background: rgba(245, 158, 11, 0.15); color: #f59e0b; border: 1px solid rgba(245, 158, 11, 0.3); }
+    .badge-green { background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.3); }
+
+    /* ── Tables ── */
+    .table-container {
+      margin: 1.5rem 0 2rem;
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      overflow-x: auto;
+      background: var(--card-bg);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+    }
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      text-align: left;
+    }
+    .data-table th {
+      background: rgba(255, 255, 255, 0.03);
+      padding: 0.75rem 1rem;
+      font-weight: 600;
+      color: var(--text);
+      border-bottom: 1px solid var(--card-border);
+      text-transform: uppercase;
+      font-size: 11px;
+      letter-spacing: 0.5px;
+    }
+    .data-table td {
+      padding: 0.75rem 1rem;
+      border-bottom: 1px solid var(--card-border);
+      color: var(--text-muted);
+      vertical-align: top;
+    }
+    .data-table tr:last-child td { border-bottom: 0; }
+    .data-table tr:hover td { background: rgba(255, 255, 255, 0.02); color: var(--text); }
+
+    /* ── Lists ── */
+    .custom-list { margin: 1rem 0 1.5rem 1.5rem; color: var(--text-muted); line-height: 1.7; font-size: 14px; }
+    .custom-list li { margin-bottom: 0.5rem; }
+    .custom-list li strong { color: var(--text); }
+
+    /* ── Code Blocks ── */
+    .inline-code {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      background: var(--code-bg);
+      border: 1px solid var(--card-border);
+      padding: 0.15rem 0.4rem;
+      border-radius: 4px;
+      color: #38bdf8;
+    }
+    .code-wrapper {
+      margin: 1.5rem 0;
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      background: var(--code-bg);
+      overflow: hidden;
+    }
+    .code-header {
+      background: rgba(255, 255, 255, 0.04);
+      padding: 0.4rem 0.8rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-family: var(--font-mono);
+      color: var(--text-dim);
+      border-bottom: 1px solid var(--card-border);
+    }
+    .copy-btn {
+      background: transparent;
+      border: 0;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 11px;
+    }
+    .copy-btn:hover { color: var(--primary); }
+    .code-wrapper pre {
+      padding: 1rem;
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.6;
+      color: #e2e8f0;
+    }
+
+    /* ── Mermaid Diagrams ── */
+    .mermaid-wrapper {
+      margin: 2rem 0;
+      padding: 1.5rem;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      display: flex;
+      justify-content: center;
+      overflow-x: auto;
+    }
+
+    /* ── Evidence Pills & Thumbnails ── */
+    .evidence-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      background: rgba(14, 165, 233, 0.12);
+      border: 1px solid rgba(14, 165, 233, 0.3);
+      padding: 0.2rem 0.5rem;
+      border-radius: 6px;
+      font-size: 12px;
+      color: #38bdf8;
+      cursor: pointer;
+      font-family: var(--font-mono);
+      margin: 0.15rem 0;
+      transition: all 0.15s;
+    }
+    .evidence-pill:hover {
+      background: rgba(14, 165, 233, 0.25);
+      border-color: #38bdf8;
+      transform: translateY(-1px);
+    }
+    .pill-icon { font-size: 12px; }
+    .pill-name { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pill-action { font-size: 10px; background: rgba(56, 189, 248, 0.2); padding: 0.1rem 0.3rem; border-radius: 4px; text-transform: uppercase; font-weight: 700; }
+
+    .img-preview-card {
+      position: relative;
+      margin: 1.5rem 0;
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      overflow: hidden;
+      cursor: pointer;
+      background: #000;
+      max-height: 480px;
+      display: flex;
+      justify-content: center;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25);
+    }
+    .img-preview-card img {
+      max-width: 100%;
+      height: auto;
+      object-fit: contain;
+      transition: transform 0.2s ease;
+    }
+    .img-preview-card:hover img { transform: scale(1.015); }
+    .img-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.35);
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .img-preview-card:hover .img-overlay { opacity: 1; }
+    .img-zoom-btn {
+      background: var(--primary);
+      color: #000;
+      font-weight: 700;
+      font-size: 13px;
+      padding: 0.5rem 1rem;
+      border-radius: 8px;
+    }
+    .img-caption { color: #fff; font-size: 12px; font-weight: 500; }
+
+    .internal-link, .external-link { color: var(--primary); text-decoration: none; font-weight: 500; }
+    .internal-link:hover, .external-link:hover { text-decoration: underline; }
+
+    /* ── Lightbox Modal ── */
+    .lightbox-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.92);
+      backdrop-filter: blur(8px);
+      z-index: 100;
+      justify-content: center;
+      align-items: center;
+      padding: 1.5rem;
+      cursor: zoom-out;
+    }
+    .lightbox-modal.active { display: flex; }
+    .lightbox-content {
+      max-width: 95vw;
+      max-height: 95vh;
+      object-fit: contain;
+      border-radius: 8px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.8);
+      cursor: default;
+    }
+    .lightbox-close {
+      position: absolute;
+      top: 1.5rem;
+      right: 1.5rem;
+      background: rgba(255, 255, 255, 0.15);
+      color: #fff;
+      border: 0;
+      font-size: 24px;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+    .lightbox-caption {
+      position: absolute;
+      bottom: 1.5rem;
+      background: rgba(0, 0, 0, 0.7);
+      color: #fff;
+      padding: 0.5rem 1rem;
+      border-radius: 6px;
+      font-size: 13px;
+      font-family: var(--font-mono);
+    }
+
+    /* ── Responsiveness ── */
+    @media (max-width: 900px) {
+      .sidebar { transform: translateX(-100%); }
+      .sidebar.open { transform: translateX(0); }
+      .app-main { margin-left: 0; }
+      .mobile-menu-btn { display: block; }
+      .sidebar-toggle { display: block; }
+      .content-body { padding: 1.5rem 1rem 4rem; }
+      .action-btn.prev-btn, .action-btn.next-btn { display: none; }
+    }
+
+    @media print {
+      .sidebar, .app-header { display: none; }
+      .app-main { margin-left: 0; }
+      body { background: #fff; color: #000; }
+    }
+  </style>
+</head>
+<body>
+  
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="brand-logo">
+          <span class="logo-mark">C</span>
+          <div class="logo-text">
+            <span class="brand-name">ClaritAuto</span>
+            <span class="brand-sub">UX & QA Audit</span>
+          </div>
+        </div>
+        <button class="sidebar-toggle" onclick="toggleSidebar()" aria-label="Toggle Navigation">☰</button>
+      </div>
+
+      <div class="sidebar-search">
+        <input type="text" id="searchInput" placeholder="Filter sections & findings..." oninput="filterNavigation(this.value)" />
+      </div>
+
+      <nav class="sidebar-nav" id="sidebarNav">
+        <div class="nav-group-title">AUDIT REPORTS</div>
+        
+            <a href="01-executive-summary.html" class="nav-item " data-title="executive summary">
+              <span class="nav-icon">📊</span>
+              <span class="nav-label">01. Executive Summary</span>
+            </a>
+          
+            <a href="02-application-persona-map.html" class="nav-item " data-title="application & persona map">
+              <span class="nav-icon">🗺️</span>
+              <span class="nav-label">02. Application & Persona Map</span>
+            </a>
+          
+            <a href="03-persona-test-matrix.html" class="nav-item " data-title="persona test matrix">
+              <span class="nav-icon">🧪</span>
+              <span class="nav-label">03. Persona Test Matrix</span>
+            </a>
+          
+            <a href="04-ux-findings.html" class="nav-item active" data-title="ux findings & defects">
+              <span class="nav-icon">🔍</span>
+              <span class="nav-label">04. UX Findings & Defects</span>
+            </a>
+          
+            <a href="05-workflow-contradictions.html" class="nav-item " data-title="workflow contradictions">
+              <span class="nav-icon">⚡</span>
+              <span class="nav-label">05. Workflow Contradictions</span>
+            </a>
+          
+            <a href="06-functional-test-results.html" class="nav-item " data-title="functional test results">
+              <span class="nav-icon">✅</span>
+              <span class="nav-label">06. Functional Test Results</span>
+            </a>
+          
+            <a href="07-recommended-improvements.html" class="nav-item " data-title="strategic roadmap">
+              <span class="nav-icon">🚀</span>
+              <span class="nav-label">07. Strategic Roadmap</span>
+            </a>
+          
+            <a href="08-test-accounts.html" class="nav-item " data-title="test accounts registry">
+              <span class="nav-icon">👥</span>
+              <span class="nav-label">08. Test Accounts Registry</span>
+            </a>
+          
+            <a href="09-coverage-and-limitations.html" class="nav-item " data-title="coverage & limitations">
+              <span class="nav-icon">🛡️</span>
+              <span class="nav-label">09. Coverage & Limitations</span>
+            </a>
+          
+
+        <div class="nav-group-title" style="margin-top: 1.5rem;">EVIDENCE ARCHIVE</div>
+        <a href="../evidence/" target="_blank" class="nav-item">
+          <span class="nav-icon">🖼️</span>
+          <span class="nav-label">100+ Screenshots Folder</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="theme-switch-row">
+          <span>Theme</span>
+          <button id="themeToggleBtn" onclick="toggleTheme()" class="theme-btn">🌓 Mode</button>
+        </div>
+        <div class="meta-tag">Target: Staging/Dev</div>
+      </div>
+    </aside>
+  
+
+  <main class="app-main">
+    
+    <header class="app-header">
+      <div class="header-left">
+        <button class="mobile-menu-btn" onclick="toggleSidebar()">☰</button>
+        <div class="breadcrumbs">
+          <a href="index.html">Audit Portal</a>
+          <span class="bc-sep">/</span>
+          <span class="bc-current">UX Findings & Defects</span>
+        </div>
+      </div>
+      <div class="header-right">
+        <button class="action-btn" onclick="window.print()">🖨️ Print Report</button>
+        <a href="03-persona-test-matrix.html" class="action-btn prev-btn" title="Previous: Persona Test Matrix">← Persona Test M…</a>
+        <a href="05-workflow-contradictions.html" class="action-btn next-btn" title="Next: Workflow Contradictions">Workflow Contr… →</a>
+      </div>
+    </header>
+  
+
+    <article class="content-body">
+      <h1 id="claritauto-ux-usability-findings-catalog" class="heading-h1"><a href="#claritauto-ux-usability-findings-catalog" class="anchor-link">#</a> ClaritAuto UX & Usability Findings Catalog</h1>
+<p class="prose-p"><strong>Document Reference:</strong> <code class="inline-code">docs/ux-audit/04-ux-findings.md</code>  </p>
+<p class="prose-p"><strong>Classification System:</strong> <span class="badge badge-p0">P0</span> (Critical) / <span class="badge badge-p1">P1</span> (High) / <span class="badge badge-p2">P2</span> (Medium) / <span class="badge badge-p3">P3</span> (Low)  </p>
+<p class="prose-p"><strong>Evaluation Standard:</strong> Nielsen Norman Usability Heuristics, W3C WCAG 2.1 AA Accessibility Guidelines, ISO 9241-110 Ergonomics of Human-System Interaction</p>
+<p class="prose-p">---</p>
+<h2 id="findings-index" class="heading-h2"><a href="#findings-index" class="anchor-link">#</a> Findings Index</h2>
+<div class="table-container"><table class="data-table">
+<thead><tr><th>ID</th><th>Title</th><th>Severity</th><th>Category</th><th>Affected Personas</th><th>Heuristic Violated</th></tr></thead><tbody>
+<tr><td><strong>ISSUE-01</strong></td><td>Deep-Link Search Parameter Stripping & Hydration Form Submission Drop</td><td><strong><span class="badge badge-p0">P0</span></strong></td><td>Routing / Auth</td><td>All Personas</td><td>Error Prevention / Consistency</td></tr>
+<tr><td><strong>ISSUE-02</strong></td><td>The "Unpriced Recommendation" Deadlock & Silent Exception Trap</td><td><strong><span class="badge badge-p1">P1</span></strong></td><td>Workflow / UX</td><td>Service Advisor, Technician</td><td>Visibility of System Status</td></tr>
+<tr><td><strong>ISSUE-03</strong></td><td>Premature Service Link Generation & Token Desynchronization</td><td><strong><span class="badge badge-p1">P1</span></strong></td><td>Workflow / UX</td><td>Customer, Service Advisor</td><td>Consistency and Standards</td></tr>
+<tr><td><strong>ISSUE-04</strong></td><td>Desktop Sidebar Default Collapsed State & Hidden Navigation Labels</td><td><strong><span class="badge badge-p2">P2</span></strong></td><td>Navigation / IA</td><td>All Staff Personas</td><td>Recognition Rather Than Recall</td></tr>
+<tr><td><strong>ISSUE-05</strong></td><td>Empty Restricted Page States without 403 Redirects or Back Recovery</td><td><strong><span class="badge badge-p2">P2</span></strong></td><td>Access / Navigation</td><td>Technician, Parts Specialist</td><td>Help Users Recognize & Recover</td></tr>
+<tr><td><strong>ISSUE-06</strong></td><td>Status Transition Modal Viewport Overflow Risk on Mobile Displays</td><td><strong><span class="badge badge-p2">P2</span></strong></td><td>UI / Layout</td><td>Service Advisor, Shop Owner</td><td>Flexibility and Efficiency</td></tr>
+<tr><td><strong>ISSUE-07</strong></td><td>Inline Parts Request Form Lacks Explicit Disabled-State Guidance</td><td><strong><span class="badge badge-p2">P2</span></strong></td><td>Forms / Feedback</td><td>Parts Specialist</td><td>Error Prevention</td></tr>
+<tr><td><strong>ISSUE-08</strong></td><td>Inconsistent Terminology: "Service View" vs. "Customer View"</td><td><strong><span class="badge badge-p3">P3</span></strong></td><td>Consistency</td><td>Service Advisor, Shop Owner</td><td>Consistency and Standards</td></tr>
+<tr><td><strong>ISSUE-09</strong></td><td>Missing Bulk Save or Blur Auto-Save on DVI Inspection Cards</td><td><strong><span class="badge badge-p2">P2</span></strong></td><td>Efficiency / Data</td><td>Technician, Service Advisor</td><td>Flexibility and Efficiency</td></tr>
+<tr><td><strong>ISSUE-10</strong></td><td>Low Contrast of Secondary Status Badges in Light Mode</td><td><strong><span class="badge badge-p3">P3</span></strong></td><td>Accessibility</td><td>All Personas</td><td>Aesthetic and Minimalist Design</td></tr>
+</tbody></table></div>
+<p class="prose-p">---</p>
+<h2 id="comprehensive-defect-reports" class="heading-h2"><a href="#comprehensive-defect-reports" class="anchor-link">#</a> Comprehensive Defect Reports</h2>
+<h3 id="issue-01-deep-link-search-parameter-stripping-hydration-form-submission-drop" class="heading-h3"><a href="#issue-01-deep-link-search-parameter-stripping-hydration-form-submission-drop" class="anchor-link">#</a> ISSUE-01: Deep-Link Search Parameter Stripping & Hydration Form Submission Drop</h3>
+<ul class="custom-list">
+<li><strong>Severity:</strong> <strong><span class="badge badge-p0">P0 — Critical</span></strong></li>
+<li><strong>Category:</strong> Functional / Routing / Authentication</li>
+<li><strong>Affected Personas:</strong> All Staff Personas, Service Advisors, Technicians</li>
+<li><strong>Module & Screen:</strong> Authentication Landing Page (<code class="inline-code">/</code> / <code class="inline-code">src/routes/index.tsx</code>, <code class="inline-code">src/routes/_authenticated/route.tsx</code>)</li>
+<li><strong>Heuristic Violated:</strong> Heuristic #5 (Error Prevention) & Heuristic #4 (Consistency and Standards)</li>
+</ul>
+<h4 id="1-reproduction-steps" class="heading-h4"><a href="#1-reproduction-steps" class="anchor-link">#</a> 1. Reproduction Steps</h4>
+<ol class="custom-list">
+<li>Navigate directly to a deep URL containing query parameters while unauthenticated:  </li>
+</ol>
+<p class="prose-p">   <code class="inline-code">https://dev-inspectos.kalindimarketing.com/?next=/ro/cdb1a3d1-fa5f-4608-9310-e209397fc64f?tab=inspection</code></p>
+<ol class="custom-list">
+<li>Enter email <code class="inline-code">sdudakiya+uxauditsa@gmail.com</code> and password.</li>
+<li>Click "Sign in".</li>
+</ol>
+<h4 id="2-expected-behavior" class="heading-h4"><a href="#2-expected-behavior" class="anchor-link">#</a> 2. Expected Behavior</h4>
+<p class="prose-p">Upon successful authentication, the application router should decode <code class="inline-code">next</code>, preserve all sub-paths and query parameters, and redirect the user directly to the requested repair order tab (<code class="inline-code">/ro/.../tab=inspection</code>).</p>
+<h4 id="3-actual-behavior" class="heading-h4"><a href="#3-actual-behavior" class="anchor-link">#</a> 3. Actual Behavior</h4>
+<p class="prose-p">In <code class="inline-code">src/routes/index.tsx</code>, <code class="inline-code">staffDestination</code> regex matches the base path, but <code class="inline-code">navigate({ href: next })</code> chokes on unencoded nested query parameters. The user is bounced to the fallback root <code class="inline-code">/board</code>.  </p>
+<p class="prose-p">Additionally, if a user clicks "Sign in" before React 19 client hydration completes, standard HTML GET form submission fires, resetting the form and dumping credentials into the query string (<code class="inline-code">/?email=...</code>).</p>
+<h4 id="4-user-impact" class="heading-h4"><a href="#4-user-impact" class="anchor-link">#</a> 4. User Impact</h4>
+<p class="prose-p">High frustration. Service advisors receiving Slack or email notifications with direct links to an inspection or parts order are dumped onto the global Kanban board and forced to manually find and re-open the repair order.</p>
+<h4 id="5-recommended-solution" class="heading-h4"><a href="#5-recommended-solution" class="anchor-link">#</a> 5. Recommended Solution</h4>
+<ol class="custom-list">
+<li>Sanitize and encode deep link targets using <code class="inline-code">encodeURIComponent</code> when generating redirect URLs.</li>
+<li>In <code class="inline-code">src/routes/index.tsx</code>, parse the <code class="inline-code">next</code> param using URL parser before calling <code class="inline-code">navigate</code>.</li>
+<li>Disable the "Sign in" submit button until client-side hydration has completed (<code class="inline-code">const [hydrated, setHydrated] = useState(false)</code>).</li>
+</ol>
+<p class="prose-p">---</p>
+<h3 id="issue-02-the-unpriced-recommendation-deadlock-silent-exception-trap" class="heading-h3"><a href="#issue-02-the-unpriced-recommendation-deadlock-silent-exception-trap" class="anchor-link">#</a> ISSUE-02: The "Unpriced Recommendation" Deadlock & Silent Exception Trap</h3>
+<ul class="custom-list">
+<li><strong>Severity:</strong> <strong><span class="badge badge-p1">P1 — High</span></strong></li>
+<li><strong>Category:</strong> Workflow / Error Handling / Consistency</li>
+<li><strong>Affected Personas:</strong> Service Advisor, Technician</li>
+<li><strong>Module & Screen:</strong> RO Details -> Inspection Panel (<code class="inline-code">src/components/ro/InspectionPanel.tsx</code>)</li>
+<li><strong>Heuristic Violated:</strong> Heuristic #1 (Visibility of System Status) & Heuristic #9 (Help Users Recognize, Diagnose, and Recover from Errors)</li>
+<li><strong>Evidence Screenshot:</strong> <button class="evidence-pill" onclick="openLightbox('../evidence/advisor-publish-click-result.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">advisor-publish-click-result.png</span> <span class="pill-action">Inspect</span></button></li>
+</ul>
+<h4 id="1-reproduction-steps" class="heading-h4"><a href="#1-reproduction-steps" class="anchor-link">#</a> 1. Reproduction Steps</h4>
+<ol class="custom-list">
+<li>Log in as Technician (<code class="inline-code">sdudakiya+uxaudittech@gmail.com</code>).</li>
+<li>Open an active DVI inspection and mark item 1 as "Good", item 2 as "Now" (Red), and item 3 as "Soon" (Yellow).</li>
+<li>Do not enter estimated costs for items 2 and 3.</li>
+<li>Click "Submit for advisor review". (Submission succeeds without warning).</li>
+<li>Log in as Service Advisor (<code class="inline-code">sdudakiya+uxauditsa@gmail.com</code>).</li>
+<li>Open the inspection and click "Record advisor review". (Review succeeds without warning).</li>
+<li>Notice the "Publish estimate & create link" button is fully enabled.</li>
+<li>Click "Publish estimate & create link".</li>
+</ol>
+<h4 id="2-expected-behavior" class="heading-h4"><a href="#2-expected-behavior" class="anchor-link">#</a> 2. Expected Behavior</h4>
+<p class="prose-p">Either:</p>
+<ul class="custom-list">
+<li>The UI prevents submitting or reviewing until all recommendations have an explicit cost (or $0.00), OR</li>
+<li>Clicking "Publish estimate" displays a clear inline error modal highlighting the exact finding cards that are missing an estimate.</li>
+</ul>
+<h4 id="3-actual-behavior" class="heading-h4"><a href="#3-actual-behavior" class="anchor-link">#</a> 3. Actual Behavior</h4>
+<p class="prose-p">Postgres RPC <code class="inline-code">dvi_send</code> throws an error: <code class="inline-code">"Set an explicit price for every recommendation before publishing (use 0 for free work)"</code>. A temporary toast appears for 3 seconds, but the page does not indicate which finding is unpriced. If an inspection contains 30 items across 5 categories, the advisor must manually open every category and check every field.</p>
+<h4 id="4-user-impact" class="heading-h4"><a href="#4-user-impact" class="anchor-link">#</a> 4. User Impact</h4>
+<p class="prose-p">Significant operational delay. Advisors assume the system is broken when clicking "Publish estimate" produces no visible change. During rush hours, vehicles sit uninspected because advisors cannot publish estimates to customers.</p>
+<h4 id="5-recommended-solution" class="heading-h4"><a href="#5-recommended-solution" class="anchor-link">#</a> 5. Recommended Solution</h4>
+<div class="code-wrapper"><div class="code-header"><span>tsx</span><button class="copy-btn" onclick="navigator.clipboard.writeText(this.parentElement.nextElementSibling.innerText); this.innerText='Copied!'; setTimeout(()=>this.innerText='Copy', 2000)">Copy</button></div><pre><code class="language-tsx">// In InspectionPanel.tsx
+const unpricedRecommendations = items.filter(
+  (i) =&gt; (i.condition === &quot;red&quot; || i.condition === &quot;yellow&quot;) &amp;&amp; (i.estimated_cost == null || isNaN(Number(i.estimated_cost)))
+);
+
+// Disable publish button and show inline badge:
+&lt;Button 
+  onClick={send} 
+  disabled={busy || unpricedRecommendations.length &gt; 0 || !dvi.reviewed_at}
+&gt;
+  &lt;Send /&gt; Publish estimate &amp; create link
+&lt;/Button&gt;
+{unpricedRecommendations.length &gt; 0 &amp;&amp; (
+  &lt;p className=&quot;text-xs text-destructive font-medium&quot;&gt;
+    ⚠️ {unpricedRecommendations.length} recommendation(s) require an estimated price before publication ({unpricedRecommendations.map(i =&gt; i.title).join(&quot;, &quot;)})
+  &lt;/p&gt;
+)}</code></pre></div>
+<p class="prose-p">---</p>
+<h3 id="issue-03-premature-service-link-generation-token-desynchronization" class="heading-h3"><a href="#issue-03-premature-service-link-generation-token-desynchronization" class="anchor-link">#</a> ISSUE-03: Premature Service Link Generation & Token Desynchronization</h3>
+<ul class="custom-list">
+<li><strong>Severity:</strong> <strong><span class="badge badge-p1">P1 — High</span></strong></li>
+<li><strong>Category:</strong> Workflow / Information Architecture</li>
+<li><strong>Affected Personas:</strong> Customer, Service Advisor</li>
+<li><strong>Module & Screen:</strong> RO Details -> Customer View Tab (<code class="inline-code">src/components/ro/ServicePanel.tsx</code>) vs. Inspection Panel (<code class="inline-code">src/components/ro/InspectionPanel.tsx</code>)</li>
+<li><strong>Heuristic Violated:</strong> Heuristic #4 (Consistency and Standards) & Heuristic #2 (Match Between System and the Real World)</li>
+<li><strong>Evidence Screenshot:</strong> <button class="evidence-pill" onclick="openLightbox('../evidence/customer-01-portal-initial.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">customer-01-portal-initial.png</span> <span class="pill-action">Inspect</span></button></li>
+</ul>
+<h4 id="1-reproduction-steps" class="heading-h4"><a href="#1-reproduction-steps" class="anchor-link">#</a> 1. Reproduction Steps</h4>
+<ol class="custom-list">
+<li>Create a new repair order as Service Advisor.</li>
+<li>Navigate to the "Customer View" tab before the inspection is completed or published.</li>
+<li>Click "Get service link" and copy the generated link.</li>
+<li>Open the link as a customer.</li>
+<li>The customer sees: <code class="inline-code">"Inspection findings will appear here once published by your shop"</code>.</li>
+<li>Later, the technician finishes the inspection, the advisor prices it, and clicks "Publish estimate" on the Inspection tab.</li>
+<li>The system generates a <em>different</em> token for the DVI version.</li>
+<li>If the customer refreshes the previously shared link, they are not notified that a newer version has been published.</li>
+</ol>
+<h4 id="2-expected-behavior" class="heading-h4"><a href="#2-expected-behavior" class="anchor-link">#</a> 2. Expected Behavior</h4>
+<p class="prose-p">A single persistent customer portal link should exist per Repair Order. When the advisor publishes an estimate, the customer's portal view should dynamically update or notify the customer in real time via Supabase realtime subscriptions without requiring a new URL.</p>
+<h4 id="3-user-impact" class="heading-h4"><a href="#3-user-impact" class="anchor-link">#</a> 3. User Impact</h4>
+<p class="prose-p">Customers receive links that show blank screens or outdated estimates. Advisors accidentally send pre-inspection links to customers, leading to customer confusion and mistrust.</p>
+<h4 id="4-recommended-solution" class="heading-h4"><a href="#4-recommended-solution" class="anchor-link">#</a> 4. Recommended Solution</h4>
+<p class="prose-p">Unify the token architecture: link tokens to <code class="inline-code">repair_orders</code> rather than ephemeral <code class="inline-code">dvi_inspections</code> revisions. Let <code class="inline-code">portal_get(p_token)</code> dynamically resolve the latest published inspection revision for that repair order.</p>
+<p class="prose-p">---</p>
+<h3 id="issue-04-desktop-sidebar-default-collapsed-state-hidden-navigation-labels" class="heading-h3"><a href="#issue-04-desktop-sidebar-default-collapsed-state-hidden-navigation-labels" class="anchor-link">#</a> ISSUE-04: Desktop Sidebar Default Collapsed State & Hidden Navigation Labels</h3>
+<ul class="custom-list">
+<li><strong>Severity:</strong> <strong><span class="badge badge-p2">P2 — Medium</span></strong></li>
+<li><strong>Category:</strong> UI / Navigation / Information Architecture</li>
+<li><strong>Affected Personas:</strong> All Staff Personas</li>
+<li><strong>Module & Screen:</strong> Global Desktop Layout Shell (<code class="inline-code">src/routes/_authenticated/route.tsx</code>)</li>
+<li><strong>Heuristic Violated:</strong> Heuristic #6 (Recognition Rather Than Recall)</li>
+<li><strong>Evidence Screenshot:</strong> <button class="evidence-pill" onclick="openLightbox('../evidence/landing-shop-owner.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">landing-shop-owner.png</span> <span class="pill-action">Inspect</span></button> vs. <button class="evidence-pill" onclick="openLightbox('../evidence/so-sidebar-expanded.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">so-sidebar-expanded.png</span> <span class="pill-action">Inspect</span></button></li>
+</ul>
+<h4 id="1-reproduction-steps" class="heading-h4"><a href="#1-reproduction-steps" class="anchor-link">#</a> 1. Reproduction Steps</h4>
+<ol class="custom-list">
+<li>Log in on any desktop display (1440x900 or 1920x1080).</li>
+<li>Observe the left-hand navigation sidebar.</li>
+</ol>
+<h4 id="2-expected-behavior" class="heading-h4"><a href="#2-expected-behavior" class="anchor-link">#</a> 2. Expected Behavior</h4>
+<p class="prose-p">On desktop displays with ample horizontal real estate (>1280px), the sidebar should default to an expanded state (220px - 260px) showing clear labels alongside icons ("Board", "Work", "Schedule", "Bays", "History", "Reports", "Settings").</p>
+<h4 id="3-actual-behavior" class="heading-h4"><a href="#3-actual-behavior" class="anchor-link">#</a> 3. Actual Behavior</h4>
+<p class="prose-p">The sidebar defaults to a collapsed 64px width (<code class="inline-code">sidebarOpen = false</code>). All textual labels are hidden inside <code class="inline-code"><span className="sr-only"></code>. Users must hover over each icon and wait for browser tooltips to identify destinations.</p>
+<h4 id="4-user-impact" class="heading-h4"><a href="#4-user-impact" class="anchor-link">#</a> 4. User Impact</h4>
+<p class="prose-p">Increased cognitive friction and slower task switching. New advisors and technicians must memorize abstract icons (e.g. distinguishing between calendar icons for Schedule vs. History).</p>
+<h4 id="5-recommended-solution" class="heading-h4"><a href="#5-recommended-solution" class="anchor-link">#</a> 5. Recommended Solution</h4>
+<p class="prose-p">Set default state to <code class="inline-code">sidebarOpen = true</code> on <code class="inline-code">lg</code> breakpoints and persist the user's toggle preference in <code class="inline-code">localStorage</code>.</p>
+<p class="prose-p">---</p>
+<h3 id="issue-05-empty-restricted-page-states-without-403-redirects-or-back-recovery" class="heading-h3"><a href="#issue-05-empty-restricted-page-states-without-403-redirects-or-back-recovery" class="anchor-link">#</a> ISSUE-05: Empty Restricted Page States without 403 Redirects or Back Recovery</h3>
+<ul class="custom-list">
+<li><strong>Severity:</strong> <strong><span class="badge badge-p2">P2 — Medium</span></strong></li>
+<li><strong>Category:</strong> Permissions / Error Recovery</li>
+<li><strong>Affected Personas:</strong> Technician, Parts Specialist</li>
+<li><strong>Module & Screen:</strong> <code class="inline-code">/reports</code>, <code class="inline-code">/branches</code> (<code class="inline-code">src/routes/_authenticated/reports.tsx</code>, <code class="inline-code">src/routes/_authenticated/branches.tsx</code>)</li>
+<li><strong>Heuristic Violated:</strong> Heuristic #9 (Help Users Recognize and Recover from Errors)</li>
+<li><strong>Evidence Screenshot:</strong> <button class="evidence-pill" onclick="openLightbox('../evidence/route-technician-reports.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">route-technician-reports.png</span> <span class="pill-action">Inspect</span></button>, <button class="evidence-pill" onclick="openLightbox('../evidence/route-parts-specialist-branches.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">route-parts-specialist-branches.png</span> <span class="pill-action">Inspect</span></button></li>
+</ul>
+<h4 id="1-reproduction-steps" class="heading-h4"><a href="#1-reproduction-steps" class="anchor-link">#</a> 1. Reproduction Steps</h4>
+<ol class="custom-list">
+<li>Log in as Technician or Parts Specialist.</li>
+<li>Enter <code class="inline-code">/reports</code> or <code class="inline-code">/branches</code> directly in the browser address bar.</li>
+</ol>
+<h4 id="2-expected-behavior" class="heading-h4"><a href="#2-expected-behavior" class="anchor-link">#</a> 2. Expected Behavior</h4>
+<p class="prose-p">The router should either redirect the unauthorized user back to <code class="inline-code">/board</code> with an informational toast, or display a branded Access Denied view with a prominent "Return to Board" button.</p>
+<h4 id="3-actual-behavior" class="heading-h4"><a href="#3-actual-behavior" class="anchor-link">#</a> 3. Actual Behavior</h4>
+<p class="prose-p">The page renders a blank 400px empty container with an isolated 12px text string:  </p>
+<p class="prose-p"><code class="inline-code">"Shop performance reports are restricted to owners and service advisors."</code>  </p>
+<p class="prose-p">There is no header, no icon, no explanation, and no button to return to safety.</p>
+<h4 id="4-user-impact" class="heading-h4"><a href="#4-user-impact" class="anchor-link">#</a> 4. User Impact</h4>
+<p class="prose-p">Feels like an unstyled dead-end or application crash. Users must manually edit the URL or use the browser back button.</p>
+<h4 id="5-recommended-solution" class="heading-h4"><a href="#5-recommended-solution" class="anchor-link">#</a> 5. Recommended Solution</h4>
+<p class="prose-p">Replace empty text containers with a standardized <code class="inline-code"><AccessDenied backTo="/board" /></code> component featuring an icon, clear explanation, and return CTA.</p>
+<p class="prose-p">---</p>
+<h3 id="issue-06-status-transition-modal-viewport-overflow-risk-on-mobile-displays" class="heading-h3"><a href="#issue-06-status-transition-modal-viewport-overflow-risk-on-mobile-displays" class="anchor-link">#</a> ISSUE-06: Status Transition Modal Viewport Overflow Risk on Mobile Displays</h3>
+<ul class="custom-list">
+<li><strong>Severity:</strong> <strong><span class="badge badge-p2">P2 — Medium</span></strong></li>
+<li><strong>Category:</strong> UI / Responsiveness</li>
+<li><strong>Affected Personas:</strong> Service Advisor, Shop Owner</li>
+<li><strong>Module & Screen:</strong> Status Transition Dialog (<code class="inline-code">src/components/board/TransitionDialog.tsx</code>)</li>
+<li><strong>Heuristic Violated:</strong> Heuristic #7 (Flexibility and Efficiency of Use)</li>
+<li><strong>Evidence Screenshot:</strong> <button class="evidence-pill" onclick="openLightbox('../evidence/advisor-07-status-dialog.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">advisor-07-status-dialog.png</span> <span class="pill-action">Inspect</span></button></li>
+</ul>
+<h4 id="1-description-user-impact" class="heading-h4"><a href="#1-description-user-impact" class="anchor-link">#</a> 1. Description & User Impact</h4>
+<p class="prose-p">When transitioning statuses on an RO, the <code class="inline-code">TransitionDialog</code> modal contains status selection pills, bay selection, technician assignment, promised pickup date/time inputs, preset quick-buttons ("In 2 hours", "Tomorrow 5 PM"), and a notes textarea. On smaller laptop screens (1366x768) or tablets, the content overflows vertically. If the footer is not pinned with <code class="inline-code">shrink-0</code>, the primary "Move to..." action button gets pushed below the fold.</p>
+<h4 id="2-recommended-solution" class="heading-h4"><a href="#2-recommended-solution" class="anchor-link">#</a> 2. Recommended Solution</h4>
+<p class="prose-p">Wrap modal body in an explicit <code class="inline-code">max-h-[calc(85vh-8rem)] overflow-y-auto</code> container with fixed header and sticky <code class="inline-code">DialogFooter</code>.</p>
+<p class="prose-p">---</p>
+<h3 id="issue-07-inline-parts-request-form-lacks-explicit-disabled-state-guidance" class="heading-h3"><a href="#issue-07-inline-parts-request-form-lacks-explicit-disabled-state-guidance" class="anchor-link">#</a> ISSUE-07: Inline Parts Request Form Lacks Explicit Disabled-State Guidance</h3>
+<ul class="custom-list">
+<li><strong>Severity:</strong> <strong><span class="badge badge-p2">P2 — Medium</span></strong></li>
+<li><strong>Category:</strong> Forms / Feedback</li>
+<li><strong>Affected Personas:</strong> Parts Specialist</li>
+<li><strong>Module & Screen:</strong> RO Details -> Parts Tab (<code class="inline-code">src/components/operations/PartsPanel.tsx</code>)</li>
+<li><strong>Heuristic Violated:</strong> Heuristic #5 (Error Prevention)</li>
+<li><strong>Evidence Screenshot:</strong> <button class="evidence-pill" onclick="openLightbox('../evidence/parts-01-parts-tab-initial.png'); return false;"><span class="pill-icon">📸</span> <span class="pill-name">parts-01-parts-tab-initial.png</span> <span class="pill-action">Inspect</span></button></li>
+</ul>
+<h4 id="1-description-user-impact" class="heading-h4"><a href="#1-description-user-impact" class="anchor-link">#</a> 1. Description & User Impact</h4>
+<p class="prose-p">In <code class="inline-code">PartsPanel.tsx</code>, the "Request part" button is disabled whenever <code class="inline-code">!title.trim() || Number(quantity) <= 0</code>. However, the input fields lack required asterisks or helper text. A parts specialist attempting to click "Request part" before typing a title sees a completely inert button with <code class="inline-code">cursor-not-allowed</code> without explanation.</p>
+<h4 id="2-recommended-solution" class="heading-h4"><a href="#2-recommended-solution" class="anchor-link">#</a> 2. Recommended Solution</h4>
+<p class="prose-p">Add standard form helper text: <code class="inline-code">"Enter a description and quantity to request parts"</code>. When the button is disabled, clicking it should focus the first missing field.</p>
+<p class="prose-p">---</p>
+<h3 id="issue-08-inconsistent-terminology-service-view-vs-customer-view" class="heading-h3"><a href="#issue-08-inconsistent-terminology-service-view-vs-customer-view" class="anchor-link">#</a> ISSUE-08: Inconsistent Terminology: "Service View" vs. "Customer View"</h3>
+<ul class="custom-list">
+<li><strong>Severity:</strong> <strong><span class="badge badge-p3">P3 — Low</span></strong></li>
+<li><strong>Category:</strong> Consistency & Terminology</li>
+<li><strong>Affected Personas:</strong> Service Advisor, Shop Owner</li>
+<li><strong>Module & Screen:</strong> Tab Navigation on RO Details (<code class="inline-code">src/routes/_authenticated/ro.$orderId.tsx</code>)</li>
+<li><strong>Heuristic Violated:</strong> Heuristic #4 (Consistency and Standards)</li>
+</ul>
+<h4 id="1-description-user-impact" class="heading-h4"><a href="#1-description-user-impact" class="anchor-link">#</a> 1. Description & User Impact</h4>
+<p class="prose-p">On the RO Details page tab strip, the tab is labelled <strong>"Customer View"</strong>. Inside the panel itself, the header is titled <strong>"Customer service page"</strong>. In the URL parameter, the tab is named <code class="inline-code">?tab=service</code>. In the customer portal header, it is branded <strong>"Digital Service Portal"</strong>. This terminology fragmentation increases cognitive load when staff discuss features with each other or with customer support.</p>
+<h4 id="2-recommended-solution" class="heading-h4"><a href="#2-recommended-solution" class="anchor-link">#</a> 2. Recommended Solution</h4>
+<p class="prose-p">Standardize on <strong>"Customer Portal"</strong> across tab labels, panel headers, and route query parameters.</p>
+    </article>
+  </main>
+
+  <div class="lightbox-modal" id="lightboxModal" onclick="closeLightbox()">
+    <button class="lightbox-close" onclick="closeLightbox()">✕</button>
+    <img class="lightbox-content" id="lightboxImg" onclick="event.stopPropagation()" />
+    <div class="lightbox-caption" id="lightboxCaption"></div>
+  </div>
+
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: document.documentElement.getAttribute('data-theme') === 'light' ? 'default' : 'dark',
+      themeVariables: {
+        darkMode: document.documentElement.getAttribute('data-theme') !== 'light',
+        fontFamily: 'Inter, sans-serif'
+      }
+    });
+  </script>
+
+  <script>
+    function toggleSidebar() {
+      document.getElementById('sidebar').classList.toggle('open');
+    }
+
+    function toggleTheme() {
+      const current = document.documentElement.getAttribute('data-theme');
+      const next = current === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      localStorage.setItem('audit_theme', next);
+      location.reload();
+    }
+
+    // Restore theme
+    const savedTheme = localStorage.getItem('audit_theme');
+    if (savedTheme) {
+      document.documentElement.setAttribute('data-theme', savedTheme);
+    }
+
+    function filterNavigation(query) {
+      query = query.toLowerCase().trim();
+      const items = document.querySelectorAll('#sidebarNav .nav-item');
+      items.forEach(el => {
+        const title = el.getAttribute('data-title') || el.innerText.toLowerCase();
+        if (!query || title.includes(query)) {
+          el.style.display = 'flex';
+        } else {
+          el.style.display = 'none';
+        }
+      });
+    }
+
+    function openLightbox(src) {
+      const modal = document.getElementById('lightboxModal');
+      const img = document.getElementById('lightboxImg');
+      const caption = document.getElementById('lightboxCaption');
+      img.src = src;
+      caption.innerText = src.split('/').pop();
+      modal.classList.add('active');
+    }
+
+    function closeLightbox() {
+      document.getElementById('lightboxModal').classList.remove('active');
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeLightbox();
+    });
+  </script>
+</body>
+</html>
