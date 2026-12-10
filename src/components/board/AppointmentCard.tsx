@@ -1,6 +1,6 @@
 import { memo } from "react";
 import { Link } from "@tanstack/react-router";
-import { Calendar, Clock, MapPin, Phone, LogIn, ChevronRight, CheckCircle2 } from "lucide-react";
+import { Calendar, Clock, MapPin, Phone, LogIn, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Row } from "@/lib/operations";
 import { cn } from "@/lib/utils";
@@ -41,10 +41,10 @@ export const AppointmentCard = memo(function AppointmentCard({
   });
 
   return (
-    <article className="group relative rounded-xl border border-primary/30 bg-card/60 p-3 shadow-glass transition-all hover:border-primary/60 hover:bg-card/80 hover:shadow-glow-primary/10">
+    <article className="workshop-card group relative rounded-lg border border-border bg-card p-4 transition-colors">
       {/* Top badges row */}
       <div className="flex items-center justify-between gap-1.5 pb-2 border-b border-border/40">
-        <span className="inline-flex items-center gap-1 rounded-md bg-primary/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-primary">
+        <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
           <Calendar className="h-3 w-3" />
           Appointment
         </span>
@@ -108,16 +108,14 @@ export const AppointmentCard = memo(function AppointmentCard({
 
       {/* Note preview if any */}
       {a.note && (
-        <p className="line-clamp-2 rounded-lg bg-surface/60 p-2 text-[11px] text-muted-foreground leading-relaxed border border-border/30">
-          {a.note}
-        </p>
+        <p className="line-clamp-2 py-2 text-xs leading-relaxed text-muted-foreground">{a.note}</p>
       )}
 
       {/* Actions row */}
       <div className="mt-2.5 pt-2 border-t border-border/40 flex items-center justify-between gap-2">
         <Link
           to="/schedule"
-          className="text-[11px] font-semibold text-muted-foreground hover:text-primary flex items-center gap-0.5 transition-colors"
+          className="min-h-10 text-xs font-medium text-muted-foreground hover:text-primary flex items-center gap-0.5 transition-colors"
         >
           View schedule
           <ChevronRight className="h-3 w-3" />
@@ -127,7 +125,7 @@ export const AppointmentCard = memo(function AppointmentCard({
           <Button
             size="sm"
             onClick={() => onCheckIn(a)}
-            className="h-7 text-xs font-semibold gap-1 bg-primary text-primary-foreground shadow-glow-primary/40 hover:bg-primary/90"
+            className="min-h-10 text-xs font-semibold gap-1"
           >
             <LogIn className="h-3 w-3" />
             Check in

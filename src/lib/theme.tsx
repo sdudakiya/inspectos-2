@@ -1,11 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 
 export type ThemeId =
-  | "precision-dark"
-  | "daylight-clean"
-  | "midnight-navy"
-  | "cyber-matrix"
-  | "stealth-titanium";
+  "precision-dark" | "daylight-clean" | "midnight-navy" | "cyber-matrix" | "stealth-titanium";
 
 export interface ThemeOption {
   id: ThemeId;
@@ -32,9 +28,9 @@ export const THEMES: ThemeOption[] = [
     name: "Daylight Workshop",
     tagline: "High-contrast clean light theme for bright shops & sunlight",
     mode: "light",
-    primaryColor: "oklch(0.68 0.18 50)",
-    bgColor: "oklch(0.985 0.003 260)",
-    accentColor: "oklch(0.58 0.14 200)",
+    primaryColor: "oklch(0.5 0.13 45)",
+    bgColor: "oklch(0.965 0.004 85)",
+    accentColor: "oklch(0.45 0.075 220)",
   },
   {
     id: "midnight-navy",

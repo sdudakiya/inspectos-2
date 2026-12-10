@@ -5,12 +5,11 @@ import {
   Calendar,
   ChevronDown,
   ChevronRight,
-  Filter,
   Layers,
   Plus,
   RefreshCw,
   Search,
-  Sparkles,
+  ClipboardCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -53,6 +52,14 @@ export const Route = createFileRoute("/_authenticated/board")({
 });
 
 const WAITS = ["all", "waiting", "dropoff", "shuttle", "loaner", "tow"] as const;
+const WAIT_LABELS = {
+  all: "All visits",
+  waiting: "Waiting",
+  dropoff: "Drop-off",
+  shuttle: "Shuttle",
+  loaner: "Loaner",
+  tow: "Tow-in",
+};
 
 function Board() {
   const { me, can } = useAuth();
@@ -143,30 +150,37 @@ function Board() {
     }));
   };
 
+  const jumpToStage = (statusId: string) => {
+    setCollapsedSwimlanes((current) => ({ ...current, [statusId]: false }));
+    document
+      .getElementById(`stage-${statusId}`)
+      ?.scrollIntoView({ block: "nearest", inline: "start", behavior: "instant" });
+  };
+
   return (
-    <div className="flex h-full min-h-0 flex-col animate-fade-in">
+    <div className="workshop-board flex h-full min-h-0 flex-col">
       {/* ── Control bar ─────────────────────────────────── */}
-      <div className="shrink-0 border-b border-border/60 bg-sidebar/50 px-4 py-3 backdrop-blur-md">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div className="shrink-0 border-b border-border bg-card px-4 py-5 sm:px-6">
+        <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
           <div className="flex items-center justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="font-display text-xl font-bold tracking-tight text-foreground lg:text-2xl">
+                <h1 className="font-display text-2xl font-semibold tracking-tight text-foreground lg:text-3xl">
                   Live Board
                 </h1>
-                <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 font-mono text-xs font-semibold text-primary">
+                <span className="inline-flex items-center rounded-md border border-border bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">
                   {totalMatching} active
                 </span>
               </div>
-              <p className="hidden text-xs text-muted-foreground sm:block">
-                {orders.length} vehicles loaded · Realtime floor sync active
+              <p className="mt-1 text-sm text-muted-foreground">
+                Every vehicle. A clear next step.
               </p>
             </div>
 
             <div className="flex items-center gap-2">
               <Link
                 to="/schedule"
-                className="hidden sm:inline-flex h-9 items-center gap-1.5 rounded-lg border border-border/60 bg-card/60 px-3 text-xs font-semibold text-foreground hover:bg-card hover:text-primary transition-all active:scale-95"
+                className="hidden sm:inline-flex h-10 items-center gap-2 rounded-md border border-border px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted"
               >
                 <Calendar className="h-4 w-4 text-primary" />
                 Schedule
@@ -177,7 +191,7 @@ function Board() {
                     setQuickAddInitial(null);
                     setAdding(true);
                   }}
-                  className="hidden sm:inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground shadow-glow-primary transition-all active:scale-95"
+                  className="hidden sm:inline-flex h-10 items-center gap-2 rounded-md px-4 text-sm font-semibold"
                 >
                   <Plus className="h-4 w-4" />
                   Check in
@@ -191,8 +205,9 @@ function Board() {
             <div className="relative w-full sm:w-64">
               <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
               <Input
-                className="h-9 rounded-lg border-border/60 bg-card/60 pl-8 text-xs placeholder:text-muted-foreground/70 focus-visible:ring-1 focus-visible:ring-primary"
+                className="h-10 rounded-md border-border bg-background pl-9 text-sm placeholder:text-muted-foreground"
                 placeholder="RO #, customer, plate, phone…"
+                aria-label="Search repair orders"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
               />
@@ -206,14 +221,15 @@ function Board() {
                   <button
                     key={w}
                     onClick={() => setWait(w)}
+                    aria-pressed={active}
                     className={cn(
-                      "shrink-0 rounded-full px-3 py-1 text-xs font-medium capitalize transition-all active:scale-95",
+                      "min-h-10 shrink-0 rounded-md px-3 py-2 text-xs font-medium transition-colors",
                       active
-                        ? "bg-primary text-primary-foreground shadow-glow-primary/40"
-                        : "border border-border/50 bg-card/40 text-muted-foreground hover:bg-card hover:text-foreground",
+                        ? "bg-foreground text-background"
+                        : "text-muted-foreground hover:bg-muted hover:text-foreground",
                     )}
                   >
-                    {w === "dropoff" ? "Drop-off" : w}
+                    {WAIT_LABELS[w]}
                   </button>
                 );
               })}
@@ -222,12 +238,89 @@ function Board() {
         </div>
       </div>
 
+      <div
+        className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-border px-4 py-2.5 text-xs text-muted-foreground sm:px-6"
+        aria-live="polite"
+      >
+        <span>
+          {orders.length} vehicles loaded · {filteredAppointments.length} scheduled arrivals
+        </span>
+        <span className="inline-flex items-center gap-2">
+          <span className="h-1.5 w-1.5 rounded-full bg-success" aria-hidden="true" />
+          {loadError ? "Connection needs attention" : "Live updates enabled"}
+        </span>
+      </div>
+
+      {!ls && !lo && !loadError && (
+        <div className="flex shrink-0 items-center gap-3 border-b border-border bg-card px-4 py-3 sm:hidden">
+          <label
+            htmlFor="mobile-stage"
+            className="shrink-0 text-xs font-medium text-muted-foreground"
+          >
+            Jump to stage
+          </label>
+          <select
+            id="mobile-stage"
+            aria-label="Jump to workshop stage"
+            value=""
+            onChange={(event) => jumpToStage(event.target.value)}
+            className="h-11 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm"
+          >
+            <option value="" disabled>
+              Choose a stage
+            </option>
+            {statuses.map((status) => (
+              <option key={status.id} value={status.id}>
+                {status.label} (
+                {(byStatus.get(status.id)?.length ?? 0) +
+                  (status.status_code === "APPT" || status.step_order === 1
+                    ? filteredAppointments.length
+                    : 0)}
+                )
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
+      {!ls && !lo && !loadError && (
+        <nav
+          aria-label="Jump to workshop stage"
+          className="hidden shrink-0 gap-px border-b border-border bg-background sm:grid sm:grid-cols-4 xl:grid-cols-7"
+        >
+          {statuses.map((status) => {
+            const isAppointment = status.status_code === "APPT" || status.step_order === 1;
+            const count =
+              (byStatus.get(status.id)?.length ?? 0) +
+              (isAppointment ? filteredAppointments.length : 0);
+            return (
+              <button
+                key={status.id}
+                type="button"
+                className="flex min-h-14 items-center justify-between gap-3 bg-background px-4 py-2 text-left text-xs transition-colors hover:bg-muted focus-visible:relative focus-visible:z-10"
+                onClick={() => jumpToStage(status.id)}
+              >
+                <span className="leading-snug text-muted-foreground">{status.label}</span>
+                <span
+                  className={cn(
+                    "text-lg font-semibold",
+                    count ? "text-foreground" : "text-muted-foreground",
+                  )}
+                >
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </nav>
+      )}
+
       {/* ── Approval notification banner ────────────────── */}
       {!!inbox.data?.count && (
         <div className="shrink-0 border-b border-secondary/30 bg-secondary/10 px-4 py-2.5 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-secondary">
-              <Sparkles className="h-4 w-4 shrink-0" />
+              <ClipboardCheck className="h-4 w-4 shrink-0" />
               <span className="font-semibold">
                 {inbox.data.count} customer decision{inbox.data.count === 1 ? "" : "s"} ready for
                 review
@@ -276,7 +369,10 @@ function Board() {
       )}
 
       {/* ── Kanban Columns / Responsive View ────────────── */}
-      <div className="flex-1 min-h-0 overflow-auto p-3 sm:p-4">
+      <div
+        className="flex-1 min-h-0 overflow-auto p-4 sm:p-6"
+        aria-label="Repair order status lanes"
+      >
         {ls || lo ? (
           <div className="flex gap-4">
             {Array.from({ length: 4 }).map((_, i) => (
@@ -308,49 +404,56 @@ function Board() {
               return (
                 <section
                   key={s.id}
-                  className="flex w-full lg:w-80 shrink-0 flex-col rounded-2xl border border-border/50 glass shadow-glass overflow-hidden transition-all duration-200"
+                  id={`stage-${s.id}`}
+                  className={cn(
+                    "workshop-lane flex w-full shrink-0 flex-col overflow-hidden rounded-lg border border-border bg-surface/50",
+                    columnTotal ? "lg:w-80" : "lg:w-44",
+                  )}
                 >
                   {/* Column Header */}
-                  <header
-                    onClick={() => toggleSwimlane(s.id)}
-                    className="flex cursor-pointer lg:cursor-default items-center gap-2.5 border-b border-border/40 bg-surface/80 px-3.5 py-3 select-none"
-                  >
+                  <header className="flex items-center gap-2.5 border-b border-border bg-card px-4 py-3">
                     <span
-                      className="h-3 w-3 shrink-0 rounded-full shadow-sm"
+                      className="h-2 w-2 shrink-0 rounded-sm"
                       style={{ backgroundColor: s.color_hex || "var(--primary)" }}
                     />
-                    <h2 className="flex-1 font-display text-sm font-bold uppercase tracking-wider text-foreground">
-                      {s.label}
+                    <h2 className="min-w-0 flex-1 text-sm font-semibold text-foreground">
+                      <span className="hidden lg:inline">{s.label}</span>
+                      <button
+                        type="button"
+                        className="flex min-h-10 w-full items-center gap-2 text-left lg:hidden"
+                        onClick={() => toggleSwimlane(s.id)}
+                        aria-expanded={!isCollapsed}
+                        aria-controls={`lane-${s.id}`}
+                      >
+                        {s.label}
+                        {isCollapsed ? (
+                          <ChevronRight className="ml-auto h-4 w-4 shrink-0" />
+                        ) : (
+                          <ChevronDown className="ml-auto h-4 w-4 shrink-0" />
+                        )}
+                      </button>
                     </h2>
 
                     {isApptColumn && can("ro.create") && (
                       <Link
                         to="/schedule"
                         onClick={(e) => e.stopPropagation()}
-                        className="rounded-md border border-primary/40 bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary hover:bg-primary/20 transition-colors"
+                        className="inline-flex min-h-9 items-center rounded-md px-2 text-xs font-medium text-primary transition-colors hover:bg-primary/10"
                       >
                         + Book
                       </Link>
                     )}
 
-                    <span className="rounded-full bg-accent px-2 py-0.5 font-mono text-xs font-semibold text-muted-foreground">
+                    <span className="rounded-md bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">
                       {columnTotal}
-                    </span>
-
-                    {/* Mobile toggle arrow */}
-                    <span className="text-muted-foreground lg:hidden">
-                      {isCollapsed ? (
-                        <ChevronRight className="h-4 w-4" />
-                      ) : (
-                        <ChevronDown className="h-4 w-4" />
-                      )}
                     </span>
                   </header>
 
                   {/* Card Container (collapsible on mobile, always visible on desktop) */}
                   <div
+                    id={`lane-${s.id}`}
                     className={cn(
-                      "flex-1 space-y-2.5 p-2.5 overflow-y-auto max-h-[calc(100vh-210px)] scrollbar-thin",
+                      "flex-1 space-y-3 p-3 overflow-y-auto max-h-[calc(100dvh-320px)]",
                       isCollapsed && "hidden lg:block",
                     )}
                   >
@@ -388,8 +491,9 @@ function Board() {
                     ))}
 
                     {!columnTotal && (
-                      <div className="rounded-xl border border-dashed border-border/40 p-6 text-center text-xs text-muted-foreground/70">
-                        No vehicles in {s.label}
+                      <div className="flex min-h-32 flex-col items-center justify-center px-3 py-6 text-center text-sm text-muted-foreground">
+                        <Layers className="mb-3 h-5 w-5 opacity-60" aria-hidden="true" />
+                        No vehicles in this stage
                       </div>
                     )}
                   </div>

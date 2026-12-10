@@ -272,7 +272,6 @@ function Schedule() {
       {/* ── Page Header ── */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <p className="label-caps text-primary">Floor Planning & Handoffs</p>
           <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
             Appointments & Schedule
           </h1>

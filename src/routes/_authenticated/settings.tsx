@@ -81,7 +81,6 @@ function Settings() {
   return (
     <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6 pb-20 animate-fade-in">
       <div>
-        <p className="label-caps text-primary">System Configuration</p>
         <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
           Shop Settings
         </h1>

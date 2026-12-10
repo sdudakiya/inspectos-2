@@ -42,30 +42,25 @@ export function OrderCard({
   if (!order.id) return null;
 
   return (
-    <div
-      className={cn(
-        "group relative rounded-xl border border-border/60 glass p-3.5 shadow-glass transition-all duration-200 hover:border-primary/40 hover:shadow-glow-primary/20",
-        eta?.tone === "late" && "border-destructive/60 bg-destructive/5",
-      )}
-    >
+    <article className="workshop-card group relative rounded-lg border border-border p-4 transition-colors duration-150">
       <Link to="/ro/$orderId" params={{ orderId: order.id }} className="block">
         {/* Header: RO Badge + Wait Type Pill */}
         <div className="flex items-start justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center rounded-md border border-primary/30 bg-primary/10 px-2 py-0.5 font-mono text-xs font-bold text-primary">
+          <div className="flex min-w-0 flex-col items-start gap-1.5">
+            <span className="inline-flex items-center font-mono text-xs font-medium text-muted-foreground">
               RO #{order.ro_number}
             </span>
-            <span className="font-semibold text-sm leading-tight text-foreground">
+            <span className="text-sm font-semibold leading-snug text-foreground break-words">
               {customerLabel(order)}
             </span>
           </div>
-          <span className="shrink-0 rounded-full bg-secondary/15 border border-secondary/30 px-2 py-0.5 text-xs font-medium text-secondary">
+          <span className="shrink-0 rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground">
             {WAIT_LABEL[order.wait_type ?? "dropoff"]}
           </span>
         </div>
 
         {/* Vehicle row */}
-        <div className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+        <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
           <Car className="h-3.5 w-3.5 shrink-0 text-muted-foreground/80" />
           <span className="truncate font-medium text-foreground/90">{vehicleLabel(order)}</span>
           {order.license_plate && (
@@ -77,7 +72,7 @@ export function OrderCard({
 
         {/* Customer concern */}
         {order.concern && (
-          <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-muted-foreground/90">
+          <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
             {order.concern}
           </p>
         )}
@@ -110,7 +105,7 @@ export function OrderCard({
                 ? "bg-success/15 text-success border border-success/30"
                 : dviStatus === "sent"
                   ? "bg-info/15 text-info border border-info/30"
-                  : "bg-warning/15 text-warning border border-warning/30",
+                  : "bg-muted text-muted-foreground",
             )}
           >
             <ClipboardCheck className="h-3 w-3" />
@@ -135,33 +130,33 @@ export function OrderCard({
         </div>
       </Link>
 
-      {/* Move action button - always visible on touch / accessible */}
-      {nextAction && (
-        <Link
-          to="/ro/$orderId"
-          params={{ orderId: order.id }}
-          search={{ tab: nextAction.tab }}
-          className="mt-2 inline-flex rounded-md px-2 py-1 text-xs font-medium text-primary hover:underline"
-        >
-          {nextAction.label}
-        </Link>
+      {(nextAction || canMove) && (
+        <div className="mt-3 flex flex-col gap-1 border-t border-border pt-2">
+          {nextAction && (
+            <Link
+              to="/ro/$orderId"
+              params={{ orderId: order.id }}
+              search={{ tab: nextAction.tab }}
+              className="inline-flex min-h-10 items-center justify-between gap-2 rounded-md px-1 text-xs font-medium text-primary hover:underline"
+            >
+              {nextAction.label}
+              <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            </Link>
+          )}
+          {canMove && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => onMove(order)}
+              className="min-h-10 w-full justify-between px-1 text-xs font-medium text-muted-foreground hover:text-foreground"
+              aria-label={`Move RO ${order.ro_number}`}
+            >
+              Update status
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Button>
+          )}
+        </div>
       )}
-
-      {canMove && (
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={(e) => {
-            e.stopPropagation();
-            onMove(order);
-          }}
-          className="mt-2.5 flex h-7 w-full items-center justify-center gap-1.5 rounded-lg border border-border/40 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary sm:absolute sm:bottom-2 sm:right-2 sm:mt-0 sm:h-7 sm:w-7 sm:p-0 sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100"
-          aria-label={`Move RO ${order.ro_number}`}
-        >
-          <span className="sm:hidden">Update status</span>
-          <ArrowRight className="h-3.5 w-3.5" />
-        </Button>
-      )}
-    </div>
+    </article>
   );
 }

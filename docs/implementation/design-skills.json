@@ -1,0 +1,42 @@
+{
+  "installedAt": "2026-12-10",
+  "location": "~/.codex/skills",
+  "packages": [
+    {
+      "repo": "leonxlnx/taste-skill",
+      "path": "skills/taste-skill",
+      "name": "design-taste-frontend",
+      "ref": "952435f63acece7d2fcb4b4d3c1786c1c43603e0"
+    },
+    {
+      "repo": "img2threejs/img2threejs",
+      "path": ".",
+      "name": "img2threejs",
+      "ref": "0c5e020e6cde917046d9048e193d04d84307239f"
+    },
+    {
+      "repo": "pbakaus/impeccable",
+      "path": ".agents/skills/impeccable",
+      "name": "impeccable",
+      "ref": "6b31da1dc1b88259f599e00dd33099cf17b0dda2"
+    },
+    {
+      "repo": "microsoft/playwright-cli",
+      "path": "skills/playwright-cli",
+      "name": "playwright-cli",
+      "ref": "783ef86e2b59985e5af2d0056c64801266c8e0a9"
+    },
+    {
+      "repo": "bergside/awesome-design-skills",
+      "path": "skills/enterprise",
+      "name": "awesome-design-enterprise",
+      "ref": "f631a09b4fcc0166f2e2c1a8c81906ef680c57e8"
+    }
+  ],
+  "notes": [
+    "Awesome Design enterprise style selected for the workshop application.",
+    "Skill installation does not execute helper binaries or enable project hooks.",
+    "img2threejs is installed for future 3D work; the operational UI does not need 3D.",
+    "Static review covered primary instructions and selected design references; bundled helper code and assets were not comprehensively security-audited."
+  ]
+}

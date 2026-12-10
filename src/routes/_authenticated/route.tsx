@@ -84,7 +84,13 @@ function AppShell() {
   const { currentThemeConfig } = useTheme();
   const navigate = useNavigate();
   const isMobile = useIsMobile();
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(() => {
+    try {
+      return localStorage.getItem("claritauto-sidebar") !== "collapsed";
+    } catch {
+      return true;
+    }
+  });
   const [moreOpen, setMoreOpen] = useState(false);
   const [quickAdd, setQuickAdd] = useState(false);
   useBoardRealtime(me?.shop?.id);
@@ -107,6 +113,12 @@ function AppShell() {
   if (isMobile) {
     return (
       <div className="flex h-dvh flex-col overflow-hidden">
+        <a
+          href="#workshop-main"
+          className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-3 focus:text-primary-foreground"
+        >
+          Skip to content
+        </a>
         {/* ── Mobile top bar ── */}
         <header className="z-30 flex shrink-0 items-center gap-3 border-b border-border/60 bg-sidebar/90 px-4 py-2.5 backdrop-blur-xl safe-top">
           <Link to="/board" className="flex items-center gap-2.5">
@@ -165,7 +177,7 @@ function AppShell() {
         <OfflineInspectionQueue />
 
         {/* ── Main content ── */}
-        <main className="min-h-0 flex-1 overflow-auto">
+        <main id="workshop-main" tabIndex={-1} className="min-h-0 flex-1 overflow-auto">
           <Outlet />
         </main>
 
@@ -263,6 +275,12 @@ function AppShell() {
   return (
     <TooltipProvider delayDuration={300}>
       <div className="flex h-dvh overflow-hidden">
+        <a
+          href="#workshop-main"
+          className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-3 focus:text-primary-foreground"
+        >
+          Skip to content
+        </a>
         {/* ── Sidebar ── */}
         <aside
           data-nav
@@ -299,10 +317,12 @@ function AppShell() {
                 <Link
                   key={n.to}
                   to={n.to}
+                  aria-label={n.label}
+                  aria-current={isActive ? "page" : undefined}
                   className={cn(
                     "group flex h-10 items-center gap-3 rounded-lg px-2.5 text-sm font-medium transition-colors",
                     isActive
-                      ? "bg-sidebar-accent text-foreground"
+                      ? "bg-primary/10 text-foreground"
                       : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
                   )}
                 >
@@ -463,7 +483,17 @@ function AppShell() {
                 <button
                   aria-label={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
                   className="flex h-9 w-full items-center justify-center rounded-lg text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
-                  onClick={() => setSidebarOpen((v) => !v)}
+                  onClick={() =>
+                    setSidebarOpen((value) => {
+                      const next = !value;
+                      try {
+                        localStorage.setItem("claritauto-sidebar", next ? "expanded" : "collapsed");
+                      } catch {
+                        /* Navigation still works when storage is unavailable. */
+                      }
+                      return next;
+                    })
+                  }
                 >
                   {sidebarOpen ? (
                     <PanelLeftClose className="h-4 w-4" />
@@ -483,7 +513,7 @@ function AppShell() {
 
           <OfflineInspectionQueue />
 
-          <main className="min-h-0 flex-1 overflow-auto">
+          <main id="workshop-main" tabIndex={-1} className="min-h-0 flex-1 overflow-auto">
             <Outlet />
           </main>
         </div>
@@ -530,9 +560,7 @@ function BottomTab({ item, active }: { item: (typeof NAV_ITEMS)[number]; active:
         active ? "text-primary" : "text-muted-foreground active:text-foreground",
       )}
     >
-      <item.icon
-        className={cn("h-5 w-5", active && "drop-shadow-[0_0_6px_oklch(0.82_0.165_75/40%)]")}
-      />
+      <item.icon className="h-5 w-5" />
       <span className={cn("text-[10px] font-medium leading-none", active && "font-semibold")}>
         {item.label}
       </span>
