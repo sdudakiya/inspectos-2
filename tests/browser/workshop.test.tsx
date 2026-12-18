@@ -1,0 +1,133 @@
+import { commands, userEvent } from "vitest/browser";
+import { afterEach, expect, it, vi } from "vitest";
+import { cleanup, render, screen, waitFor } from "@testing-library/react/pure";
+afterEach(cleanup);
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { TransitionDialog } from "@/components/board/TransitionDialog";
+import { BillingPanel } from "@/components/operations/BillingPanel";
+import { InspectionPanel } from "@/components/ro/InspectionPanel";
+import type { workshop } from "./workshop";
+import type { Status } from "@/lib/shop-data";
+declare module "vitest/browser" {
+  interface BrowserCommands {
+    workshop: (action: string, args: Record<string, string>) => ReturnType<typeof workshop>;
+  }
+}
+const api = vi.hoisted(() => ({
+  transitionOrder: vi.fn(),
+  recordWhatsAppOpening: vi.fn(),
+  sendInspection: vi.fn(),
+  rpc: vi.fn(),
+  from: vi.fn(),
+  navigate: vi.fn(),
+  auth: vi.fn(),
+}));
+vi.mock("@/lib/auth-context", () => ({ useAuth: api.auth }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: api.rpc, from: api.from } }));
+vi.mock("@/api/shop.functions", () => api);
+vi.mock("@tanstack/react-router", () => ({ useNavigate: () => api.navigate }));
+async function open(flow: string) {
+  const fixture = await commands.workshop("setup", { flow });
+  const { order, statuses, id, user, dvi, items, invoices } = fixture;
+  const shop = order.shop_id;
+  api.auth.mockReturnValue({
+    me: { userId: user, shop: { id: shop, currency_code: "USD", locale: "en-US" } },
+    can: () => true,
+  });
+  const qc = new QueryClient({
+    defaultOptions: { queries: { enabled: false, retry: false, staleTime: Infinity } },
+  });
+  qc.setQueryData(["statuses"], statuses);
+  qc.setQueryData(["operations", "invoices", shop, id], invoices);
+  qc.setQueryData(["operations", "payment_records", shop, undefined], []);
+  qc.setQueryData(["service-totals", id, "USD"], { entryCurrency: "USD" });
+  const key = ["dvi", id, "latest"];
+  if (dvi) qc.setQueryData(key, { dvi, items, template: null });
+  const run = (action: string, values: Record<string, string> = {}) =>
+    commands.workshop(action, { user, id, ...values });
+  api.from.mockImplementation((table: string) => {
+    const query = {
+      select: () => query,
+      eq: () => query,
+      order: () => query,
+      range: () => query,
+      then: async (resolve: (data: unknown) => void) => {
+        const state = await run("read");
+        resolve({ data: table === "invoices" ? state.invoices : [], error: null });
+      },
+    };
+    return query;
+  });
+  api.transitionOrder.mockImplementation(async ({ data }) => {
+    await run("move", { id: data.orderId, status: data.statusId, version: data.expectedVersion });
+    return { ok: true };
+  });
+  api.rpc.mockImplementation(async (name, args) => {
+    if (name === "operations_action" && args.p_action === "invoice_void") {
+      await run("void", { id: args.p_order, invoice: args.p_data.invoiceId });
+    } else if (name === "save_dvi_item") {
+      const result = await run("add", { dvi: args.p_dvi, title: args.p_title });
+      qc.setQueryData(key, { dvi: result.dvi, items: result.items, template: null });
+    } else throw Error(name);
+    return { error: null };
+  });
+  api.sendInspection.mockImplementation(async ({ data }) => {
+    const result = await run("publish", { dvi: data.dviId });
+    qc.setQueryData(key, { dvi: result.dvi, items: result.items, template: null });
+    return { ok: true, data: { portalUrl: "https://example.invalid/portal/fixture" } };
+  });
+  const close = vi.fn();
+  render(
+    <QueryClientProvider client={qc}>
+      {flow === "invoice" ? (
+        <BillingPanel order={order} />
+      ) : dvi ? (
+        <InspectionPanel order={order} onPendingChange={() => {}} />
+      ) : (
+        <TransitionDialog order={order} onClose={close} />
+      )}
+    </QueryClientProvider>,
+  );
+  return { read: () => run("read"), close, statuses: statuses as Status[] };
+}
+const click = (name: string) => userEvent.click(screen.getByRole("button", { name }));
+it.each([
+  ["04", "bay", "Checked In / Intake"],
+  ["22", "entry", "Digital Inspection (DVI)"],
+] as const)("%s move to %s persists without a stale bay", async (_, flow, label) => {
+  const { read, statuses, close } = await open(flow);
+  await click(label);
+  await click("Move to " + label);
+  await waitFor(() => expect(close).toHaveBeenCalled());
+  const { order } = await read();
+  expect(order.current_status_id).toBe(statuses.find((s) => s.label === label)!.id);
+  expect(order.bay_id).toBeNull();
+});
+it.each(["pointer", "keyboard"])("25 void an unpaid archived invoice via %s", async (mode) => {
+  const { read } = await open("invoice");
+  const button = screen.getByRole("button", { name: "Void invoice" });
+  expect(button).toBeEnabled();
+  if (mode === "pointer") await click("Void invoice");
+  else {
+    button.focus();
+    await userEvent.keyboard("{Enter}");
+  }
+  await screen.findByText("void", {}, { timeout: 5000 });
+  expect((await read()).invoices[0].state).toBe("void");
+});
+it("23 publish an all-green revision and retire the previous task", async () => {
+  const { read } = await open("revision");
+  expect((await read()).tasks[0].state).not.toBe("superseded");
+  await click("Publish estimate & create link");
+  await vi.waitFor(async () => expect((await read()).tasks[0].state).toBe("superseded"));
+});
+it("10 allow the 200th recommendation and block the 201st", async () => {
+  const { read } = await open("limit");
+  const title = screen.getByLabelText("Additional finding title");
+  await userEvent.fill(title, "Last repair");
+  await click("Add finding");
+  await screen.findByText(/200\/200 recommendations/, {}, { timeout: 5000 });
+  await userEvent.fill(title, "Overflow");
+  expect(screen.getByRole("button", { name: "Add finding" })).toBeDisabled();
+  expect((await read()).items).toHaveLength(200);
+}, 45000);

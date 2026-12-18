@@ -6,7 +6,15 @@ import { fetchBoardPage, BOARD_PAGE_SIZE, customerLabel, vehicleLabel } from "@/
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ArrowRight, Calendar, Car, History as HistoryIcon, RefreshCw, Search, X } from "lucide-react";
+import {
+  ArrowRight,
+  Calendar,
+  Car,
+  History as HistoryIcon,
+  RefreshCw,
+  Search,
+  X,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const searchSchema = z.object({
@@ -96,7 +104,11 @@ function History() {
       {(filters.vehicleId || filters.customerId) && (
         <div className="flex items-center justify-between rounded-xl border border-primary/30 bg-primary/10 px-3.5 py-2 text-xs text-primary">
           <span>Filtering by specific {filters.vehicleId ? "vehicle" : "customer"} ID</span>
-          <Link to="/history" search={{}} className="inline-flex items-center gap-1 font-semibold underline">
+          <Link
+            to="/history"
+            search={{}}
+            className="inline-flex items-center gap-1 font-semibold underline"
+          >
             <X className="h-3 w-3" /> Clear filter
           </Link>
         </div>
@@ -104,13 +116,18 @@ function History() {
 
       {/* Status counts */}
       <div className="flex items-center justify-between px-1 text-xs text-muted-foreground">
-        <span>{total} matching record{total === 1 ? "" : "s"} found</span>
+        <span>
+          {total} matching record{total === 1 ? "" : "s"} found
+        </span>
         <span className="font-mono">{orders.length} loaded</span>
       </div>
 
       {/* ── Results List ── */}
       {result.isError && (
-        <div role="alert" className="flex items-center justify-between gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 p-3.5 text-xs text-destructive">
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 p-3.5 text-xs text-destructive"
+        >
           <span>Could not retrieve historical records.</span>
           <Button size="sm" variant="secondary" onClick={() => void result.refetch()}>
             <RefreshCw className="mr-1 h-3 w-3" /> Retry
@@ -163,7 +180,12 @@ function History() {
 
                 <div className="flex items-center gap-1.5 text-xs text-muted-foreground pt-0.5">
                   <Calendar className="h-3 w-3 text-primary" />
-                  <span>Created {new Date(order.created_at!).toLocaleDateString(undefined, { dateStyle: 'medium' })}</span>
+                  <span>
+                    Created{" "}
+                    {new Date(order.created_at!).toLocaleDateString(undefined, {
+                      dateStyle: "medium",
+                    })}
+                  </span>
                 </div>
               </div>
 

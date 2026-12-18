@@ -62,14 +62,18 @@ function Branches() {
           Shop Locations & Branches
         </h1>
         <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed">
-          Switch active branch context. Staff permissions and customer data stay isolated per location.
+          Switch active branch context. Staff permissions and customer data stay isolated per
+          location.
         </p>
       </div>
 
       {/* ── Branch list panel ── */}
       <Panel title="Active Locations">
         {branches.isError ? (
-          <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
+          <div
+            role="alert"
+            className="flex items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive"
+          >
             <span>Locations could not be retrieved.</span>
             <Button size="sm" variant="secondary" onClick={() => void branches.refetch()}>
               <RefreshCw className="mr-1 h-3 w-3" /> Retry
@@ -90,7 +94,14 @@ function Branches() {
                   )}
                 >
                   <div className="flex items-center gap-2.5">
-                    <div className={cn("grid h-8 w-8 place-items-center rounded-lg text-xs font-bold", isCurrent ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground")}>
+                    <div
+                      className={cn(
+                        "grid h-8 w-8 place-items-center rounded-lg text-xs font-bold",
+                        isCurrent
+                          ? "bg-primary text-primary-foreground"
+                          : "bg-card text-muted-foreground",
+                      )}
+                    >
                       <Warehouse className="h-4 w-4" />
                     </div>
                     <div>

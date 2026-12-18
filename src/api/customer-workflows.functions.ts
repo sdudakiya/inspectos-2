@@ -25,13 +25,13 @@ export const customerOperation = createServerFn({ method: "POST" })
     return customerWorkflow(
       data,
       (name, args) => supabaseAdmin.rpc(name, args as never),
-      (token) =>
+      (token, read) =>
         checkRequestRateLimit({
           request,
-          bucket: "portal_workflow",
+          bucket: read ? "portal_workflow_read" : "portal_workflow",
           subject: token,
           windowSeconds: 3600,
-          maxRequests: 60,
+          maxRequests: read ? 240 : 60,
         }),
     );
   });

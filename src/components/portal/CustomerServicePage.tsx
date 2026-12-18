@@ -46,7 +46,10 @@ const CONDITION_CONFIG = {
   },
 };
 
-export function CustomerServicePage({
+export function CustomerServicePage(props: Parameters<typeof InspectionReview>[0]) {
+  return <InspectionReview key={props.data.inspectionId} {...props} />;
+}
+function InspectionReview({
   data,
   refreshing,
   refreshError,
@@ -91,12 +94,14 @@ export function CustomerServicePage({
     (sum, i) => sum + (i.customerApproved ? (i.estimatedCostCents ?? 0) : 0),
     0,
   );
+  const closed = data.isComplete || data.isArchived;
   const authorized = !!data.authorizedAt;
   const previousVersion = data.versions.find((version) => version.version < (data.version ?? 0));
   const changes = previousVersion ? estimateChanges(previousVersion.items, data.items) : [];
 
   async function submit() {
-    if (!data.inspectionId || undecided || !agree || name.trim().length < 3) return;
+    if (busy || closed || !data.inspectionId || undecided || !agree || name.trim().length < 3)
+      return;
     setBusy(true);
     setError(null);
     try {
@@ -106,9 +111,10 @@ export function CustomerServicePage({
         signatureDataUrl: `typed:${name.trim()}`,
         consentText: APPROVAL_CONSENT,
       });
-      if (!result.ok)
+      if (!result.ok) {
         setError(result.message ?? "Could not record your decisions. Please try again.");
-      else {
+        onRefresh();
+      } else {
         setSubmitted(true);
         onRefresh();
       }
@@ -317,6 +323,9 @@ export function CustomerServicePage({
             </p>
           )}
 
+          {closed && !authorized && recommended.length > 0 && (
+            <p>Contact the shop to reopen this order before approving work.</p>
+          )}
           {/* Inspection items list */}
           <div className="space-y-3">
             {data.items.map((item) => (
@@ -326,9 +335,14 @@ export function CustomerServicePage({
                 currency={data.shop.currency}
                 locale={data.shop.locale}
                 decision={authorized ? (item.customerApproved ?? undefined) : decisions[item.id]}
+                busy={busy}
                 receipt={authorized}
                 onDecide={
-                  !authorized && !submitted && !data.revisionPending && item.condition !== "green"
+                  !closed &&
+                  !authorized &&
+                  !submitted &&
+                  !data.revisionPending &&
+                  item.condition !== "green"
                     ? (value) => setDecisions((old) => ({ ...old, [item.id]: value }))
                     : undefined
                 }
@@ -337,75 +351,83 @@ export function CustomerServicePage({
           </div>
 
           {/* ── Authorization Card (when not yet authorized) ── */}
-          {!authorized && !submitted && !data.revisionPending && recommended.length > 0 && (
-            <section
-              className="mt-6 space-y-4 rounded-2xl border border-primary/30 glass p-5 shadow-glass animate-slide-up"
-              aria-label="Review and authorize"
-            >
-              <div className="flex items-center justify-between">
-                <h3 className="font-display text-lg font-bold text-foreground">
-                  Authorize Recommendations
-                </h3>
-                <span
-                  className={cn(
-                    "rounded-full px-2.5 py-0.5 text-xs font-semibold",
-                    undecided > 0
-                      ? "bg-warning/15 text-warning border border-warning/30"
-                      : "bg-success/15 text-success border border-success/30",
-                  )}
-                >
-                  {undecided > 0
-                    ? `${undecided} pending choice${undecided === 1 ? "" : "s"}`
-                    : "All items reviewed"}
-                </span>
-              </div>
-
-              <div className="rounded-xl border border-border/40 bg-card/60 p-3">
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-muted-foreground">Estimated Approval Total:</span>
-                  <span className="font-mono text-base font-bold text-primary">{money(total)}</span>
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <label htmlFor="approval-name" className="text-xs font-medium text-foreground">
-                  Type your full name to sign electronically
-                </label>
-                <Input
-                  id="approval-name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Jane Doe"
-                  maxLength={100}
-                  className="h-10 rounded-xl bg-card/60 text-sm"
-                  autoComplete="name"
-                />
-              </div>
-
-              <label className="flex items-start gap-2.5 text-xs text-muted-foreground cursor-pointer">
-                <Checkbox
-                  checked={agree}
-                  onCheckedChange={(value) => setAgree(value === true)}
-                  className="mt-0.5 rounded-md"
-                />
-                <span className="leading-relaxed">{APPROVAL_CONSENT}</span>
-              </label>
-
-              {error && (
-                <p role="alert" className="text-xs font-medium text-destructive">
-                  {error}
-                </p>
-              )}
-
-              <Button
-                className="h-11 w-full rounded-xl bg-primary text-sm font-semibold text-primary-foreground shadow-glow-primary transition-all active:scale-[0.99]"
-                onClick={submit}
-                disabled={busy || undecided > 0 || !agree || name.trim().length < 3}
+          {!closed &&
+            !authorized &&
+            !submitted &&
+            !data.revisionPending &&
+            recommended.length > 0 && (
+              <section
+                className="mt-6 space-y-4 rounded-2xl border border-primary/30 glass p-5 shadow-glass animate-slide-up"
+                aria-label="Review and authorize"
               >
-                {busy ? "Submitting approval..." : "Confirm & Authorize Selected Work"}
-              </Button>
-            </section>
-          )}
+                <div className="flex items-center justify-between">
+                  <h3 className="font-display text-lg font-bold text-foreground">
+                    Authorize Recommendations
+                  </h3>
+                  <span
+                    className={cn(
+                      "rounded-full px-2.5 py-0.5 text-xs font-semibold",
+                      undecided > 0
+                        ? "bg-warning/15 text-warning border border-warning/30"
+                        : "bg-success/15 text-success border border-success/30",
+                    )}
+                  >
+                    {undecided > 0
+                      ? `${undecided} pending choice${undecided === 1 ? "" : "s"}`
+                      : "All items reviewed"}
+                  </span>
+                </div>
+
+                <div className="rounded-xl border border-border/40 bg-card/60 p-3">
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-muted-foreground">Estimated Approval Total:</span>
+                    <span className="font-mono text-base font-bold text-primary">
+                      {money(total)}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="approval-name" className="text-xs font-medium text-foreground">
+                    Type your full name to sign electronically
+                  </label>
+                  <Input
+                    disabled={busy}
+                    id="approval-name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="e.g. Jane Doe"
+                    maxLength={100}
+                    className="h-10 rounded-xl bg-card/60 text-sm"
+                    autoComplete="name"
+                  />
+                </div>
+
+                <label className="flex items-start gap-2.5 text-xs text-muted-foreground cursor-pointer">
+                  <Checkbox
+                    disabled={busy}
+                    checked={agree}
+                    onCheckedChange={(value) => setAgree(value === true)}
+                    className="mt-0.5 rounded-md"
+                  />
+                  <span className="leading-relaxed">{APPROVAL_CONSENT}</span>
+                </label>
+
+                {error && (
+                  <p role="alert" className="text-xs font-medium text-destructive">
+                    {error}
+                  </p>
+                )}
+
+                <Button
+                  className="h-11 w-full rounded-xl bg-primary text-sm font-semibold text-primary-foreground shadow-glow-primary transition-all active:scale-[0.99]"
+                  onClick={submit}
+                  disabled={busy || undecided > 0 || !agree || name.trim().length < 3}
+                >
+                  {busy ? "Submitting approval..." : "Confirm & Authorize Selected Work"}
+                </Button>
+              </section>
+            )}
         </section>
       ) : (
         <div className="rounded-2xl border border-dashed border-border/60 glass p-8 text-center text-sm text-muted-foreground">
@@ -424,6 +446,7 @@ function FindingCard({
   item,
   decision,
   onDecide,
+  busy,
   receipt,
   currency,
   locale,
@@ -431,6 +454,7 @@ function FindingCard({
   item: PortalItem;
   decision?: boolean;
   onDecide?: (value: boolean) => void;
+  busy: boolean;
   receipt: boolean;
   currency?: string | null;
   locale?: string | null;
@@ -467,7 +491,7 @@ function FindingCard({
           <h3 className="font-display text-base font-bold text-foreground">{item.title}</h3>
         </div>
 
-        {item.estimatedCostCents !== null && (
+        {item.condition !== "green" && item.estimatedCostCents !== null && (
           <div className="text-right">
             <span className="font-mono text-base font-bold text-primary">
               {money(item.estimatedCostCents)}
@@ -546,6 +570,7 @@ function FindingCard({
           <button
             type="button"
             aria-label={`Approve ${item.title}`}
+            disabled={busy}
             aria-pressed={decision === true}
             onClick={() => onDecide(true)}
             className={cn(
@@ -562,6 +587,7 @@ function FindingCard({
           <button
             type="button"
             aria-label={`Decline ${item.title}`}
+            disabled={busy}
             aria-pressed={decision === false}
             onClick={() => onDecide(false)}
             className={cn(

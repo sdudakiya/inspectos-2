@@ -42,7 +42,7 @@
   {
     "function": "consume_api_rate_limit",
     "arguments": "p_bucket text, p_subject text, p_window_seconds integer, p_max_requests integer",
-    "sha256": "545203f64bae610427340b8a1b3a2c320c2d2a7e9be13caf0cb83a0a9c30e6a6"
+    "sha256": "17822fb2067ca94c4715e6e13fa5c7dd0f3bb73f6f51ffcd8bad435ab5df7774"
   },
   {
     "function": "correct_order_identity",
@@ -72,7 +72,7 @@
   {
     "function": "dvi_send",
     "arguments": "p_dvi uuid",
-    "sha256": "e229543bd2e118946e0307b9cf7165990754f71780d612e90430dfd3e4e65c30"
+    "sha256": "6e9c676c964025bf509fc9f68823da9cbf9e9474a6333abe72cab3dbf2bd3597"
   },
   {
     "function": "dvi_send_before_review",
@@ -147,7 +147,7 @@
   {
     "function": "operations_action",
     "arguments": "p_action text, p_order uuid, p_data jsonb",
-    "sha256": "500a0301d3fc9d143bbd9ff6d3dfdef49a62043d4e6878e181d70ecb48f5618a"
+    "sha256": "c2d270b8ced1a04638c7089f33588f2a3fd4ce7f9c8067ac4136a66701684507"
   },
   {
     "function": "operations_report",
@@ -157,7 +157,7 @@
   {
     "function": "portal_authorize",
     "arguments": "p_token text, p_decisions jsonb, p_signature_key text, p_ip text, p_ua text, p_consent text",
-    "sha256": "3ff0273063151b7dc952a8f8e97dc9c131758c888b7ef62e0b12762a166d024c"
+    "sha256": "d0a82b7289b0d002f6efb8a8b4dd439741cf7f70ec918ed38136287facc13905"
   },
   {
     "function": "portal_authorize_public",
@@ -172,7 +172,7 @@
   {
     "function": "portal_collection",
     "arguments": "p_token text, p_start timestamp with time zone",
-    "sha256": "499df5b09f29c7cb3841b4d32d2feadafc04db65e32019a714896068937af8f7"
+    "sha256": "29cee087423577d7e47b99bec80a6b2ee1bd989285cec28c05e448885fc64941"
   },
   {
     "function": "portal_conversation",
@@ -187,7 +187,7 @@
   {
     "function": "portal_get",
     "arguments": "p_token text",
-    "sha256": "caff2092ac4d3405eaf003ea96a7fc57f2312f56604acf91fe6cd0f15bff8814"
+    "sha256": "5c6e3270eafbb526aa040cc099de0aefed0970849e97dde0800134077ea7b66f"
   },
   {
     "function": "portal_items",
@@ -267,7 +267,7 @@
   {
     "function": "save_dvi_item",
     "arguments": "p_dvi uuid, p_category text, p_title text, p_condition text, p_notes text, p_cost numeric, p_item uuid, p_expected_updated_at timestamp with time zone",
-    "sha256": "9aaa09acd5967d7c5a2c92a5ca4feba9fa551ef9050896367345f4229f81b067"
+    "sha256": "925175857bd9f6f5b70c1f5d19e64192b366b989aaa317b98381e5372a553bf5"
   },
   {
     "function": "save_inspection_template",
@@ -277,7 +277,7 @@
   {
     "function": "schedule_estimate_followup",
     "arguments": "",
-    "sha256": "b2631a304f7917d65e15589bf88d98ed2239e5d8531599846689a483f824833a"
+    "sha256": "ae7b3a7171b344da2de161c601988bc73c1a613175cf4d78c774286d41bfcd7f"
   },
   {
     "function": "schedule_service_feedback",
@@ -292,7 +292,7 @@
   {
     "function": "seed_shop",
     "arguments": "p_shop uuid, p_with_samples boolean",
-    "sha256": "68653660bc3e9968f892446e331114a732634b92687514710ae8e87998e37e48"
+    "sha256": "61c48ae1be87ac07aae0d5b89726e36c77d5ebbf55c43c7e162a569fe78d0330"
   },
   {
     "function": "set_staff_active",
@@ -317,7 +317,7 @@
   {
     "function": "transition_order",
     "arguments": "p_order uuid, p_status uuid, p_expected_version integer, p_eta_minutes integer, p_parts_vendor uuid, p_qc_signoff boolean, p_notes text, p_technician uuid, p_bay uuid",
-    "sha256": "b88361144ea9415c1350ff1189895d5916203660b33b579ff0ae10bdaa50f152"
+    "sha256": "68cd6c2ffa00216fd1bdb8bfad554140b484b66efc78af512448e206cd0bbefe"
   },
   {
     "function": "update_profile_name",

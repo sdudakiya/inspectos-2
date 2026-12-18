@@ -56,6 +56,7 @@ export const portalPayloadSchema = z.object({
   statusCode: z.string(),
   eta: z.string().nullable(),
   isComplete: z.boolean(),
+  isArchived: z.boolean().optional(),
   advisor: z.string().nullable(),
   updatedAt: z.string(),
   checkedInAt: z.string(),

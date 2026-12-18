@@ -5,7 +5,18 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, ArrowRight, Car, CheckCircle2, Lock, LogOut, Mail, RefreshCw, Shield, User } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Car,
+  CheckCircle2,
+  Lock,
+  LogOut,
+  Mail,
+  RefreshCw,
+  Shield,
+  User,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/customer")({
@@ -93,7 +104,10 @@ function Customer() {
     <div className="mx-auto max-w-4xl space-y-6 px-4 py-8 pb-20 animate-fade-in safe-top">
       {/* ── Top branding ── */}
       <div className="flex items-center justify-between">
-        <Link to="/" className="inline-flex items-center gap-2 font-display text-base font-bold text-foreground">
+        <Link
+          to="/"
+          className="inline-flex items-center gap-2 font-display text-base font-bold text-foreground"
+        >
           <div className="grid h-7 w-7 place-items-center rounded-lg bg-primary font-bold text-xs text-primary-foreground">
             C
           </div>
@@ -102,7 +116,9 @@ function Customer() {
 
         {session && (
           <div className="flex items-center gap-3">
-            <span className="text-xs text-muted-foreground hidden sm:inline">{session.user.email}</span>
+            <span className="text-xs text-muted-foreground hidden sm:inline">
+              {session.user.email}
+            </span>
             <button
               onClick={() => void signOut()}
               className="inline-flex items-center gap-1 rounded-lg border border-border/50 px-2.5 py-1 text-xs text-muted-foreground hover:text-foreground"
@@ -200,7 +216,10 @@ function Customer() {
             </div>
 
             {message && (
-              <p role="status" className="rounded-xl border border-primary/30 bg-primary/10 p-3 text-xs text-primary leading-relaxed">
+              <p
+                role="status"
+                className="rounded-xl border border-primary/30 bg-primary/10 p-3 text-xs text-primary leading-relaxed"
+              >
                 {message}
               </p>
             )}
@@ -210,7 +229,9 @@ function Customer() {
         <div className="space-y-4">
           {me?.shop && (
             <div className="flex items-center justify-between rounded-xl border border-secondary/40 bg-secondary/10 px-4 py-2.5 text-xs">
-              <span className="text-secondary font-medium">Logged in with shop operator privileges.</span>
+              <span className="text-secondary font-medium">
+                Logged in with shop operator privileges.
+              </span>
               <Link to="/board" className="font-semibold text-secondary underline">
                 Go to Workshop Floor →
               </Link>
@@ -218,7 +239,10 @@ function Customer() {
           )}
 
           {records.isError ? (
-            <div role="alert" className="flex items-center justify-between gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 p-3.5 text-xs text-destructive">
+            <div
+              role="alert"
+              className="flex items-center justify-between gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 p-3.5 text-xs text-destructive"
+            >
               <span>{records.error.message}</span>
               <Button size="sm" variant="secondary" onClick={() => void records.refetch()}>
                 <RefreshCw className="mr-1 h-3 w-3" /> Retry
@@ -232,7 +256,10 @@ function Customer() {
           ) : !records.data?.length ? (
             <div className="rounded-2xl border border-dashed border-border/60 glass p-10 text-center text-xs text-muted-foreground space-y-2">
               <p className="font-medium text-foreground">No matching vehicle records found</p>
-              <p>Ask your service shop to add this email ({session.user.email}) to your customer contact record.</p>
+              <p>
+                Ask your service shop to add this email ({session.user.email}) to your customer
+                contact record.
+              </p>
             </div>
           ) : (
             <div className="space-y-3">
@@ -256,7 +283,8 @@ function Customer() {
                       )}
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      {r.shop} · {r.status} · Visit opened {new Date(r.createdAt).toLocaleDateString()}
+                      {r.shop} · {r.status} · Visit opened{" "}
+                      {new Date(r.createdAt).toLocaleDateString()}
                     </p>
                   </div>
 

@@ -42,6 +42,7 @@ export function ActionButton({
           onDone?.();
           await Promise.all([
             qc.invalidateQueries({ queryKey: ["operations"] }),
+            qc.invalidateQueries({ queryKey: ["service-totals"] }),
             qc.invalidateQueries({ queryKey: ["board"] }),
             qc.invalidateQueries({ queryKey: ["order"] }),
             qc.invalidateQueries({ queryKey: ["dvi"] }),
@@ -52,6 +53,8 @@ export function ActionButton({
           ]);
           toast.success("Saved");
         } catch (error) {
+          if (action === "invoice")
+            void qc.invalidateQueries({ queryKey: ["service-totals", orderId] });
           toast.error((error as Error).message);
         } finally {
           setBusy(false);

@@ -1,5 +1,6 @@
+import { useServiceTotals } from "@/lib/use-service-totals";
 import { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -15,32 +16,7 @@ export function ServiceTotals({ order }: { order: BoardOrder }) {
   const [invoiced, setInvoiced] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
-  const query = useQuery({
-    queryKey: ["service-totals", order.id],
-    enabled: can("reports.shop"),
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("repair_orders")
-        .select("performed_total_cents,invoiced_total_cents,totals_currency,row_version")
-        .eq("id", order.id!)
-        .eq("shop_id", order.shop_id!)
-        .single();
-      if (error) throw error;
-      const { data: inspection, error: inspectionError } = await supabase
-        .from("dvi_inspections")
-        .select("currency_code")
-        .eq("repair_order_id", order.id!)
-        .not("sent_at", "is", null)
-        .order("version", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (inspectionError) throw inspectionError;
-      return {
-        ...data,
-        entryCurrency: data.totals_currency ?? inspection?.currency_code ?? me?.shop?.currency_code,
-      };
-    },
-  });
+  const query = useServiceTotals(order);
   const data = query.data;
   if (!can("reports.shop")) return null;
   return (

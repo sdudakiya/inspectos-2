@@ -78,3 +78,30 @@ describe("customer workflow boundary", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 });
+it("09 never confirms an absent or different pickup", async () => {
+  const start = "2027-01-01T10:00:00Z";
+  for (const booking of [null, "2027-01-01T11:00:00Z", start]) {
+    const result = await customerWorkflow(
+      { action: "collection", token, start },
+      async () => ({ data: { booking }, error: null }),
+      async () => "allowed",
+    );
+    expect(result.ok).toBe(booking === start);
+  }
+});
+it("34 polling uses a separate read quota from customer writes", async () => {
+  const limit = vi.fn(async () => "allowed" as const);
+  const rpc = vi.fn().mockResolvedValue({ data: [], error: null });
+  await customerWorkflow({ action: "conversation", token }, rpc, limit);
+  await customerWorkflow({ action: "conversation", token, body: "hello" }, rpc, limit);
+  await customerWorkflow(
+    { action: "collection", token, start: "2027-01-01T10:00:00Z" },
+    rpc,
+    limit,
+  );
+  expect(limit.mock.calls).toEqual([
+    [token, true],
+    [token, false],
+    [token, false],
+  ]);
+});

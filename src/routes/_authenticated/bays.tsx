@@ -2,16 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import {
-  Car,
-  Clock,
-  Layers,
-  Plus,
-  RefreshCw,
-  Search,
-  Warehouse,
-  Wrench,
-} from "lucide-react";
+import { Car, Clock, Layers, Plus, RefreshCw, Search, Warehouse, Wrench } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -22,6 +13,7 @@ import { parseAppError } from "@/lib/errors";
 import { formatDuration, useNow } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import {
+  activeBayOrders,
   baysQuery,
   boardQuery,
   statusesQuery,
@@ -63,12 +55,8 @@ function BayWatch() {
   const [assignFilter, setAssignFilter] = useState("");
   const qc = useQueryClient();
 
-  const terminal = useMemo(
-    () => new Set(statuses.filter((s) => s.is_terminal).map((s) => s.id)),
-    [statuses],
-  );
   const statusById = useMemo(() => new Map(statuses.map((s) => [s.id, s])), [statuses]);
-  const active = orders.filter((o) => !terminal.has(o.current_status_id!));
+  const active = activeBayOrders(orders, statuses);
   const occupant = (bayId: string) => active.find((o) => o.bay_id === bayId);
   const unassigned = active.filter((o) => !o.bay_id);
 
@@ -82,7 +70,9 @@ function BayWatch() {
       p_expected_version: order.row_version!,
     });
     if (error) return toast.error(parseAppError(error).message);
-    toast.success(bayId ? `RO #${order.ro_number} assigned to bay` : `RO #${order.ro_number} released from bay`);
+    toast.success(
+      bayId ? `RO #${order.ro_number} assigned to bay` : `RO #${order.ro_number} released from bay`,
+    );
     qc.invalidateQueries({ queryKey: ["board"] });
     setAssigning(null);
   }
@@ -155,10 +145,7 @@ function BayWatch() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {loading &&
           Array.from({ length: 6 }, (_, i) => (
-            <div
-              key={i}
-              className="rounded-2xl border border-border/40 glass p-4 space-y-3"
-            >
+            <div key={i} className="rounded-2xl border border-border/40 glass p-4 space-y-3">
               <div className="flex justify-between items-center">
                 <Skeleton className="h-6 w-24 rounded-lg" />
                 <Skeleton className="h-4 w-12 rounded-md" />
@@ -185,13 +172,20 @@ function BayWatch() {
                 )}
               >
                 {/* Active occupancy top indicator */}
-                {o && <div className="absolute inset-x-0 top-0 h-1 bg-primary shadow-glow-primary" />}
+                {o && (
+                  <div className="absolute inset-x-0 top-0 h-1 bg-primary shadow-glow-primary" />
+                )}
 
                 <div>
                   {/* Header: Bay Name + Type */}
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <div className={cn("grid h-7 w-7 place-items-center rounded-lg text-xs font-bold", o ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground")}>
+                      <div
+                        className={cn(
+                          "grid h-7 w-7 place-items-center rounded-lg text-xs font-bold",
+                          o ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground",
+                        )}
+                      >
                         <Warehouse className="h-3.5 w-3.5" />
                       </div>
                       <h2 className="font-display text-base font-bold text-foreground">{b.name}</h2>
@@ -232,7 +226,10 @@ function BayWatch() {
 
                       <div className="flex items-center gap-1.5 text-xs text-muted-foreground font-mono px-1">
                         <Clock className="h-3 w-3 text-primary" />
-                        <span>Occupied: {formatDuration((now - new Date(o.status_updated_at!).getTime()) / 1000)}</span>
+                        <span>
+                          Occupied:{" "}
+                          {formatDuration((now - new Date(o.status_updated_at!).getTime()) / 1000)}
+                        </span>
                       </div>
                     </div>
                   ) : (
@@ -244,33 +241,31 @@ function BayWatch() {
 
                 {/* Footer Action */}
                 <div className="mt-4 pt-2 border-t border-border/30">
-                  {o ? (
-                    can("ro.assign_bay") && (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        className="w-full h-8 rounded-xl text-xs font-semibold hover:border-destructive/40 hover:text-destructive"
-                        onClick={() => assign(o, null)}
-                      >
-                        Release Bay
-                      </Button>
-                    )
-                  ) : (
-                    can("ro.assign_bay") && (
-                      <Button
-                        size="sm"
-                        className="w-full h-8 rounded-xl bg-primary/10 border border-primary/20 text-xs font-semibold text-primary hover:bg-primary hover:text-primary-foreground transition-all"
-                        onClick={() => {
-                          setAssignFilter("");
-                          setAssigning(b);
-                        }}
-                        disabled={!unassigned.length}
-                      >
-                        <Plus className="mr-1 h-3.5 w-3.5" />
-                        Assign Vehicle
-                      </Button>
-                    )
-                  )}
+                  {o
+                    ? can("ro.assign_bay") && (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          className="w-full h-8 rounded-xl text-xs font-semibold hover:border-destructive/40 hover:text-destructive"
+                          onClick={() => assign(o, null)}
+                        >
+                          Release Bay
+                        </Button>
+                      )
+                    : can("ro.assign_bay") && (
+                        <Button
+                          size="sm"
+                          className="w-full h-8 rounded-xl bg-primary/10 border border-primary/20 text-xs font-semibold text-primary hover:bg-primary hover:text-primary-foreground transition-all"
+                          onClick={() => {
+                            setAssignFilter("");
+                            setAssigning(b);
+                          }}
+                          disabled={!unassigned.length}
+                        >
+                          <Plus className="mr-1 h-3.5 w-3.5" />
+                          Assign Vehicle
+                        </Button>
+                      )}
                 </div>
               </div>
             );
@@ -312,9 +307,13 @@ function BayWatch() {
                 <div>
                   <div className="flex items-center gap-1.5">
                     <span className="font-mono text-xs font-bold text-primary">#{o.ro_number}</span>
-                    <span className="font-semibold text-xs text-foreground">{customerLabel(o)}</span>
+                    <span className="font-semibold text-xs text-foreground">
+                      {customerLabel(o)}
+                    </span>
                   </div>
-                  <div className="text-[11px] text-muted-foreground truncate">{vehicleLabel(o)}</div>
+                  <div className="text-[11px] text-muted-foreground truncate">
+                    {vehicleLabel(o)}
+                  </div>
                 </div>
 
                 <div className="shrink-0 text-right">

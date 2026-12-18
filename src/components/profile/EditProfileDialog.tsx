@@ -69,10 +69,13 @@ export function EditProfileDialog({
       }
 
       // 2. Update database profile via SECURITY DEFINER RPC
-      const { error: rpcError } = await supabase.rpc("update_profile_name" as never, {
-        p_first_name: cleanFirst,
-        p_last_name: cleanLast,
-      } as never);
+      const { error: rpcError } = await supabase.rpc(
+        "update_profile_name" as never,
+        {
+          p_first_name: cleanFirst,
+          p_last_name: cleanLast,
+        } as never,
+      );
 
       // 3. Fallback to server function if RPC not yet created in remote database
       if (rpcError) {
@@ -109,7 +112,9 @@ export function EditProfileDialog({
               <User className="h-4 w-4" />
             </div>
             <div>
-              <DialogTitle className="font-display text-lg font-bold">Edit Profile Name</DialogTitle>
+              <DialogTitle className="font-display text-lg font-bold">
+                Edit Profile Name
+              </DialogTitle>
               <DialogDescription className="text-xs text-muted-foreground">
                 Update how your name appears across the workshop and customer portal.
               </DialogDescription>

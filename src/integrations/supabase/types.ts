@@ -39,6 +39,8 @@ export type Database = {
           note: string | null;
           created_at: string;
           promised_pickup_at: string | null;
+          customer_id: string | null;
+          vehicle_id: string | null;
         };
         Insert: {
           id?: string;
@@ -54,6 +56,8 @@ export type Database = {
           note?: string | null;
           created_at?: string;
           promised_pickup_at?: string | null;
+          customer_id?: string | null;
+          vehicle_id?: string | null;
         };
         Update: {
           id?: string;
@@ -69,6 +73,8 @@ export type Database = {
           note?: string | null;
           created_at?: string;
           promised_pickup_at?: string | null;
+          customer_id?: string | null;
+          vehicle_id?: string | null;
         };
         Relationships: [
           {
@@ -76,6 +82,13 @@ export type Database = {
             columns: ["bay_id"];
             isOneToOne: false;
             referencedRelation: "bays";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "appointments_customer_id_fkey";
+            columns: ["customer_id"];
+            isOneToOne: false;
+            referencedRelation: "customers";
             referencedColumns: ["id"];
           },
           {
@@ -90,6 +103,13 @@ export type Database = {
             columns: ["shop_id"];
             isOneToOne: false;
             referencedRelation: "shops";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "appointments_vehicle_id_fkey";
+            columns: ["vehicle_id"];
+            isOneToOne: false;
+            referencedRelation: "vehicles";
             referencedColumns: ["id"];
           },
         ];

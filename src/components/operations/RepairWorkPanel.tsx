@@ -62,7 +62,7 @@ export function RepairWorkPanel({ order }: { order: BoardOrder }) {
             <Task key={task.id} task={task} orderId={order.id!} editable={editable} />
           ))
         )}
-        {!editable && can("dvi.edit") && (
+        {!editable && !running && can("dvi.edit") && (
           <p className="text-sm text-muted-foreground">
             Ask an advisor to assign this vehicle to you before recording work.
           </p>
@@ -73,7 +73,7 @@ export function RepairWorkPanel({ order }: { order: BoardOrder }) {
           title="Labor clock"
           description="Record actual repair time. Stop the clock before QC or switching branches."
         >
-          {editable && (
+          {(editable || running) && (
             <div className="flex flex-wrap items-center gap-3">
               <ActionButton
                 action={running ? "clock_stop" : "clock_start"}
@@ -90,7 +90,7 @@ export function RepairWorkPanel({ order }: { order: BoardOrder }) {
               )}
             </div>
           )}
-          {editable && (
+          {(editable || running) && (
             <Field label="Labor note / pause reason">
               <input
                 className={inputClass}

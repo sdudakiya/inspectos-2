@@ -1,6 +1,6 @@
 import { pendingInspections } from "@/lib/offline-inspections";
 import { ActionButton } from "@/components/operations/ActionForm";
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Check, Copy, Send } from "lucide-react";
@@ -40,9 +40,10 @@ export function InspectionPanel({
   const { can, me } = useAuth();
   const qc = useQueryClient();
   const [selectedId, setSelectedId] = useState(initialInspectionId ?? "latest");
-  const { data, isLoading } = useQuery(
+  const inspection = useQuery(
     dviQuery(order.id!, selectedId === "latest" ? undefined : selectedId),
   );
+  const { data, isLoading } = inspection;
   const versions = useQuery({
     queryKey: ["dvi-versions", order.id],
     queryFn: async () => {
@@ -92,7 +93,8 @@ export function InspectionPanel({
     onPendingChange(pending);
     return () => onPendingChange(false);
   }, [pending, onPendingChange]);
-  const { data: templates = [] } = useQuery(dviTemplatesQuery);
+  const templateQuery = useQuery(dviTemplatesQuery);
+  const templates = useMemo(() => templateQuery.data ?? [], [templateQuery.data]);
   const [portalUrl, setPortalUrl] = useState<string | null>(null);
   const [templateId, setTemplateId] = useState("");
   const [busy, setBusy] = useState(false);
@@ -114,6 +116,27 @@ export function InspectionPanel({
 
   if (isLoading) return <p className="text-sm text-muted-foreground">Loading inspection…</p>;
 
+  if (inspection.isError)
+    return (
+      <p role="alert">
+        Could not load the inspection.{" "}
+        <Button onClick={() => void inspection.refetch()}>Retry</Button>
+      </p>
+    );
+  if (!data && selectedId !== "latest")
+    return (
+      <p>
+        Version unavailable.{" "}
+        <Button onClick={() => setSelectedId("latest")}>Return to latest</Button>
+      </p>
+    );
+  if (!data && can("dvi.edit") && templateQuery.isError)
+    return (
+      <p role="alert">
+        Templates unavailable. <Button onClick={() => void templateQuery.refetch()}>Retry</Button>
+      </p>
+    );
+  if (!data && can("dvi.edit") && templateQuery.isPending) return <p>Loading templates…</p>;
   if (!data) {
     return (
       <div className="rounded-lg border border-dashed p-8 text-center">
@@ -177,7 +200,11 @@ export function InspectionPanel({
     },
     {},
   );
-  const totalCents = items.reduce((s, i) => s + Math.round(Number(i.estimated_cost ?? 0) * 100), 0);
+  const recommendations = items.filter((i) => i.condition !== "green");
+  const totalCents = recommendations.reduce(
+    (s, i) => s + Math.round(Number(i.estimated_cost ?? 0) * 100),
+    0,
+  );
 
   async function send() {
     setBusy(true);
@@ -254,7 +281,13 @@ export function InspectionPanel({
           isLatest && (
             <Button
               onClick={send}
-              disabled={busy || pending || !items.length || (!dvi.sent_at && !dvi.reviewed_at)}
+              disabled={
+                recommendations.length > 200 ||
+                busy ||
+                pending ||
+                !items.length ||
+                (!dvi.sent_at && !dvi.reviewed_at)
+              }
             >
               <Send /> {dvi.sent_at ? "Get another service link" : "Publish estimate & create link"}
             </Button>
@@ -397,6 +430,11 @@ export function InspectionPanel({
       )}
       {!locked && can("dvi.edit") && (
         <div className="flex flex-wrap gap-2">
+          <p className="text-xs">
+            {recommendations.length}/200 recommendations.{" "}
+            {recommendations.length >= 200 &&
+              "Limit reached. Split further recommendations into a separate estimate."}
+          </p>
           <Input
             aria-label="Additional finding title"
             placeholder="Add a finding or additional work"
@@ -406,7 +444,7 @@ export function InspectionPanel({
           />
           <Button
             variant="secondary"
-            disabled={customTitle.trim().length < 1}
+            disabled={recommendations.length >= 200 || customTitle.trim().length < 1}
             onClick={async () => {
               const { error } = await supabase.rpc("save_dvi_item", {
                 p_dvi: dvi.id,

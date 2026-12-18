@@ -173,8 +173,19 @@ export function QuickAddDialog({
 
   useEffect(() => {
     if (open) {
-      setCustomer(null);
-      setVehicleId("new");
+      setCustomer(
+        initialData?.customerId
+          ? {
+              id: initialData.customerId,
+              first_name: initialData.firstName ?? "",
+              last_name: initialData.lastName ?? "",
+              phone_mobile: initialData.phone ?? "",
+              email: null,
+              whatsapp_opt_in: false,
+            }
+          : null,
+      );
+      setVehicleId(initialData?.vehicleId ?? "new");
       setTouched({});
       setSubmitted(false);
       setSearch("");
@@ -338,7 +349,7 @@ export function QuickAddDialog({
     },
   });
 
-  const { data: garage = [] } = useQuery({
+  const garageQuery = useQuery({
     queryKey: ["customer-vehicles", shopId, customer?.id],
     enabled: !!shopId && !!customer,
     queryFn: async () => {
@@ -353,6 +364,8 @@ export function QuickAddDialog({
     },
   });
 
+  const garage = garageQuery.data ?? [];
+  const missingVehicle = vehicleId !== "new" && !garage.some((v) => v.id === vehicleId);
   const { data: activeRo } = useQuery(
     activeVehicleOrderQuery(open ? shopId : undefined, vehicleId === "new" ? undefined : vehicleId),
   );
@@ -403,13 +416,9 @@ export function QuickAddDialog({
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return;
     setSubmitted(true);
-    if (
-      Object.keys(errors).length ||
-      blockedByActive ||
-      (vehicleId !== "new" && !garage.some((v) => v.id === vehicleId))
-    )
-      return;
+    if (Object.keys(errors).length || blockedByActive || missingVehicle) return;
     setBusy(true);
     try {
       const res = await quickAddOrder({
@@ -468,13 +477,13 @@ export function QuickAddDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+    <Dialog open={open} onOpenChange={(o) => !busy && !o && onClose()}>
       <DialogContent className="max-h-[92vh] max-w-2xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="font-display text-2xl">Check in a vehicle</DialogTitle>
         </DialogHeader>
         <form onSubmit={submit} noValidate className="space-y-5">
-          <fieldset className="space-y-3">
+          <fieldset disabled={busy} className="space-y-3">
             <legend className="label-caps mb-2">Customer</legend>
             {customer ? (
               <div className="flex items-center gap-3 rounded-md border border-primary/40 bg-primary/5 px-3 py-2">
@@ -585,8 +594,23 @@ export function QuickAddDialog({
             )}
           </fieldset>
 
-          <fieldset className="space-y-3">
+          <fieldset disabled={busy} className="space-y-3">
             <legend className="label-caps mb-2">Vehicle</legend>
+            {customer && garageQuery.isError ? (
+              <p role="alert">
+                Could not load vehicles.{" "}
+                <button type="button" onClick={() => void garageQuery.refetch()}>
+                  Retry
+                </button>
+              </p>
+            ) : missingVehicle && !garageQuery.isPending ? (
+              <p role="alert">
+                Vehicle unavailable.{" "}
+                <button type="button" onClick={() => setVehicleId("new")}>
+                  Change vehicle
+                </button>
+              </p>
+            ) : null}
             {customer && garage.length > 0 && (
               <div className="grid gap-2 sm:grid-cols-2">
                 {garage.map((v) => (
@@ -685,7 +709,7 @@ export function QuickAddDialog({
             </div>
           </fieldset>
 
-          <fieldset className="grid grid-cols-3 gap-3">
+          <fieldset disabled={busy} className="grid grid-cols-3 gap-3">
             <legend className="label-caps mb-2">Visit</legend>
             <div className="col-span-3">
               <Label htmlFor="qa-c">Concern</Label>
@@ -806,11 +830,12 @@ export function QuickAddDialog({
                     .filter((v) => v.id === vehicleId)
                     .map((v) =>
                       [v.year, v.make, v.model, v.license_plate].filter(Boolean).join(" "),
-                    )[0] ?? "Loading selected vehicle…")}
+                    )[0] ??
+                  (garageQuery.isPending ? "Loading selected vehicle…" : "Vehicle unavailable"))}
             </p>
           </section>
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose}>
+            <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>
               Cancel
             </Button>
             {!me?.shop?.country_code && (
@@ -818,7 +843,10 @@ export function QuickAddDialog({
                 Choose your shop country in Settings before checking in a vehicle.
               </p>
             )}
-            <Button type="submit" disabled={busy || blockedByActive || !me?.shop?.country_code}>
+            <Button
+              type="submit"
+              disabled={busy || missingVehicle || blockedByActive || !me?.shop?.country_code}
+            >
               {busy ? "Checking in…" : "Check in"}
             </Button>
           </DialogFooter>

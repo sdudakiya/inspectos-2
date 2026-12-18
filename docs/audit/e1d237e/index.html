@@ -1,0 +1,713 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ClaritAuto • Technical and UX audit | e1d237e</title><style>
+body{margin:auto;max-width:920px;padding:4vw 5vw 8vw;background:#f4f6f8;color:#213346;font:16px/1.6 system-ui,sans-serif;overflow-wrap:anywhere}h1,h2,h3{line-height:1.25;color:#11283d}h1{font-size:clamp(2rem,5vw,3.4rem);letter-spacing:-.045em}h2{margin-top:2em;border-top:2px solid #15384a;padding-top:1em}a{color:#006864;text-underline-offset:3px}article,details{background:white;border:1px solid #d2dce3;border-radius:10px;margin:20px 0;padding:clamp(15px,3vw,30px)}:target{outline:2px solid teal}h3{margin:0;font-size:1.25rem}small{display:inline-block;font-size:.75rem;vertical-align:middle;padding:4px 9px;border-radius:5px;color:#854401;background:#fff1d3}.High small{color:#a12630;background:#ffe6e4}code{background:#edf2f6;padding:.1em .25em;font-size:.88em}pre,div{overflow:auto}table{border-collapse:collapse;background:white;min-width:710px;font-size:.9rem}th,td{padding:10px;text-align:left;border-bottom:1px solid #ddd}th{background:#183649;color:white}td:last-child,summary{font-weight:bold}summary{cursor:pointer}article p:first-of-type{font-size:.9em;color:#496174}@media print{body{background:white;padding:0;font-size:10pt}article,tr{break-inside:avoid}h2{break-after:avoid}table{min-width:0}div{overflow:visible}pre{white-space:pre-wrap}}
+</style></head><body><main><h1>ClaritAuto technical and UX audit</h1>
+<p><strong>35 findings</strong> · 18 high and 17 medium. <a href="#1-code--logic-bugs">Code and logic</a> · <a href="#2-uiux-bugs">UI and UX</a> · <a href="#3-missing-state-transitions--lifecycle-gaps">Lifecycle gaps</a> · <a href="#state-transition-matrix">State matrix</a></p>
+<p><strong>Scope</strong> · <code>dev</code> at <code>e1d237e3d4582a43007a7b0ea71b301d39f3e07c</code>. Paths start at the repository root. Line numbers refer to this revision. Proposed database fixes belong in new migrations, preserving the existing shop filters, permissions, row locks and RPC boundaries.</p>
+<p><strong>Fix first</strong> · Prevent hidden QC approval (01), approval after completion (02), accidental publication of the previous file (03), and double-booking a bay (04). These can leave a durable record that contradicts the action the user thought they took.</p>
+<p><strong>Evidence</strong> · The existing 66 application tests, five edge handler tests, TypeScript check and isolated database suite passed. The additional <a href="#components.test.tsx">React probes</a> use jsdom and mock external services and query results. The <a href="#database.sql">SQL probes</a> ran against all 22 migrations with the repository’s Supabase stubs. <strong>React</strong> and <strong>SQL</strong> in the locations identify the exact probe lines. <strong>Trace</strong> means a source-level reproduction path. The database suite verified cross-shop isolation of orders, photos and documents. No live shop, production storage or physical device was used. The review covered staff session restoration, permission-dependent views, order mutations and the customer service link. It does not establish the security of a deployed environment.</p>
+<p><strong>Workflow map</strong></p>
+<ul>
+<li>A staff session resolves a shop and role. An appointment can become an arrival, close without service, or link to a customer, vehicle and repair order. Walk-ins skip the appointment.</li>
+<li>A repair order moves through the pipeline and carries a technician, bay, QC outcome and version. An inspection has versioned findings and photos. Submission and advisor review precede publication. Customer decisions create tasks. Acknowledgment enables work.</li>
+<li>A ready order supports collection. The service link also exposes chat, documents and billing. An issued invoice has payment and refund entries. Correcting a paid invoice requires refunding it, voiding it and issuing a replacement.</li>
+</ul>
+<p><a href="#REPLAY.md">Replay instructions</a> explain how to run the diagnostics separately from the normal suites.</p>
+<h2 id="1-code--logic-bugs">1. Code &amp; Logic Bugs</h2><article id="issue-01" class="High"><h3><a href="#issue-01">01.</a> Changing the destination silently signs off quality control <small>High</small></h3><p><strong>Location:</strong> <code>src/components/board/TransitionDialog.tsx</code> <code>TransitionDialog</code> and <code>submit</code>, 66–77, 96–123, 164–172, 264–273. <code>src/api/shop.functions.ts</code> <code>transitionOrder</code>, 59–68. <code>drizzle/migrations/0021_ux_workflow_guards.sql</code> <code>transition_order</code>, 205–208, 242–245. React 291–323 and SQL 28–31.</p><p><strong>What's Broken:</strong> The checkbox disappears when the target changes, but its true value still reaches SQL. SQL sets <code>qc_status = 'passed'</code> on the unrelated move. A later move to Vehicle Ready can then skip the checkbox.</p><p><strong>Trigger / Repro Path:</strong> As an advisor with a fresh Checked In order and no tasks or clocks, select Vehicle Ready, tick QC, switch to Appointment Booked and confirm. Inspect the order’s QC status.</p><p><strong>Fix:</strong> Initialize <code>qc_</code> to false, reset it on target change and submit <code>qcSignoff: needsQc &amp;&amp; qc_ ? true : undefined</code>. In <code>transition_order</code> reject a true signoff unless the destination is terminal and requires QC. Keep explicit QC assessment in the existing <code>qc</code> action.</p></article><article id="issue-02" class="High"><h3><a href="#issue-02">02.</a> Customer approval creates unfinished work on a completed order <small>High</small></h3><p><strong>Location:</strong> <code>src/components/portal/CustomerServicePage.tsx</code> <code>CustomerServicePage</code>, 204–208, 320–340. <code>drizzle/migrations/0010_service_journey_versions.sql</code> <code>portal_authorize</code>, 325–335, 409–419. <code>drizzle/migrations/0016_persona_workflows.sql</code> <code>sync_approved_work</code>, 100–110. <code>drizzle/migrations/0021_ux_workflow_guards.sql</code> <code>operations_action</code>, 264–269. React 324–341 and SQL 37–47.</p><p><strong>What's Broken:</strong> The portal reports completed work and still accepts decisions. The transaction creates pending work and resets QC while the order remains Vehicle Ready. Staff cannot start that work until an owner reopens it.</p><p><strong>Trigger / Repro Path:</strong> Publish a priced red finding while the order is Checked In. Before the customer responds, move it to Vehicle Ready with QC signed off. Approve the finding through the original link. Inspect the terminal status, pending task and pending QC.</p><p><strong>Fix:</strong> After locking the order, reject new authorization on terminal or archived orders before writing decisions. Preserve receipt reads. Hide the decision controls for closed records and show a request-to-reopen message. On a rejection refresh the portal record.</p></article><article id="issue-03" class="High"><h3><a href="#issue-03">03.</a> Invalid document replacement uploads the previous file <small>High</small></h3><p><strong>Location:</strong> <code>src/components/ro/DocumentsPanel.tsx</code> <code>DocumentsPanel</code>, file change and <code>upload</code>, 17–22, 36–62, 89–129. <code>src/api/documents.functions.ts</code> <code>uploadServiceDocument</code>, 36–48, 62–84. React 137–153.</p><p><strong>What's Broken:</strong> Rejection changes only the error. The previous file, document ID and title survive. Retry sends those bytes to the customer document endpoint even though the picker now shows the rejected file.</p><p><strong>Trigger / Repro Path:</strong> Select a valid A.pdf, replace it with B.pdf larger than 10 MiB and click Retry upload. The captured payload contains A’s title and base64.</p><p><strong>Fix:</strong> On invalid or cleared selection call <code>setFile(null)</code>, <code>setId(&quot;&quot;)</code>, <code>setTitle(&quot;&quot;)</code> and set <code>e.currentTarget.value = &quot;&quot;</code>. Distinguish selection errors from failed uploads. Show Retry only for an attempted upload whose valid selection is unchanged.</p></article><article id="issue-04" class="High"><h3><a href="#issue-04">04.</a> Reopening a repair order double-books its old bay <small>High</small></h3><p><strong>Location:</strong> <code>drizzle/migrations/0021_ux_workflow_guards.sql</code> <code>transition_order</code>, 179–182, 211–228, 242–245. <code>drizzle/migrations/0001_shopos_business_functions.sql</code> <code>assign_bay</code>, 218–227. <code>src/components/board/TransitionDialog.tsx</code> <code>submit</code>, 121–123. <code>src/routes/_authenticated/bays.tsx</code> <code>BayWatch</code>, 66–75. SQL 37–40, 48–55.</p><p><strong>What's Broken:</strong> Completion leaves <code>bay_id</code> on the order. Bay assignment excludes terminal occupants. Reopening without an explicit bay restores the old value without an occupancy check. BayWatch uses <code>find</code> and shows only one occupant.</p><p><strong>Trigger / Repro Path:</strong> Assign A to Bay 1, mark A ready, assign B to Bay 1 and reopen A to Checked In as owner after the cooldown. Both active rows point to Bay 1.</p><p><strong>Fix:</strong> Clear the bay on entry to a terminal status. When reopening legacy orders, initialize the bay to null. Apply any explicitly selected bay only after the existing locked availability check. Preserve the historic assignment in the audit event.</p></article><article id="issue-05" class="High"><h3><a href="#issue-05">05.</a> An invoice can be issued in a different currency from its preview <small>High</small></h3><p><strong>Location:</strong> <code>src/components/operations/BillingPanel.tsx</code> <code>BillingPanel</code>, 26–27, 135–140, 167–187. <code>src/routes/_authenticated/settings.tsx</code> <code>ShopTab</code>, 484–491, 505–515. <code>drizzle/migrations/0021_ux_workflow_guards.sql</code> <code>operations_action</code>, 409–411. SQL 60–65.</p><p><strong>What's Broken:</strong> The form formats draft lines and totals in the current shop currency. The database prefers the order currency, then the last published inspection currency. It reuses the numeric amounts without conversion.</p><p><strong>Trigger / Repro Path:</strong> Publish a USD estimate, change the shop to INR, reload Billing and enter a 100-unit line. The draft displays ₹100. The issued line is US$100.</p><p><strong>Fix:</strong> Resolve the draft currency using the same precedence as <code>src/components/ro/ServiceTotals.tsx</code> <code>ServiceTotals</code>, 18–41. Disable issue until it resolves. Send that currency as an expected value and reject a mismatch under the order lock so staff must review the corrected preview.</p></article><article id="issue-06" class="High"><h3><a href="#issue-06">06.</a> Clearing a time field crashes booking and rescheduling <small>High</small></h3><p><strong>Location:</strong> <code>src/routes/_authenticated/schedule.tsx</code> <code>Schedule</code>, 251–268, 473–510, 582–595, and <code>AppointmentCard</code>, 693–715, 844–905. React 93–109.</p><p><strong>What's Broken:</strong> Empty inputs produce <code>NaN</code>. JSX constructs the action payload before the disabled button renders. Calling <code>toISOString()</code> on the invalid date throws <code>RangeError: Invalid time value</code>.</p><p><strong>Trigger / Repro Path:</strong> Open Book Appointment and clear Promised pickup. Alternatively open Reschedule on a booked service and clear Arrival time. Both renders throw.</p><p><strong>Fix:</strong> In both forms use <code>const iso = (ms: number) =&gt; Number.isFinite(ms) &amp;&amp; Number.isFinite(new Date(ms).getTime()) ? new Date(ms).toISOString() : null</code>. Use it for start, computed end and promise. Keep submit disabled while a required result is null and display an inline field error.</p></article><article id="issue-07" class="High"><h3><a href="#issue-07">07.</a> Retrying a failed inspection edit sends the old condition <small>High</small></h3><p><strong>Location:</strong> <code>src/components/ro/InspectionItem.tsx</code> <code>InspectionItem.save</code>, 126–150, 160–180, 279–299, 359–383. React 236–246.</p><p><strong>What's Broken:</strong> A condition click passes a one-call patch. Retry and Queue call <code>save({})</code>, which takes the previous persisted condition. The probe captured yellow on the first request and red on retry. A condition-only failure can even show Saved with Retry disabled because <code>dirty</code> remains false.</p><p><strong>Trigger / Repro Path:</strong> Edit a red finding’s notes, choose Soon and fail the RPC before commit. Restore the connection and click Retry save. The notes are submitted as red.</p><p><strong>Fix:</strong> Store condition, notes, cost and base timestamp together in the draft before starting the request. Keep that snapshot dirty on error. Retry and queue the same values. Clear it only after success, explicit discard or a confirmed local enqueue.</p></article><article id="issue-08" class="High"><h3><a href="#issue-08">08.</a> In-flight offline sync can delete a newer edit <small>High</small></h3><p><strong>Location:</strong> <code>src/components/ro/InspectionItem.tsx</code> <code>save</code>, 131–154. <code>src/lib/offline-inspections.ts</code> <code>queueInspection</code>, <code>discardInspection</code> and <code>syncInspections</code>, 47–59, 108–138. <code>src/components/operations/OfflineInspectionQueue.tsx</code> <code>OfflineInspectionQueue</code>, 56–75. Trace.</p><p><strong>What's Broken:</strong> A finding uses a stable IndexedDB key. Sync reads a snapshot, waits on a network request, then deletes by key on success or writes the old job back on error. Either action can erase a replacement queued during the wait.</p><p><strong>Trigger / Repro Path:</strong> Queue edit A offline. Reconnect, start sync and delay the response. Go offline again and queue B for the same item. Deliver A’s success or failure. B disappears or reverts to A.</p><p><strong>Fix:</strong> Add a new revision UUID to each put. After network I/O, read and compare the stored revision inside one IndexedDB read-write transaction. Delete or annotate only if it still matches the submitted job. Retain B for reconciliation against the new server timestamp.</p></article><article id="issue-09" class="High"><h3><a href="#issue-09">09.</a> Pickup confirmation can succeed without a reservation <small>High</small></h3><p><strong>Location:</strong> <code>src/components/portal/CustomerConversation.tsx</code> <code>CustomerBillingAndCollection</code>, 295–303, 445–465. <code>supabase/functions/_shared/customer-workflows.ts</code> <code>customerWorkflow</code>, 57–76. <code>drizzle/migrations/0016_persona_workflows.sql</code> <code>portal_collection</code>, 584–607. SQL 40–41, 54–57.</p><p><strong>What's Broken:</strong> A nonterminal order returns empty slots and a null booking even for a write. The wrapper reports success and the customer sees “Your collection time is booked!” No appointment was inserted.</p><p><strong>Trigger / Repro Path:</strong> Select a pickup window on a ready order. Have an owner reopen it in another session. Confirm before the customer page refreshes.</p><p><strong>Fix:</strong> For a nonterminal order, return empty availability only on reads. Raise a domain error when <code>p_start</code> is supplied. Confirm success only if the returned booking instant equals the submitted instant. On mismatch clear the selection, explain the status change and refetch the portal and collection.</p></article><article id="issue-10" class="Medium"><h3><a href="#issue-10">10.</a> The shop can publish more decisions than the portal accepts <small>Medium</small></h3><p><strong>Location:</strong> <code>src/components/ro/InspectionPanel.tsx</code> <code>InspectionPanel</code>, 398–426. <code>drizzle/migrations/0010_service_journey_versions.sql</code> <code>dvi_send</code>, 122–139 and <code>portal_authorize</code>, 366–379. <code>drizzle/migrations/0016_persona_workflows.sql</code> <code>dvi_send</code>, 547–555. <code>src/components/portal/CustomerServicePage.tsx</code> <code>submit</code>, 98–116. <code>src/api/portal.functions.ts</code> <code>authorizeInput</code> and <code>authorizePortal</code>, 122–150. SQL 91–98.</p><p><strong>What's Broken:</strong> Publication succeeds with 201 recommendations. The customer must decide all 201. The server validator caps the array at 200 and SQL rejects a partial decision set. The catch block suggests retrying the connection.</p><p><strong>Trigger / Repro Path:</strong> Add 201 distinct priced yellow findings, submit, review and publish. Complete all decisions and sign. Resubmitting the same version cannot succeed.</p><p><strong>Fix:</strong> Enforce the same 200-recommendation ceiling when adding or reclassifying findings and before publication under the inspection lock. Show the remaining allowance. Provide a way to split oversized existing drafts and revise already-published oversized versions without dropping any decisions.</p></article><h2 id="2-uiux-bugs">2. UI/UX Bugs</h2><article id="issue-11" class="High"><h3><a href="#issue-11">11.</a> A paid invoice shows its full balance while payments load <small>High</small></h3><p><strong>Location:</strong> <code>src/components/operations/BillingPanel.tsx</code> <code>BillingPanel</code>, 13–18, 36–59, and <code>Invoice</code>, 215–218, 239–241, 326–333. <code>drizzle/migrations/0021_ux_workflow_guards.sql</code> <code>operations_action</code>, 417–425. React 154–175.</p><p><strong>What's Broken:</strong> The invoice query and payment query resolve separately. Missing payment data becomes an empty array. A $100 invoice shows $0 collected, $100 due and enabled Void. SQL still checks the real balance, but staff may use this display to request payment outside the app.</p><p><strong>Trigger / Repro Path:</strong> Open Billing on a fully paid order with an empty query cache. Resolve invoices first and delay or fail <code>payment_records</code>. On failure, the alert and incorrect balance coexist.</p><p><strong>Fix:</strong> Keep invoice line items visible. Until payment data is available, replace net and balance with Loading payments or Balance unavailable and hide payment, refund and void actions. Mark cached data stale after a failed refresh and require a successful retry before mutation.</p></article><article id="issue-12" class="High"><h3><a href="#issue-12">12.</a> Approval choices and signature remain editable during submission <small>High</small></h3><p><strong>Location:</strong> <code>src/components/portal/CustomerServicePage.tsx</code> <code>CustomerServicePage.submit</code>, 98–119, 322–340, 370–405, and <code>FindingCard</code>, 546–569. React 259–290.</p><p><strong>What's Broken:</strong> Only Confirm is disabled. The displayed choice, estimated total, typed name and consent can diverge from the submitted snapshot. The customer can see Decline selected while the request carries Approve.</p><p><strong>Trigger / Repro Path:</strong> Approve Front brakes, decline Rear tire, sign and confirm. Delay the response and select Decline for Front brakes. Compare the checked state with the submitted decisions.</p><p><strong>Fix:</strong> Freeze the decision buttons, signature and consent while busy. Display the submitted choices until the matching receipt loads. On failure unlock the same draft. On success render the server’s recorded choices.</p></article><article id="issue-13" class="Medium"><h3><a href="#issue-13">13.</a> Inspection load failure looks like a brand-new inspection <small>Medium</small></h3><p><strong>Location:</strong> <code>src/lib/shop-data.ts</code> <code>must</code> and <code>dviQuery</code>, 99–105, 199–232. <code>src/components/ro/InspectionPanel.tsx</code> <code>InspectionPanel</code>, 43–45, 95, 115–157. React 176–191.</p><p><strong>What's Broken:</strong> A failed query has undefined data and a successful no-row result has null data. Both enter the same empty state. When templates are cached, Start inspection is enabled on a failed read. Template loading and failure can also display instructions to add a template.</p><p><strong>Trigger / Repro Path:</strong> With a template available, fail the initial inspection read until retries finish. The form says “No inspection started for this vehicle yet” without a retry control.</p><p><strong>Fix:</strong> Keep both query objects. Branch on pending, error with Retry, successful null and successful record in that order. Offer Start only after a successful latest-version lookup and template load. For a missing historical ID offer Return to latest.</p></article><article id="issue-14" class="Medium"><h3><a href="#issue-14">14.</a> Appointment failures silently remove arrivals from the board <small>Medium</small></h3><p><strong>Location:</strong> <code>src/routes/_authenticated/board.tsx</code> <code>Board</code>, 69–100, 137, 254–269, 280–305, 357–365, 390–394. <code>src/lib/operations.ts</code> <code>operationsQuery</code>, 37–55. Trace.</p><p><strong>What's Broken:</strong> The board substitutes an empty list for unavailable appointments. Its loading state, error banner and Retry all omit the appointment query. Counts and the empty column imply there are no arrivals.</p><p><strong>Trigger / Repro Path:</strong> Load a shop with a booked standalone visit. Allow orders, statuses and bays to resolve while the first appointments read fails. Compare the board with Schedule after restoring connectivity.</p><p><strong>Fix:</strong> Give the appointment column independent loading and error states. Include <code>appointmentsResult.refetch()</code> in Retry. Withhold its empty message and exact combined count until the first successful read. Label previous results as stale after a failed refresh.</p></article><article id="issue-15" class="Medium"><h3><a href="#issue-15">15.</a> A populated board column can claim it has no vehicles <small>Medium</small></h3><p><strong>Location:</strong> <code>src/lib/shop-data.ts</code> <code>fetchBoardPage</code>, 154–174. <code>drizzle/migrations/0014_shop_search_history.sql</code> <code>search_orders</code>, 18–30. <code>src/routes/_authenticated/board.tsx</code> <code>Board</code>, 71–85, 126–137, 301–306, 336–338, 390–412. Trace.</p><p><strong>What's Broken:</strong> The query paginates across all statuses. Each column counts only loaded rows, but its label and empty message imply a complete status count. The only page loader follows the last column.</p><p><strong>Trigger / Repro Path:</strong> Use 101 matching orders where the newest status update is the only order in Quality Control. Page one shows zero and “No vehicles” for QC. Load more and the order appears.</p><p><strong>Fix:</strong> Return counts grouped by status over the full filtered result alongside the page. For a nonzero count with no loaded rows, show a button that fetches that status. At minimum label counts as loaded and suppress definitive empty states while <code>hasNextPage</code> is true.</p></article><article id="issue-16" class="Medium"><h3><a href="#issue-16">16.</a> Mobile board sections cannot be reopened by keyboard <small>Medium</small></h3><p><strong>Location:</strong> <code>src/routes/_authenticated/board.tsx</code> <code>Board.toggleSwimlane</code> and column header, 139–144, 314–355. Trace.</p><p><strong>What's Broken:</strong> A click handler on a nonfocusable header controls visibility. It has no keyboard activation or expanded state. Below the <code>lg</code> breakpoint the collapsed cards leave the tab order.</p><p><strong>Trigger / Repro Path:</strong> At a narrow viewport collapse a column by touch or mouse. Use only Tab, Enter and Space to reopen it. Focus skips the toggle. The separate Book link only navigates.</p><p><strong>Fix:</strong> Put a native button inside the heading on mobile, keep Book as a sibling, and bind <code>aria-expanded={!isCollapsed}</code> and <code>aria-controls</code> to the card container’s unique ID. Use a static heading on desktop.</p></article><article id="issue-17" class="Medium"><h3><a href="#issue-17">17.</a> Keyboard users cannot attach an inspection photo <small>Medium</small></h3><p><strong>Location:</strong> <code>src/components/ro/InspectionItem.tsx</code> <code>InspectionItem</code>, 330–349. Trace.</p><p><strong>What's Broken:</strong> Photo is a label around a <code>display: none</code> file input. Neither is keyboard focusable. Pointer activation works, which masks the missing keyboard path.</p><p><strong>Trigger / Repro Path:</strong> On an editable saved finding, tab forward from Estimated price. Focus skips Photo.</p><p><strong>Fix:</strong> Replace <code>className=&quot;hidden&quot;</code> on the native input with <code>className=&quot;sr-only&quot;</code> and add <code>focus-within:ring-2 focus-within:ring-ring</code> to its label. Keep the native disabled state and accessible name.</p></article><article id="issue-18" class="Medium"><h3><a href="#issue-18">18.</a> Schedule claims a customer link that it never saves <small>Medium</small></h3><p><strong>Location:</strong> <code>src/routes/_authenticated/schedule.tsx</code> <code>Schedule</code>, 372–379, 421–429, 582–594. <code>drizzle/migrations/0021_ux_workflow_guards.sql</code> <code>operations_action</code>, 393–396. <code>src/lib/checkin-validation.ts</code> <code>appointmentCheckIn</code>, 62–79. <code>src/components/board/QuickAddDialog.tsx</code> <code>QuickAddDialog</code>, 174–192. Trace.</p><p><strong>What's Broken:</strong> Selecting a suggestion displays “Auto-linked” but only sends title and phone for a standalone appointment. Check-in splits the display title into first and last names and starts in New customer mode. A vehicle suffix becomes part of the surname.</p><p><strong>Trigger / Repro Path:</strong> Select an existing customer with a vehicle suffix, book a standalone visit, mark it arrived and open Check in. A title like <code>Sam Lee (2021 Honda Civic)</code> becomes surname <code>Lee (2021 Honda Civic)</code>.</p><p><strong>Fix:</strong> Persist the selected customer ID and optional vehicle ID on the appointment. Validate shop membership and ownership atomically. Hydrate those existing selections on check-in. Until then label the suggestion “Contact details copied” and store the vehicle description separately from the customer name.</p></article><article id="issue-19" class="Medium"><h3><a href="#issue-19">19.</a> A failed vehicle lookup leaves an enabled check-in button that does nothing <small>Medium</small></h3><p><strong>Location:</strong> <code>src/components/board/QuickAddDialog.tsx</code> <code>QuickAddDialog</code> and <code>submit</code>, 215–229, 341–353, 404–412, 543–555, 590–625, 800–822. Trace.</p><p><strong>What's Broken:</strong> A plate match selects a vehicle ID before the separate garage request resolves. Failure becomes <code>garage = []</code>. The summary stays on “Loading selected vehicle…” and submit returns silently. The vehicle switcher is also hidden.</p><p><strong>Trigger / Repro Path:</strong> Use a unique plate match for an available vehicle. Fail only the customer vehicle-list read. Complete the remaining fields and press Check in.</p><p><strong>Fix:</strong> Retain the garage query status. Disable submit while verifying the selection, show a scoped Retry on error, and give a successful missing-ID result an explicit Change vehicle action. Do not silently fall back to creating a vehicle.</p></article><article id="issue-20" class="Medium"><h3><a href="#issue-20">20.</a> Staff estimate includes prices for findings the customer cannot approve <small>Medium</small></h3><p><strong>Location:</strong> <code>src/components/ro/InspectionItem.tsx</code> <code>save</code>, 126–130, 161–169. <code>src/components/ro/InspectionPanel.tsx</code> <code>InspectionPanel</code>, 180, 235–241. <code>src/components/portal/CustomerServicePage.tsx</code> <code>CustomerServicePage</code>, 84–89, 330–340. React 342–352.</p><p><strong>What's Broken:</strong> Changing a priced finding to Good retains its cost. Staff totals sum every finding. The portal excludes green findings from all decisions and the approval total.</p><p><strong>Trigger / Repro Path:</strong> Change a $50 recommendation to Good. The staff estimate still includes $50. With a separate $100 recommendation, approving every available repair yields only $100 against a $150 staff estimate.</p><p><strong>Fix:</strong> Sum only non-green items in the staff recommendation total. When changing a priced item to Good, explicitly clear its actionable price or show it separately as informational. Apply that rule to the published view and printed report.</p></article><article id="issue-21" class="Medium"><h3><a href="#issue-21">21.</a> The labor dialog marks a free bay occupied <small>Medium</small></h3><p><strong>Location:</strong> <code>src/components/board/TransitionDialog.tsx</code> <code>TransitionDialog</code>, 93–95, 246–258. <code>src/lib/shop-data.ts</code> <code>boardQuery</code>, 162–187. <code>drizzle/migrations/0014_shop_search_history.sql</code> <code>search_orders</code>, 18–21. <code>src/routes/_authenticated/bays.tsx</code> <code>BayWatch</code>, 66–73. Trace with the terminal bay state from SQL 37–39.</p><p><strong>What's Broken:</strong> The labor picker treats every unarchived order as occupying a bay. BayWatch and SQL exclude terminal orders. The two screens disagree about availability.</p><p><strong>Trigger / Repro Path:</strong> Mark A ready in Bay 1 without archiving it. Verify BayWatch shows Bay 1 free. Open Move to In Progress on B and inspect the bay menu.</p><p><strong>Fix:</strong> Share the nonterminal occupancy calculation between both components. Exclude the moving order, terminal orders and archived orders. Keep the transaction’s locked availability check for competing assignments.</p></article><h2 id="3-missing-state-transitions--lifecycle-gaps">3. Missing State Transitions &amp; Lifecycle Gaps</h2><article id="issue-22" class="High"><h3><a href="#issue-22">22.</a> A default shop needs approval before entering Digital Inspection <small>High</small></h3><p><strong>Location:</strong> <code>drizzle/migrations/0016_persona_workflows.sql</code> <code>handle_new_user</code> and shop defaults, 441–451, 559. <code>drizzle/migrations/0021_ux_workflow_guards.sql</code> <code>quick_add_order</code>, 81–101, <code>transition_order</code>, 195–204, and <code>seed_shop</code>, 502–509. <code>src/components/board/TransitionDialog.tsx</code> <code>TransitionDialog</code>, 66–70, 139–143. SQL 17–27.</p><p><strong>What's Broken:</strong> The default shop enables <code>require_dvi</code>. The only seeded stage requiring completed approval is Digital Inspection itself. Fresh orders start with <code>in_progress</code>, so the next suggested move fails with <code>DVI_REQUIRED</code> before opening the inspection.</p><p><strong>Trigger / Repro Path:</strong> Create a shop with default flags, check in a vehicle, wait more than 15 seconds and accept the suggested Digital Inspection move. Manually opening the order’s Inspection tab while still Checked In is a workaround.</p><p><strong>Fix:</strong> Set <code>requires_dvi_complete=false</code> for the seeded <code>DVI_INSPECTION</code> entry stage. Correct existing shops that retain that default configuration. Preserve the share check on leaving inspection and the separate authorization check on entering labor.</p></article><article id="issue-23" class="High"><h3><a href="#issue-23">23.</a> An all-green revision leaves unfinishable tasks blocking QC <small>High</small></h3><p><strong>Location:</strong> <code>drizzle/migrations/0010_service_journey_versions.sql</code> <code>dvi_revise</code>, 94–103, and <code>portal_authorize</code>, 366–379. <code>drizzle/migrations/0016_persona_workflows.sql</code> <code>sync_approved_work</code>, 100–110, <code>guard_work_completion</code>, 129–134, and <code>schedule_estimate_followup</code>, 404–411. <code>drizzle/migrations/0021_ux_workflow_guards.sql</code> <code>operations_action</code>, 286–292. <code>src/components/portal/CustomerServicePage.tsx</code> <code>CustomerServicePage</code>, 340. SQL 73–81, 91, 99–104.</p><p><strong>What's Broken:</strong> Approval supersedes earlier unfinished tasks. An all-green version cannot receive approval. Its predecessor’s tasks remain active, yet their finding IDs cannot pass the latest-version check. Marking a task done raises <code>WORK_NOT_AUTHORIZED</code> and passing QC raises <code>WORK_INCOMPLETE</code>.</p><p><strong>Trigger / Repro Path:</strong> Approve and acknowledge one red item on v1. Leave the task pending. Revise it to Good, submit, review and publish v2. Attempt to complete the old task or move to Vehicle Ready.</p><p><strong>Fix:</strong> At publication of a reviewed version with zero recommendations, record “No repairs required”, supersede older unfinished tasks, retain completed history and close obsolete approval reminders in the same transaction. Do not synthesize customer consent. Keep the running-clock guard.</p></article><article id="issue-24" class="High"><h3><a href="#issue-24">24.</a> Reassignment leaves the previous technician’s labor clock running <small>High</small></h3><p><strong>Location:</strong> <code>src/routes/_authenticated/ro.$orderId.tsx</code> <code>OrderPage</code>, 444–462. <code>src/components/operations/RepairWorkPanel.tsx</code> <code>RepairWorkPanel</code>, 18–20, 76–91. <code>drizzle/migrations/0001_shopos_business_functions.sql</code> <code>assign_technician</code>, 242–251. <code>drizzle/migrations/0021_ux_workflow_guards.sql</code> <code>operations_action</code>, 296–304. <code>drizzle/migrations/0016_persona_workflows.sql</code> <code>labor_one_running</code> and <code>guard_work_completion</code>, 17, 120–134. SQL 77–90.</p><p><strong>What's Broken:</strong> Removing the assignment hides Stop and makes the original technician’s <code>clock_stop</code> return <code>FORBIDDEN</code>. Another user can only stop their own clock. The outstanding entry blocks another clock, QC and archive.</p><p><strong>Trigger / Repro Path:</strong> Assign a technician, approve and acknowledge work, and have that technician start labor. As advisor select Unassigned. Refresh the technician’s work panel and attempt to stop the clock.</p><p><strong>Fix:</strong> Require current assignment for <code>clock_start</code>. Permit the same-shop owner of an open labor entry to stop it after reassignment. Render Stop whenever the signed-in user has a running entry. Check that the stop updated a row before reporting success.</p></article><article id="issue-25" class="High"><h3><a href="#issue-25">25.</a> An archived order accepts an invoice that staff cannot void <small>High</small></h3><p><strong>Location:</strong> <code>src/routes/_authenticated/history.tsx</code> <code>History</code>, 170–177. <code>src/routes/_authenticated/ro.$orderId.tsx</code> <code>OrderPage</code>, 311–320, 536–548, 602–605. <code>src/components/operations/BillingPanel.tsx</code> <code>BillingPanel</code> and <code>Invoice</code>, 62–68, 174–189, 326–333. <code>drizzle/migrations/0021_ux_workflow_guards.sql</code> <code>operations_action</code>, 264–267, 398–421. SQL 66–71.</p><p><strong>What's Broken:</strong> The archive guard permits issuing invoices, payments and refunds but rejects <code>invoice_void</code>. Even an unpaid invoice cannot be corrected, and the existing issued invoice blocks a replacement.</p><p><strong>Trigger / Repro Path:</strong> Archive an order. Open History → View Details → Billing. Issue an invoice and click Void invoice with net collected zero. The RPC returns <code>ORDER_ARCHIVED</code>.</p><p><strong>Fix:</strong> Add <code>invoice_void</code> to the permitted archived billing actions. Retain <code>reports.shop</code>, the locked same-order invoice lookup and zero-net guard. Require an issued invoice and update the order totals atomically.</p></article><article id="issue-26" class="High"><h3><a href="#issue-26">26.</a> The next appointment inherits the previous visit’s instructions and order <small>High</small></h3><p><strong>Location:</strong> <code>src/routes/_authenticated/schedule.tsx</code> <code>Schedule</code>, 84–96, 204–212, 449–466, 541–548, 574–601. <code>drizzle/migrations/0021_ux_workflow_guards.sql</code> <code>operations_action</code>, 393–395. React 110–121 for the retained note. Trace for the other fields.</p><p><strong>What's Broken:</strong> Success clears only title and phone. Cancel merely hides the form. Visit type, linked order, note, selected customer, bay and times survive. A second booking can carry another customer’s instructions or link to the wrong repair order.</p><p><strong>Trigger / Repro Path:</strong> Book a visit with a note and linked order. Reopen Book Appointment, enter another name and phone and inspect the retained fields before confirming. Cancel and reopen also restores the discarded values.</p><p><strong>Fix:</strong> Use one reset on successful submission and explicit Cancel. Clear customer, title, phone, bay, order, note, start and end, and restore service type. Initialize fresh times from the selected day when reopened. Reserve draft preservation for Hide Booking Form.</p></article><article id="issue-27" class="High"><h3><a href="#issue-27">27.</a> A Schedule refresh erases an open check-in draft <small>High</small></h3><p><strong>Location:</strong> <code>src/routes/_authenticated/schedule.tsx</code> <code>Schedule</code>, 78–82, 642–647. <code>src/lib/checkin-validation.ts</code> <code>appointmentCheckIn</code>, 62–80. <code>src/components/board/QuickAddDialog.tsx</code> <code>QuickAddDialog</code> initialization effect, 174–192. <code>src/lib/operations.ts</code> <code>operationsQuery</code>, 37–40. React 122–136.</p><p><strong>What's Broken:</strong> Every parent render allocates a new <code>initialData</code> object. The effect treats a change in object identity as a fresh visit and clears all entered fields. A poll with changed appointment data is sufficient.</p><p><strong>Trigger / Repro Path:</strong> On Schedule, check in an arrived appointment and type a make. Have a coworker change another appointment. When the schedule rerenders with the changed list, the make disappears. The probe forced that parent rerender.</p><p><strong>Fix:</strong> Compute <code>const initialCheckIn = useMemo(() =&gt; checkIn ? appointmentCheckIn(checkIn) : null, [checkIn])</code> at the top of Schedule and pass it to the dialog. Initialize the draft only on open or appointment ID change. Surface changes to the selected appointment without resetting dirty input.</p></article><article id="issue-28" class="High"><h3><a href="#issue-28">28.</a> A delayed response marks the next estimate as signed <small>High</small></h3><p><strong>Location:</strong> <code>src/routes/portal.$token.tsx</code> <code>Portal</code>, 42–54, 145–152. <code>src/components/portal/CustomerServicePage.tsx</code> <code>CustomerServicePage</code>, 69–82, 98–119, 268–278, 330–340. React 376 onward.</p><p><strong>What's Broken:</strong> A new inspection ID resets local state, but the previous submit callback still calls <code>setSubmitted(true)</code> on the same component. The new unsigned estimate shows “Your decisions are recorded” and its form disappears. The database has no new signature.</p><p><strong>Trigger / Repro Path:</strong> Let v1 authorization commit but delay its response. Publish v2 and refresh the customer page data in place before v1’s response resolves. Deliver v1 success. The false receipt remains across same-ID refreshes.</p><p><strong>Fix:</strong> Key the approval state by token and inspection ID. For example, add <code>key={JSON.stringify([token, data.inspectionId])}</code> to <code>CustomerServicePage</code>. Scope any pending receipt to the submitted ID and ignore callbacks that belong to a previous version.</p></article><article id="issue-29" class="Medium"><h3><a href="#issue-29">29.</a> Loading the saved finding leaves the conflict timestamp stale <small>Medium</small></h3><p><strong>Location:</strong> <code>src/components/ro/InspectionItem.tsx</code> <code>InspectionItem</code>, 67–82, 161–175, 384–408. <code>drizzle/migrations/0011_reliable_findings.sql</code> <code>save_dvi_item</code>, 18–25. React 213–235.</p><p><strong>What's Broken:</strong> The sync effect skips a remote update during local edits. Load saved version copies notes and price but leaves <code>editVersion.current</code> unchanged. Clearing dirty does not rerun the effect when the row props have already settled.</p><p><strong>Trigger / Repro Path:</strong> Edit at timestamp A. Have a second technician save B and let the first screen receive B. Save, get a conflict, choose Load saved version, edit again and save. The request still sends A.</p><p><strong>Fix:</strong> Inside Load saved version set <code>editVersion.current = item.updated_at</code> and <code>dirtyRef.current = false</code> before resetting the form state. Use the timestamp from the same snapshot as the restored values.</p></article><article id="issue-30" class="Medium"><h3><a href="#issue-30">30.</a> Board status retries reuse an obsolete order version <small>Medium</small></h3><p><strong>Location:</strong> <code>src/routes/_authenticated/board.tsx</code> <code>Board</code>, 89, 369–375, 419. <code>src/components/board/OrderCard.tsx</code> <code>OrderCard</code>, 150–159. <code>src/components/board/TransitionDialog.tsx</code> <code>submit</code>, 112–130. <code>drizzle/migrations/0021_ux_workflow_guards.sql</code> <code>transition_order</code>, 174–177. Trace.</p><p><strong>What's Broken:</strong> The dialog receives the entire order object captured at click time. Invalidating the board replaces query rows but never replaces that snapshot. Every in-dialog retry submits the old <code>expectedVersion</code>.</p><p><strong>Trigger / Repro Path:</strong> Open Move from the board. In another session change the bay. Submit, wait for the board refresh and submit again. Both attempts fail with <code>STALE_VERSION</code> until the dialog is reopened.</p><p><strong>Fix:</strong> On conflict enter a review state, disable submission, refetch the specific order, show the changed status and assignment and require Reload before retry. Replace the captured snapshot and recompute valid targets only after acknowledgment.</p></article><article id="issue-31" class="Medium"><h3><a href="#issue-31">31.</a> Cancel cannot stop a pending check-in and its callback navigates away <small>Medium</small></h3><p><strong>Location:</strong> <code>src/components/board/QuickAddDialog.tsx</code> <code>submit</code> and dialog controls, 404–415, 451–472, 813–823. <code>src/routes/_authenticated/schedule.tsx</code> <code>Schedule</code>, 642–647. React 353–375.</p><p><strong>What's Broken:</strong> The request outlives the dialog. Cancel, Escape and outside dismissal remain available. The success handler later resets, closes and navigates even if the user has started a different task.</p><p><strong>Trigger / Repro Path:</strong> Submit a complete appointment check-in on a delayed connection, click Cancel and wait for a successful result. The application opens the created order.</p><p><strong>Fix:</strong> Guard <code>submit</code> against reentry. While busy disable Cancel and editing, and ignore dismissal requests. If background completion is desired, offer Close while saving, suppress automatic navigation after dismissal and show a result with an explicit Open order action.</p></article><article id="issue-32" class="Medium"><h3><a href="#issue-32">32.</a> Checking chat or billing discards unsent approval decisions <small>Medium</small></h3><p><strong>Location:</strong> <code>src/routes/portal.$token.tsx</code> <code>Portal</code>, 40, 145–167. <code>src/components/portal/CustomerServicePage.tsx</code> <code>CustomerServicePage</code>, 69–82. Trace.</p><p><strong>What's Broken:</strong> Changing tabs unmounts the approval component. Decisions, typed name and consent exist only in that component. Returning to the same inspection resets all of them.</p><p><strong>Trigger / Repro Path:</strong> Make several choices, type a name, open Chat to ask the advisor about a repair and return to Inspection. All choices are gone.</p><p><strong>Fix:</strong> Keep the current inspection panel mounted inside a hidden inactive tab or lift the draft into <code>Portal</code>. Scope it to token and inspection ID, clear it on version change or confirmed success and never persist the typed signature across sessions.</p></article><article id="issue-33" class="Medium"><h3><a href="#issue-33">33.</a> Sending one chat message erases the next draft <small>Medium</small></h3><p><strong>Location:</strong> <code>src/components/portal/CustomerConversation.tsx</code> <code>CustomerConversation.send</code>, 34–46, 131–137, 155–161, 174–177. React 247–258.</p><p><strong>What's Broken:</strong> The composer stays editable while the request runs. Success resets the current body and rating unconditionally, even if the customer has replaced them since submission.</p><p><strong>Trigger / Repro Path:</strong> Send A over a delayed connection. Replace the input with B before A succeeds. A’s response clears B.</p><p><strong>Fix:</strong> Disable the textarea and rating controls while busy, or track draft revisions and clear only the submitted revision on success. Restore that draft on failure if no newer draft exists.</p></article><article id="issue-34" class="Medium"><h3><a href="#issue-34">34.</a> Chat polling exhausts the budget for pickup and messaging <small>Medium</small></h3><p><strong>Location:</strong> <code>src/components/portal/CustomerConversation.tsx</code> <code>CustomerConversation</code>, 23–46. <code>src/api/customer-workflows.functions.ts</code> <code>customerOperation</code>, 25–35. <code>supabase/functions/customer-portal/index.ts</code> customer workflow handler, 74–85. <code>supabase/functions/_shared/customer-workflows.ts</code> <code>customerWorkflow</code>, 47–76. <code>drizzle/migrations/0016_persona_workflows.sql</code> <code>portal_conversation</code>, 381–385 and <code>consume_api_rate_limit</code>, 498–525. Trace.</p><p><strong>What's Broken:</strong> Chat reads, sends, billing and collection use one 60-request fixed hourly quota per token. Chat polls once a minute. A successful send also refetches the thread even though the mutation already returned it.</p><p><strong>Trigger / Repro Path:</strong> Within one fixed hour, leave Chat visible until 50 reads including its initial request have completed. Send five messages with their five follow-up reads during that window. With no other calls those 60 requests exhaust the quota. The next message or pickup lookup is limited.</p><p><strong>Fix:</strong> Update the conversation cache from the returned thread. Split background reads and customer writes into separate bounded quotas in both handlers and the SQL bucket allowlist. Back off polling when limited and display the retry time.</p></article><article id="issue-35" class="Medium"><h3><a href="#issue-35">35.</a> A staff profile read failure routes the user to the customer area <small>Medium</small></h3><p><strong>Location:</strong> <code>src/lib/auth.tsx</code> <code>loadMe</code> and <code>AuthProvider.applySession</code>, 8–37, 66–83. <code>src/routes/index.tsx</code> <code>SignIn</code>, 78–82. <code>src/routes/customer.tsx</code> <code>Customer</code>, 32–48, 211–235. Trace.</p><p><strong>What's Broken:</strong> Profile and shop selects drop the returned Supabase error. A failed lookup becomes <code>shop: null</code> with loading complete. Sign-in interprets this as a customer account. A failed role lookup similarly removes all permission-dependent controls.</p><p><strong>Trigger / Repro Path:</strong> Sign in at the staff root with a valid staff account. Let authentication succeed but fail the profile or shop reads during session hydration. The router sends the staff member to <code>/customer</code>.</p><p><strong>Fix:</strong> Check every lookup’s error. Model session restoration as loading, confirmed staff, confirmed customer or failed. On failure keep the session, show a Retry that reloads membership and suspend redirects. Route to the customer area only after a successful membership lookup.</p></article><h2 id="needs-additional-context">Needs Additional Context</h2><p>No critical source file was missing for the paths above. Actual production migration state, deployed provider configuration and device-specific rendering were outside the local replay. No conclusion about an active data breach or production incident follows from these results.</p>
+<h2 id="state-transition-matrix">State Transition Matrix</h2><div><table>
+<thead>
+<tr>
+<th>Current State</th>
+<th>Event/Action</th>
+<th>Expected Next State</th>
+<th>Current Actual Behavior</th>
+<th>Status (OK / Missing / Broken)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Booking draft</td>
+<td>Clear required time</td>
+<td>Editable invalid draft</td>
+<td>Render throws (06)</td>
+<td>Broken</td>
+</tr>
+<tr>
+<td>Arrived appointment</td>
+<td>Valid check-in</td>
+<td>Linked, completed appointment and one order</td>
+<td>Atomic link and duplicate protection</td>
+<td>OK</td>
+</tr>
+<tr>
+<td>Check-in draft</td>
+<td>Schedule data changes</td>
+<td>Preserve unsaved fields</td>
+<td>Parent rerender resets fields (27)</td>
+<td>Broken</td>
+</tr>
+<tr>
+<td>Checked In</td>
+<td>Enter Digital Inspection after cooldown</td>
+<td>Inspection stage</td>
+<td>Default shop demands prior approval (22)</td>
+<td>Broken</td>
+</tr>
+<tr>
+<td>Reviewed inspection</td>
+<td>Edit a finding</td>
+<td>Needs submission and review again</td>
+<td>Trigger clears both timestamps</td>
+<td>OK</td>
+</tr>
+<tr>
+<td>Finding conflict</td>
+<td>Load server copy and edit</td>
+<td>Save against new timestamp</td>
+<td>Old timestamp sent again (29)</td>
+<td>Broken</td>
+</tr>
+<tr>
+<td>Published recommendations</td>
+<td>Authorize once</td>
+<td>Receipt and approved tasks</td>
+<td>One receipt under simultaneous submissions</td>
+<td>OK</td>
+</tr>
+<tr>
+<td>All-green revision</td>
+<td>Publish with older work pending</td>
+<td>Retire obsolete tasks</td>
+<td>No transition retires them (23)</td>
+<td>Missing</td>
+</tr>
+<tr>
+<td>Running clock</td>
+<td>Technician reassigned</td>
+<td>Original technician can stop</td>
+<td>Stop hidden and RPC rejects (24)</td>
+<td>Broken</td>
+</tr>
+<tr>
+<td>Vehicle Ready</td>
+<td>Reopen after bay reuse</td>
+<td>Unassigned or verified free bay</td>
+<td>Two active orders in one bay (04)</td>
+<td>Broken</td>
+</tr>
+<tr>
+<td>Vehicle Ready</td>
+<td>Approve outstanding estimate</td>
+<td>Explicit reopen required</td>
+<td>New tasks with pending QC (02)</td>
+<td>Broken</td>
+</tr>
+<tr>
+<td>Selected pickup</td>
+<td>Order reopened before confirmation</td>
+<td>Reject and refresh availability</td>
+<td>Success without a booking (09)</td>
+<td>Broken</td>
+</tr>
+<tr>
+<td>Invoice loaded</td>
+<td>Payments pending</td>
+<td>Balance unavailable</td>
+<td>Displays full debt (11)</td>
+<td>Broken</td>
+</tr>
+<tr>
+<td>Archived, unpaid invoice</td>
+<td>Void for correction</td>
+<td>Voided, replacement allowed</td>
+<td>Archive guard rejects (25)</td>
+<td>Missing</td>
+</tr>
+</tbody>
+</table>
+</div><details id="REPLAY.md"><summary>REPLAY.md</summary><h1>Replaying the audit at e1d237e</h1>
+<p>These diagnostics assert the <strong>observed defects</strong>. A pass means that the named behavior occurred. A failing diagnostic after a fix can be the desired change. They are outside the application’s default test discovery paths.</p>
+<p>Run from the repository root with the project dependencies installed. The component cases require the local Vitest setup. The database cases use PostgreSQL server binaries, the repository’s Supabase stubs and a fresh cluster created by <code>scripts/test-database.sh</code>. Use that harness only. The SQL assumes synthetic users in a disposable database.</p>
+<h2>Component cases</h2>
+<pre><code class="language-bash">(
+  set -eu
+  probe=$(mktemp --suffix=.test.tsx src/test/audit-e1d237e.XXXXXX)
+  trap 'rm -f -- &quot;$probe&quot;' EXIT
+  cp docs/audit/e1d237e/components.test.tsx &quot;$probe&quot;
+  ./node_modules/.bin/vitest run &quot;$probe&quot; --reporter=verbose
+)
+</code></pre>
+<p>The 16 cases mount the real React components in jsdom. The harness substitutes controlled query results, RPC responses, navigation and uploads. The payload assertions end at the mocked boundary. Delayed promises reproduce event ordering without depending on a network connection. The rerender probe supplies the parent rerender directly.</p>
+<h2>Database cases</h2>
+<pre><code class="language-bash">(
+  set -eu
+  probe=$(mktemp --suffix=.test.sql tests/database/audit-e1d237e.XXXXXX)
+  trap 'rm -f -- &quot;$probe&quot;' EXIT
+  cp docs/audit/e1d237e/database.sql &quot;$probe&quot;
+  npm run test:db
+)
+</code></pre>
+<p>The 11 additional lines containing <code>PASS: AUDIT</code> correspond to the following findings. Database setup reuses the synthetic owner and shop pattern from <code>tests/database/persona-workflows.test.sql</code>. The clock case switches between owner and technician. Customer operations run as the service role. Backdating the status timestamp simulates waiting for the cooldown. Savepoints isolate alternative outcomes. The outer transaction rolls back.</p>
+<table>
+<thead>
+<tr>
+<th>Finding</th>
+<th>Observed database outcome</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>22</td>
+<td>Default entry to inspection raised <code>DVI_REQUIRED</code>.</td>
+</tr>
+<tr>
+<td>01</td>
+<td>Moving to Appointment Booked set QC to passed.</td>
+</tr>
+<tr>
+<td>02</td>
+<td>A ready order acquired a pending task and pending QC.</td>
+</tr>
+<tr>
+<td>04</td>
+<td>Two nonterminal repair orders occupied the same bay.</td>
+</tr>
+<tr>
+<td>09</td>
+<td>A pickup write returned normally with a null booking.</td>
+</tr>
+<tr>
+<td>05</td>
+<td>An invoice issued in USD after the shop switched to INR.</td>
+</tr>
+<tr>
+<td>25</td>
+<td>Voiding an archived order’s unpaid invoice raised <code>ORDER_ARCHIVED</code>.</td>
+</tr>
+<tr>
+<td>24</td>
+<td>The unassigned technician’s stop request raised <code>FORBIDDEN</code>.</td>
+</tr>
+<tr>
+<td>10</td>
+<td>Publication succeeded with 201 recommendations.</td>
+</tr>
+<tr>
+<td>23</td>
+<td>Editing the old task raised <code>WORK_NOT_AUTHORIZED</code>.</td>
+</tr>
+<tr>
+<td>23</td>
+<td>The same task prevented QC with <code>WORK_INCOMPLETE</code>.</td>
+</tr>
+</tbody>
+</table>
+<h2>Baseline</h2>
+<p>At the audited revision, <code>npm test</code> passed 66 tests across 13 files and <code>npm run test:edge</code> passed five tests. The TypeScript check and the original database suite passed. Existing coverage included cross-shop isolation of orders, photos and documents, denial of anonymous approval, simultaneous approvals, competing appointment reservations, competing check-ins and payment serialization. The review used no real customer records.</p>
+</details><details id="components.test.tsx"><summary>components.test.tsx</summary><pre>// Diagnostic assertions for e1d237e. A green result reproduces the described defect.
+import { act, fireEvent, render, screen, waitFor } from &quot;@testing-library/react&quot;;
+import { it, vi, expect, beforeEach } from &quot;vitest&quot;;
+import type { ComponentType, ReactNode } from &quot;react&quot;;
+import type { BoardOrder } from &quot;@/lib/shop-data&quot;;
+import { TransitionDialog } from &quot;@/components/board/TransitionDialog&quot;;
+import { Route } from &quot;@/routes/_authenticated/schedule&quot;;
+import { CustomerServicePage } from &quot;@/components/portal/CustomerServicePage&quot;;
+import { CustomerConversation } from &quot;@/components/portal/CustomerConversation&quot;;
+import { DocumentsPanel } from &quot;@/components/ro/DocumentsPanel&quot;;
+import { BillingPanel } from &quot;@/components/operations/BillingPanel&quot;;
+import { InspectionPanel } from &quot;@/components/ro/InspectionPanel&quot;;
+import { InspectionItem } from &quot;@/components/ro/InspectionItem&quot;;
+import { serviceRecord } from &quot;@/test/fixtures/service-record&quot;;
+
+const mock = vi.hoisted(() =&gt; ({
+  transition: vi.fn(),
+  checkin: vi.fn(),
+  rpc: vi.fn(),
+  upload: vi.fn(),
+  customer: vi.fn(),
+  invalidateQueries: vi.fn(),
+  queue: vi.fn(),
+  query: vi.fn(),
+  navigate: vi.fn(),
+}));
+vi.mock(&quot;@/integrations/supabase/client&quot;, () =&gt; ({ supabase: { rpc: mock.rpc } }));
+vi.mock(&quot;@/lib/auth-context&quot;, () =&gt; ({
+  useAuth: () =&gt; ({
+    me: {
+      userId: &quot;user&quot;,
+      shop: { id: &quot;shop&quot;, country_code: &quot;US&quot;, currency_code: &quot;USD&quot;, locale: &quot;en-US&quot; },
+    },
+    can: () =&gt; true,
+  }),
+}));
+vi.mock(&quot;@/lib/offline-inspections&quot;, () =&gt; ({
+  queueInspection: mock.queue,
+  pendingInspections: async () =&gt; [],
+}));
+vi.mock(&quot;@/api/shop.functions&quot;, () =&gt; ({
+  transitionOrder: mock.transition,
+  quickAddOrder: mock.checkin,
+  sendInspection: vi.fn(),
+  recordWhatsAppOpening: vi.fn(),
+}));
+vi.mock(&quot;@/api/customer-workflows.functions&quot;, () =&gt; ({ customerOperation: mock.customer }));
+vi.mock(&quot;@/api/documents.functions&quot;, () =&gt; ({ uploadServiceDocument: mock.upload }));
+vi.mock(&quot;@tanstack/react-query&quot;, () =&gt; ({
+  queryOptions: (options: unknown) =&gt; options,
+  useQuery: mock.query,
+  useQueryClient: () =&gt; mock,
+}));
+vi.mock(&quot;@tanstack/react-router&quot;, () =&gt; ({
+  createFileRoute: () =&gt; (options: unknown) =&gt; ({ options }),
+  useNavigate: () =&gt; mock.navigate,
+  Link: ({ children }: { children: ReactNode }) =&gt; &lt;span&gt;{children}&lt;/span&gt;,
+}));
+const Schedule = Route.options.component as ComponentType;
+const order = { id: &quot;ro&quot;, shop_id: &quot;shop&quot; } as BoardOrder;
+const input = (el: Element, value: string) =&gt; fireEvent.change(el, { target: { value } });
+const click = (name: string) =&gt; fireEvent.click(screen.getByRole(&quot;button&quot;, { name }));
+const empty = { data: [], refetch: vi.fn() };
+const appointment = {
+  id: &quot;a&quot;,
+  kind: &quot;service&quot;,
+  state: &quot;booked&quot;,
+  title: &quot;Sam Lee&quot;,
+  phone: &quot;+14155552671&quot;,
+  starts_at: new Date().toISOString(),
+  ends_at: new Date(Date.now() + 1800000).toISOString(),
+};
+function deferred&lt;T&gt;() {
+  let resolve!: (data: T) =&gt; void;
+  const promise = new Promise&lt;T&gt;((r) =&gt; {
+    resolve = r;
+  });
+  return { promise, resolve };
+}
+beforeEach(() =&gt; {
+  vi.stubGlobal(
+    &quot;ResizeObserver&quot;,
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+
+  mock.query.mockReturnValue(empty);
+  mock.rpc.mockReset().mockResolvedValue({ error: null });
+});
+it(&quot;clearing the promised pickup crashes the booking render&quot;, () =&gt; {
+  const { container } = render(&lt;Schedule /&gt;);
+  click(&quot;Book Appointment&quot;);
+  expect(() =&gt; input(container.querySelectorAll(&#x27;input[type=&quot;datetime-local&quot;]&#x27;)[1]!, &quot;&quot;)).toThrow(
+    RangeError,
+  );
+});
+it(&quot;clearing the arrival crashes the rescheduling render&quot;, () =&gt; {
+  mock.query.mockImplementation(({ queryKey: k }) =&gt;
+    k[1] === &quot;appointments&quot; ? { data: [appointment] } : empty,
+  );
+  const { container } = render(&lt;Schedule /&gt;);
+  click(&quot;Reschedule&quot;);
+  expect(() =&gt; input(container.querySelector(&#x27;input[type=&quot;datetime-local&quot;]&#x27;)!, &quot;&quot;)).toThrow(
+    RangeError,
+  );
+});
+it(&quot;booking a second visit retains the first visit&#x27;s note&quot;, async () =&gt; {
+  render(&lt;Schedule /&gt;);
+  click(&quot;Tomorrow&quot;);
+  click(&quot;Book Appointment&quot;);
+  input(screen.getByLabelText(&quot;Customer / Vehicle Name&quot;), &quot;Sam Lee&quot;);
+  input(screen.getByLabelText(&quot;Contact Phone&quot;), &quot;+14155552671&quot;);
+  input(screen.getByLabelText(&quot;Visit Note&quot;), &quot;Sam only&quot;);
+  click(&quot;Confirm Booking&quot;);
+  await screen.findByRole(&quot;button&quot;, { name: &quot;Book Appointment&quot; });
+  click(&quot;Book Appointment&quot;);
+  expect(screen.getByLabelText(&quot;Visit Note&quot;)).toHaveValue(&quot;Sam only&quot;);
+});
+it(&quot;a schedule rerender clears the open appointment check-in draft&quot;, () =&gt; {
+  mock.query.mockImplementation(({ queryKey: k }) =&gt;
+    k[1] === &quot;appointments&quot;
+      ? { data: [{ ...appointment, state: &quot;arrived&quot; }] }
+      : k[0] === &quot;customer-auto-match&quot; || k[1] === &quot;active-vehicle-order&quot;
+        ? { data: null }
+        : empty,
+  );
+  const { rerender } = render(&lt;Schedule /&gt;);
+  click(&quot;Check in&quot;);
+  input(document.getElementById(&quot;qa-make&quot;)!, &quot;Honda&quot;);
+  expect(document.getElementById(&quot;qa-make&quot;)).toHaveValue(&quot;Honda&quot;);
+  rerender(&lt;Schedule /&gt;);
+  expect(document.getElementById(&quot;qa-make&quot;)).toHaveValue(&quot;&quot;);
+});
+it(&quot;Retry after an invalid replacement shares the previously selected PDF&quot;, async () =&gt; {
+  mock.upload.mockResolvedValue({ ok: true });
+  render(&lt;DocumentsPanel order={order} /&gt;);
+  const el = screen.getByLabelText(&quot;Document file&quot;);
+  const content = &quot;%PDF-1.4\n%%EOF&quot;;
+  for (const file of [
+    new File([content], &quot;A.pdf&quot;, { type: &quot;application/pdf&quot; }),
+    new File([new Uint8Array(10485761)], &quot;B.pdf&quot;, { type: &quot;application/pdf&quot; }),
+  ])
+    fireEvent.change(el, { target: { files: [file] } });
+  click(&quot;Retry upload&quot;);
+  await waitFor(() =&gt;
+    expect(mock.upload).toHaveBeenCalledWith({
+      data: expect.objectContaining({ title: &quot;A&quot;, base64: btoa(content) }),
+    }),
+  );
+});
+it(&quot;an unpaid balance and enabled void appear while the payment query is still loading&quot;, () =&gt; {
+  mock.query.mockImplementation(({ queryKey: k }) =&gt;
+    k[1] === &quot;invoices&quot;
+      ? {
+          data: [
+            {
+              id: &quot;i&quot;,
+              lines: [],
+              state: &quot;issued&quot;,
+              currency: &quot;USD&quot;,
+              total_cents: 10000,
+              subtotal_cents: 10000,
+              tax_cents: 0,
+            },
+          ],
+        }
+      : { isPending: true },
+  );
+  render(&lt;BillingPanel order={order} /&gt;);
+  expect(screen.getByText(/Balance \$100.00/)).toBeVisible();
+  expect(screen.getByRole(&quot;button&quot;, { name: &quot;Void invoice&quot; })).toBeEnabled();
+});
+it(&quot;an inspection query error renders the unstarted state&quot;, () =&gt; {
+  mock.query.mockImplementation(({ queryKey: k }) =&gt;
+    k[0] === &quot;dvi&quot;
+      ? { isError: true, error: new Error(&quot;Offline&quot;) }
+      : {
+          ...empty,
+          data: k[0] === &quot;dvi-templates&quot; ? [{ id: &quot;t&quot;, title: &quot;Test&quot;, is_default: true }] : [],
+        },
+  );
+  render(&lt;InspectionPanel order={order} onPendingChange={vi.fn()} /&gt;);
+  expect(screen.getByText(&quot;No inspection started for this vehicle yet.&quot;)).toBeVisible();
+  expect(screen.getByRole(&quot;button&quot;, { name: &quot;Start inspection&quot; })).toBeEnabled();
+});
+const item = {
+  id: &quot;i&quot;,
+  dvi_id: &quot;d&quot;,
+  category: &quot;Brakes&quot;,
+  title: &quot;Pads&quot;,
+  condition: &quot;red&quot;,
+  estimated_cost: 50,
+  technician_notes: &quot;Old&quot;,
+  updated_at: &quot;2026-01-01T00:00:00Z&quot;,
+  dvi_media: [],
+  customer_approved: null,
+  created_at: &quot;2026-01-01T00:00:00Z&quot;,
+  shop_id: &quot;shop&quot;,
+};
+const props = {
+  item,
+  category: item.category,
+  title: item.title,
+  dviId: &quot;d&quot;,
+  shopId: &quot;shop&quot;,
+  onSaved: vi.fn(),
+  onPendingChange: vi.fn(),
+  locked: false,
+};
+it(&quot;load saved version leaves the old timestamp on the next edit&quot;, async () =&gt; {
+  mock.rpc.mockResolvedValue({ error: { message: &quot;STALE_VERSION&quot; } });
+  const { rerender } = render(&lt;InspectionItem {...props} /&gt;);
+  input(screen.getByPlaceholderText(&quot;Notes for the customer&quot;), &quot;Mine&quot;);
+  rerender(
+    &lt;InspectionItem
+      {...props}
+      item={{ ...item, updated_at: &quot;2026-01-02T00:00:00Z&quot;, technician_notes: &quot;Theirs&quot; }}
+    /&gt;,
+  );
+  click(&quot;Save changes&quot;);
+  await screen.findByText(&quot;Keep my edits after review&quot;);
+  click(&quot;Load saved version&quot;);
+  expect(screen.getByPlaceholderText(&quot;Notes for the customer&quot;)).toHaveValue(&quot;Theirs&quot;);
+  input(screen.getByPlaceholderText(&quot;Notes for the customer&quot;), &quot;After reload&quot;);
+  await act(async () =&gt; {
+    click(&quot;Save changes&quot;);
+  });
+  expect(mock.rpc).toHaveBeenLastCalledWith(
+    &quot;save_dvi_item&quot;,
+    expect.objectContaining({ p_notes: &quot;After reload&quot;, p_expected_updated_at: item.updated_at }),
+  );
+});
+it(&quot;a failed condition change is replaced with the old condition on retry&quot;, async () =&gt; {
+  mock.rpc.mockResolvedValue({ error: { message: &quot;Offline&quot; } });
+  render(&lt;InspectionItem {...props} /&gt;);
+  input(screen.getByPlaceholderText(&quot;Notes for the customer&quot;), &quot;New&quot;);
+  click(&quot;Soon&quot;);
+  await screen.findByText(&quot;Retry save&quot;);
+  await act(async () =&gt; {
+    click(&quot;Retry save&quot;);
+  });
+  expect(mock.rpc.mock.calls.map((call) =&gt; call[1].p_condition)).toEqual([&quot;yellow&quot;, &quot;red&quot;]);
+});
+it(&quot;chat success wipes the next message typed in flight&quot;, async () =&gt; {
+  const sent = deferred&lt;{ ok: boolean }&gt;();
+  mock.customer.mockReturnValue(sent.promise);
+  render(&lt;CustomerConversation token=&quot;test&quot; complete={true} /&gt;);
+  input(screen.getByRole(&quot;textbox&quot;), &quot;A&quot;);
+  click(&quot;Send Note&quot;);
+  input(screen.getByRole(&quot;textbox&quot;), &quot;B&quot;);
+  await act(async () =&gt; {
+    sent.resolve({ ok: true });
+  });
+  expect(screen.getByRole(&quot;textbox&quot;)).toHaveValue(&quot;&quot;);
+});
+it(&quot;the customer can reverse a decision while the opposite decision is being submitted&quot;, async () =&gt; {
+  const sent = deferred&lt;{ ok: boolean }&gt;();
+  const onAuthorize = vi.fn(() =&gt; sent.promise);
+  render(
+    &lt;CustomerServicePage
+      data={serviceRecord}
+      refreshing={false}
+      refreshError={false}
+      onRefresh={vi.fn()}
+      onAuthorize={onAuthorize}
+    /&gt;,
+  );
+  input(screen.getByLabelText(&quot;Type your full name to sign electronically&quot;), &quot;Asha Kumar&quot;);
+  fireEvent.click(screen.getByRole(&quot;checkbox&quot;));
+  click(&quot;Approve Front brakes&quot;);
+  click(&quot;Decline Rear tire&quot;);
+  click(&quot;Confirm &amp; Authorize Selected Work&quot;);
+  click(&quot;Decline Front brakes&quot;);
+  expect(screen.getByRole(&quot;button&quot;, { name: &quot;Decline Front brakes&quot; })).toHaveAttribute(
+    &quot;aria-pressed&quot;,
+    &quot;true&quot;,
+  );
+  expect(onAuthorize).toHaveBeenCalledWith(
+    expect.objectContaining({
+      decisions: expect.arrayContaining([{ itemId: serviceRecord.items[0]!.id, approved: true }]),
+    }),
+  );
+  await act(async () =&gt; {
+    sent.resolve({ ok: true });
+  });
+});
+
+it(&quot;switching from ready to appointment submits a hidden signoff&quot;, async () =&gt; {
+  const statuses = [
+    { id: &quot;appt&quot;, label: &quot;Appointment Booked&quot;, step_order: 1, status_code: &quot;APPT&quot; },
+    { id: &quot;intake&quot;, label: &quot;Intake&quot;, step_order: 2, status_code: &quot;CHECKED_IN&quot; },
+    {
+      id: &quot;ready&quot;,
+      label: &quot;Vehicle Ready&quot;,
+      step_order: 7,
+      status_code: &quot;COMPLETED_READY&quot;,
+      is_terminal: true,
+      requires_qc_signoff: true,
+    },
+  ];
+  mock.query.mockImplementation(({ queryKey: k }) =&gt;
+    k[0] === &quot;statuses&quot; ? { data: statuses } : empty,
+  );
+  mock.transition.mockResolvedValue({ ok: true });
+  render(
+    &lt;TransitionDialog
+      order={{ ...order, current_status_id: &quot;intake&quot;, qc_status: &quot;pending&quot; }}
+      onClose={vi.fn()}
+    /&gt;,
+  );
+  fireEvent.click(screen.getByRole(&quot;checkbox&quot;));
+  click(&quot;Appointment Booked&quot;);
+  expect(screen.queryByRole(&quot;checkbox&quot;)).toBeNull();
+  await act(async () =&gt; {
+    click(&quot;Move to Appointment Booked&quot;);
+  });
+  expect(mock.transition).toHaveBeenCalledWith({
+    data: expect.objectContaining({ statusId: &quot;appt&quot;, qcSignoff: true }),
+  });
+});
+it(&quot;a completed record simultaneously offers approval and says work is complete&quot;, () =&gt; {
+  render(
+    &lt;CustomerServicePage
+      data={{
+        ...serviceRecord,
+        isComplete: true,
+        statusCode: &quot;COMPLETED_READY&quot;,
+        status: &quot;Vehicle Ready&quot;,
+      }}
+      refreshing={false}
+      refreshError={false}
+      onRefresh={vi.fn()}
+      onAuthorize={vi.fn()}
+    /&gt;,
+  );
+  expect(screen.getByText(/All work is completed/)).toBeVisible();
+  expect(screen.getByRole(&quot;button&quot;, { name: &quot;Approve Front brakes&quot; })).toBeEnabled();
+});
+it(&quot;staff estimate counts a priced Good item which the portal excludes&quot;, async () =&gt; {
+  const data = {
+    dvi: { id: &quot;d&quot;, version: 1 },
+    template: { title: &quot;Test&quot;, categories: [] },
+    items: [{ ...item, condition: &quot;green&quot; }],
+  };
+  mock.query.mockImplementation(({ queryKey: k }) =&gt; (k[0] === &quot;dvi&quot; ? { data } : { ...empty }));
+  render(&lt;InspectionPanel order={order} onPendingChange={vi.fn()} /&gt;);
+  await act(async () =&gt; {});
+  expect(screen.getByText(/estimate \$50.00/)).toBeVisible();
+});
+it(&quot;cancel during a pending appointment check-in still navigates on success&quot;, async () =&gt; {
+  mock.query.mockImplementation(({ queryKey: k }) =&gt;
+    k[1] === &quot;appointments&quot;
+      ? { data: [{ ...appointment, state: &quot;arrived&quot; }] }
+      : k[0] === &quot;customer-auto-match&quot; || k[1] === &quot;active-vehicle-order&quot;
+        ? { data: null }
+        : empty,
+  );
+  const sent = deferred&lt;{ ok: boolean; data: { orderId: string } }&gt;();
+  mock.checkin.mockReturnValue(sent.promise);
+  render(&lt;Schedule /&gt;);
+  click(&quot;Check in&quot;);
+  for (const [key, value] of Object.entries({ make: &quot;Honda&quot;, model: &quot;Civic&quot;, year: &quot;2020&quot; }))
+    input(document.getElementById(&quot;qa-&quot; + key)!, value);
+  click(&quot;Check in&quot;);
+  expect(mock.checkin).toHaveBeenCalled();
+  click(&quot;Cancel&quot;);
+  expect(screen.queryByRole(&quot;dialog&quot;)).toBeNull();
+  await act(async () =&gt; {
+    sent.resolve({ ok: true, data: { orderId: &quot;ro&quot; } });
+  });
+  expect(mock.navigate).toHaveBeenCalledWith({ to: &quot;/ro/$orderId&quot;, params: { orderId: &quot;ro&quot; } });
+});
+it(&quot;a delayed approval response for the previous version marks the new version submitted&quot;, async () =&gt; {
+  const sent = deferred&lt;{ ok: boolean }&gt;();
+  const options = {
+    data: serviceRecord,
+    refreshing: false,
+    refreshError: false,
+    onRefresh: vi.fn(),
+    onAuthorize: () =&gt; sent.promise,
+  };
+  const { rerender } = render(&lt;CustomerServicePage {...options} /&gt;);
+  input(screen.getByLabelText(&quot;Type your full name to sign electronically&quot;), &quot;Asha Kumar&quot;);
+  fireEvent.click(screen.getByRole(&quot;checkbox&quot;));
+  click(&quot;Approve Front brakes&quot;);
+  click(&quot;Decline Rear tire&quot;);
+  click(&quot;Confirm &amp; Authorize Selected Work&quot;);
+  rerender(
+    &lt;CustomerServicePage
+      {...options}
+      data={{ ...serviceRecord, version: 2, inspectionId: &quot;new&quot; }}
+    /&gt;,
+  );
+  await act(async () =&gt; {
+    sent.resolve({ ok: true });
+  });
+  expect(screen.getByText(&quot;Your decisions are recorded&quot;)).toBeVisible();
+  expect(screen.queryByRole(&quot;button&quot;, { name: &quot;Approve Front brakes&quot; })).toBeNull();
+});
+</pre></details><details id="database.sql"><summary>database.sql</summary><pre>-- Diagnostic assertions for e1d237e. PASS means the named defect was observed.
+-- Run only with the disposable scripts/test-database.sh fixture.
+\set ON_ERROR_STOP on
+BEGIN;
+CREATE FUNCTION pg_temp.assert_true(ok boolean,label text) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN IF ok IS DISTINCT FROM true THEN RAISE EXCEPTION &#x27;FAIL: %&#x27;,label; END IF; RAISE NOTICE &#x27;PASS: %&#x27;,label; END $$;
+CREATE FUNCTION pg_temp.reject(query text,label text,expected text) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN BEGIN EXECUTE query; EXCEPTION WHEN OTHERS THEN IF SQLERRM IS DISTINCT FROM expected THEN RAISE; END IF; RAISE NOTICE &#x27;PASS: % (%: %)&#x27;,label,SQLSTATE,SQLERRM; RETURN; END; RAISE EXCEPTION &#x27;FAIL: % (call succeeded)&#x27;,label; END $$;
+INSERT INTO auth.users(id,email,raw_user_meta_data) VALUES
+(&#x27;10000000-0000-4000-8000-000000000001&#x27;,&#x27;ops-a@example.invalid&#x27;,&#x27;{&quot;shop_name&quot;:&quot;Ops A&quot;}&#x27;),
+(&#x27;20000000-0000-4000-8000-000000000002&#x27;,&#x27;ops-b@example.invalid&#x27;,&#x27;{&quot;shop_name&quot;:&quot;Ops B&quot;}&#x27;),
+(&#x27;30000000-0000-4000-8000-000000000003&#x27;,&#x27;customer@example.invalid&#x27;,&#x27;{&quot;account_kind&quot;:&quot;customer&quot;}&#x27;);
+SELECT pg_temp.assert_true(NOT EXISTS(SELECT 1 FROM profiles WHERE id=&#x27;30000000-0000-4000-8000-000000000003&#x27;),&#x27;customer signup creates no staff/shop membership&#x27;);
+SET request.jwt.claim.sub=&#x27;10000000-0000-4000-8000-000000000001&#x27;;
+SET ROLE authenticated;
+SELECT current_shop_id() AS shop \gset
+UPDATE shops SET country_code=&#x27;US&#x27;,currency_code=&#x27;USD&#x27;,locale=&#x27;en-US&#x27;,distance_unit=&#x27;mi&#x27; WHERE id=:&#x27;shop&#x27;;
+SELECT quick_add_order(&#x27;{&quot;customer&quot;:{&quot;firstName&quot;:&quot;Ops&quot;,&quot;lastName&quot;:&quot;Customer&quot;,&quot;phoneMobile&quot;:&quot;+14155552671&quot;,&quot;email&quot;:&quot;customer@example.invalid&quot;},&quot;vehicle&quot;:{&quot;year&quot;:2021,&quot;make&quot;:&quot;Toyota&quot;,&quot;model&quot;:&quot;Camry&quot;}}&#x27;) AS ro \gset
+RESET ROLE;
+UPDATE repair_orders SET status_updated_at=now()-interval &#x27;1 hour&#x27; WHERE id=:&#x27;ro&#x27;;
+SET ROLE authenticated;
+SELECT id AS inspection FROM status_pipelines WHERE status_code=&#x27;DVI_INSPECTION&#x27; \gset
+SELECT id AS ready FROM status_pipelines WHERE status_code=&#x27;COMPLETED_READY&#x27; \gset
+SELECT id AS intake FROM status_pipelines WHERE status_code=&#x27;CHECKED_IN&#x27; \gset
+SELECT id AS appt FROM status_pipelines WHERE status_code=&#x27;APPT&#x27; \gset
+SELECT id AS bay FROM bays LIMIT 1 \gset
+SELECT pg_temp.reject(format(&#x27;SELECT transition_order(%L,%L)&#x27;,:&#x27;ro&#x27;,:&#x27;inspection&#x27;),&#x27;AUDIT default shop blocks inspection entry&#x27;,&#x27;DVI_REQUIRED&#x27;);
+SAVEPOINT hidden_qc;
+SELECT transition_order(:&#x27;ro&#x27;,:&#x27;appt&#x27;,p_qc_signoff=&gt;true);
+SELECT pg_temp.assert_true((SELECT qc_status=&#x27;passed&#x27; FROM repair_orders WHERE id=:&#x27;ro&#x27;),&#x27;AUDIT hidden QC passes on appointment move&#x27;);
+ROLLBACK TO hidden_qc;
+SELECT dvi_start(:&#x27;ro&#x27;,NULL) AS dvi \gset
+SELECT save_dvi_item(:&#x27;dvi&#x27;,&#x27;Brakes&#x27;,&#x27;Front pads&#x27;,&#x27;red&#x27;,&#x27;Replace&#x27;,100) AS item \gset
+SELECT operations_action(&#x27;submit_inspection&#x27;,:&#x27;ro&#x27;);
+SELECT operations_action(&#x27;review_inspection&#x27;,:&#x27;ro&#x27;);
+SELECT dvi_send(:&#x27;dvi&#x27;)-&gt;&gt;&#x27;token&#x27; AS token \gset
+SAVEPOINT closed;
+SELECT assign_bay(:&#x27;ro&#x27;,:&#x27;bay&#x27;);
+SELECT transition_order(:&#x27;ro&#x27;,:&#x27;ready&#x27;,p_qc_signoff=&gt;true);
+SET ROLE service_role;
+SELECT portal_collection(:&#x27;token&#x27;)-&gt;&#x27;slots&#x27;-&gt;&gt;0 AS slot \gset
+SAVEPOINT approval;
+SELECT authorize_estimate(:&#x27;token&#x27;,:&#x27;dvi&#x27;,jsonb_build_array(jsonb_build_object(&#x27;itemId&#x27;,:&#x27;item&#x27;,&#x27;approved&#x27;,true)),&#x27;typed:Ops Customer&#x27;,&#x27;&#x27;,&#x27;&#x27;,&#x27;I authorize the shop to perform the work I approved above at the estimated prices, and I understand that additional work requires my further approval.&#x27;);
+SET ROLE authenticated;
+SELECT pg_temp.assert_true((SELECT qc_status=&#x27;pending&#x27; AND current_status_id=:&#x27;ready&#x27; FROM repair_orders WHERE id=:&#x27;ro&#x27;)
+  AND EXISTS(SELECT 1 FROM work_tasks WHERE repair_order_id=:&#x27;ro&#x27; AND state=&#x27;pending&#x27;),&#x27;AUDIT closed order acquired new task and pending QC&#x27;);
+ROLLBACK TO approval;
+SET ROLE authenticated;
+SELECT quick_add_order(&#x27;{&quot;customer&quot;:{&quot;firstName&quot;:&quot;Other&quot;,&quot;lastName&quot;:&quot;Person&quot;,&quot;phoneMobile&quot;:&quot;+14155552672&quot;},&quot;vehicle&quot;:{&quot;year&quot;:2022,&quot;make&quot;:&quot;Honda&quot;,&quot;model&quot;:&quot;Civic&quot;}}&#x27;) AS second_order \gset
+SELECT assign_bay(:&#x27;second_order&#x27;,:&#x27;bay&#x27;);
+RESET ROLE;
+UPDATE repair_orders SET status_updated_at=now()-interval &#x27;1 hour&#x27; WHERE id=:&#x27;ro&#x27;;
+SET ROLE authenticated;
+SELECT transition_order(:&#x27;ro&#x27;,:&#x27;intake&#x27;);
+SELECT pg_temp.assert_true((SELECT count(*)=2 FROM repair_orders WHERE bay_id=:&#x27;bay&#x27; AND current_status_id=:&#x27;intake&#x27;),&#x27;AUDIT two active orders share one bay&#x27;);
+SET ROLE service_role;
+SELECT pg_temp.assert_true(portal_collection(:&#x27;token&#x27;,:&#x27;slot&#x27;)-&gt;&gt;&#x27;booking&#x27; IS NULL,&#x27;AUDIT pickup write returns normally without booking&#x27;);
+ROLLBACK TO closed;
+
+SAVEPOINT billing;
+UPDATE shops SET currency_code=&#x27;INR&#x27; WHERE id=:&#x27;shop&#x27;;
+SELECT operations_action(&#x27;invoice&#x27;,:&#x27;ro&#x27;,&#x27;{&quot;number&quot;:&quot;OPS-001&quot;,&quot;lines&quot;:[{&quot;description&quot;:&quot;Brake pads&quot;,&quot;quantity&quot;:2,&quot;unitCents&quot;:5000}],&quot;taxCents&quot;:1000,&quot;note&quot;:&quot;Agreed repair scope&quot;}&#x27;);
+SELECT id AS invoice FROM invoices WHERE repair_order_id=:&#x27;ro&#x27; \gset
+SELECT pg_temp.assert_true((SELECT currency=&#x27;USD&#x27; FROM invoices WHERE id=:&#x27;invoice&#x27;),&#x27;AUDIT shop INR but issued USD&#x27;);
+ROLLBACK TO billing;
+SAVEPOINT archived;
+SELECT archive_order(:&#x27;ro&#x27;);
+SELECT operations_action(&#x27;invoice&#x27;,:&#x27;ro&#x27;,&#x27;{&quot;number&quot;:&quot;OPS-001&quot;,&quot;lines&quot;:[{&quot;description&quot;:&quot;Brake pads&quot;,&quot;quantity&quot;:2,&quot;unitCents&quot;:5000}],&quot;taxCents&quot;:1000,&quot;note&quot;:&quot;Agreed repair scope&quot;}&#x27;);
+SELECT id AS invoice FROM invoices WHERE repair_order_id=:&#x27;ro&#x27; \gset
+SELECT pg_temp.reject(format(&#x27;SELECT operations_action(&#x27;&#x27;invoice_void&#x27;&#x27;,%L,jsonb_build_object(&#x27;&#x27;invoiceId&#x27;&#x27;,%L))&#x27;,:&#x27;ro&#x27;,:&#x27;invoice&#x27;),&#x27;AUDIT archived invoice cannot be voided&#x27;,&#x27;ORDER_ARCHIVED&#x27;);
+ROLLBACK TO archived;
+
+SET ROLE service_role;
+SELECT authorize_estimate(:&#x27;token&#x27;,:&#x27;dvi&#x27;,jsonb_build_array(jsonb_build_object(&#x27;itemId&#x27;,:&#x27;item&#x27;,&#x27;approved&#x27;,true)),&#x27;typed:Ops Customer&#x27;,&#x27;&#x27;,&#x27;&#x27;,&#x27;I authorize the shop to perform the work I approved above at the estimated prices, and I understand that additional work requires my further approval.&#x27;);
+SET ROLE authenticated;
+SELECT acknowledge_approval(:&#x27;dvi&#x27;);
+SELECT id AS task FROM work_tasks WHERE repair_order_id=:&#x27;ro&#x27; \gset
+SAVEPOINT labor;
+INSERT INTO staff_invites(shop_id,email,role,first_name,last_name) VALUES(:&#x27;shop&#x27;,&#x27;ops-tech@example.invalid&#x27;,&#x27;technician&#x27;,&#x27;Test&#x27;,&#x27;Technician&#x27;);
+RESET ROLE;
+INSERT INTO auth.users(id,email) VALUES(&#x27;40000000-0000-4000-8000-000000000004&#x27;,&#x27;ops-tech@example.invalid&#x27;);
+SET ROLE authenticated;
+SELECT assign_technician(:&#x27;ro&#x27;,&#x27;40000000-0000-4000-8000-000000000004&#x27;);
+SET request.jwt.claim.sub=&#x27;40000000-0000-4000-8000-000000000004&#x27;;
+SELECT operations_action(&#x27;clock_start&#x27;,:&#x27;ro&#x27;);
+SET request.jwt.claim.sub=&#x27;10000000-0000-4000-8000-000000000001&#x27;;
+SELECT assign_technician(:&#x27;ro&#x27;,NULL);
+SET request.jwt.claim.sub=&#x27;40000000-0000-4000-8000-000000000004&#x27;;
+SELECT pg_temp.reject(format(&#x27;SELECT operations_action(&#x27;&#x27;clock_stop&#x27;&#x27;,%L)&#x27;,:&#x27;ro&#x27;),&#x27;AUDIT reassigned technician cannot stop clock&#x27;,&#x27;FORBIDDEN&#x27;);
+ROLLBACK TO labor;
+SELECT dvi_revise(:&#x27;dvi&#x27;,&#x27;No repairs needed&#x27;) AS v2 \gset
+SAVEPOINT excessive;
+SELECT save_dvi_item(:&#x27;v2&#x27;,&#x27;Additional findings&#x27;,&#x27;Finding &#x27;||n,&#x27;yellow&#x27;,&#x27;&#x27;,0) FROM generate_series(1,200) n;
+SELECT operations_action(&#x27;submit_inspection&#x27;,:&#x27;ro&#x27;);
+SELECT operations_action(&#x27;review_inspection&#x27;,:&#x27;ro&#x27;);
+SELECT dvi_send(:&#x27;v2&#x27;)-&gt;&gt;&#x27;token&#x27; AS big_link \gset
+SELECT pg_temp.assert_true((SELECT count(*)=201 FROM dvi_items WHERE dvi_id=:&#x27;v2&#x27; AND condition&lt;&gt;&#x27;green&#x27;),&#x27;AUDIT published 201 recommendations&#x27;);
+ROLLBACK TO excessive;
+SELECT save_dvi_item(dvi_id,category,title,&#x27;green&#x27;,&#x27;All clear&#x27;,0,id,updated_at) FROM dvi_items WHERE dvi_id=:&#x27;v2&#x27;;
+SELECT operations_action(&#x27;submit_inspection&#x27;,:&#x27;ro&#x27;);
+SELECT operations_action(&#x27;review_inspection&#x27;,:&#x27;ro&#x27;);
+SELECT dvi_send(:&#x27;v2&#x27;)-&gt;&gt;&#x27;token&#x27; AS link2 \gset
+SELECT pg_temp.reject(format(&#x27;SELECT operations_action(&#x27;&#x27;task&#x27;&#x27;,%L,jsonb_build_object(&#x27;&#x27;id&#x27;&#x27;,%L,&#x27;&#x27;state&#x27;&#x27;,&#x27;&#x27;done&#x27;&#x27;))&#x27;,:&#x27;ro&#x27;,:&#x27;task&#x27;),&#x27;AUDIT all-green revision strands v1 task&#x27;,&#x27;WORK_NOT_AUTHORIZED&#x27;);
+SELECT pg_temp.reject(format(&#x27;SELECT transition_order(%L,%L,p_qc_signoff=&gt;true)&#x27;,:&#x27;ro&#x27;,:&#x27;ready&#x27;),&#x27;AUDIT stranded v1 task blocks QC&#x27;,&#x27;WORK_INCOMPLETE&#x27;);
+ROLLBACK;
+</pre></details></main><script>function reveal(){const item=document.getElementById(location.hash.slice(1));if(item?.tagName==='DETAILS')item.open=true}addEventListener('hashchange',reveal);reveal()</script></body></html>

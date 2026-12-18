@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { operationsQuery, localInput, type Row } from "@/lib/operations";
@@ -74,8 +74,12 @@ const QUICK_PROMISED_PRESETS = [
   { label: "Next Week", type: "nextweek" as const },
 ];
 
+function iso(ms: number) {
+  return Number.isFinite(new Date(ms).getTime()) ? new Date(ms).toISOString() : null;
+}
 function Schedule() {
   const [checkIn, setCheckIn] = useState<Row<"appointments"> | null>(null);
+  const initialCheckIn = useMemo(() => (checkIn ? appointmentCheckIn(checkIn) : null), [checkIn]);
   const { me, can } = useAuth();
   const appointments = useQuery(operationsQuery("appointments", me?.shop?.id));
   const orders = useQuery(boardQuery);
@@ -91,10 +95,25 @@ function Schedule() {
   const [bayId, setBay] = useState("");
   const [note, setNote] = useState("");
   const [showBooking, setShowBooking] = useState(false);
-  const [selectedCustomer, setSelectedCustomer] = useState<{ id: string; name: string } | null>(
-    null,
-  );
+  const [selectedCustomer, setSelectedCustomer] = useState<{
+    id: string;
+    name: string;
+    vehicleId?: string;
+  } | null>(null);
 
+  function resetBooking() {
+    setShowBooking(false);
+    setTitle("");
+    setPhone("");
+    setSelectedCustomer(null);
+    setOrder("");
+    setNote("");
+    setKind("service");
+    setBay("");
+    setStarts("");
+    setEnds("");
+    setDebouncedSearch("");
+  }
   const searchTerm =
     title.trim().length >= 2 ? title.trim() : phone.trim().length >= 3 ? phone.trim() : "";
   const [debouncedSearch, setDebouncedSearch] = useState(searchTerm);
@@ -113,6 +132,7 @@ function Schedule() {
 
       type Suggestion = {
         customerId: string;
+        vehicleId?: string;
         customerName: string;
         phone: string;
         vehicleText: string;
@@ -147,6 +167,7 @@ function Schedule() {
               customerName: `${c.first_name} ${c.last_name}`.trim(),
               phone: c.phone_mobile,
               vehicleText: vText,
+              vehicleId: item.id,
               label: `${c.first_name} ${c.last_name} · ${vText}`,
             });
           }
@@ -254,7 +275,7 @@ function Schedule() {
   const durationMs = eTime - sTime;
 
   const isPast = !isNaN(sTime) && sTime <= Date.now();
-  const isInvalidRange = !isNaN(durationMs) && durationMs <= 0;
+  const isInvalidRange = !Number.isFinite(durationMs) || durationMs <= 0;
 
   const isBookingValid =
     Boolean(title.trim()) &&
@@ -421,11 +442,13 @@ function Schedule() {
                       key={s.customerId}
                       type="button"
                       onClick={() => {
-                        setTitle(
-                          s.vehicleText ? `${s.customerName} (${s.vehicleText})` : s.customerName,
-                        );
+                        setTitle(s.customerName);
                         setPhone(s.phone);
-                        setSelectedCustomer({ id: s.customerId, name: s.customerName });
+                        setSelectedCustomer({
+                          id: s.customerId,
+                          name: s.customerName,
+                          vehicleId: s.vehicleId,
+                        });
                       }}
                       className="w-full text-left rounded-lg p-2 text-xs hover:bg-primary/10 hover:text-primary transition-colors flex items-center justify-between gap-2 border border-border/30 bg-surface/50"
                     >
@@ -574,7 +597,7 @@ function Schedule() {
             <Button
               variant="secondary"
               size="sm"
-              onClick={() => setShowBooking(false)}
+              onClick={resetBooking}
               className="rounded-xl text-xs"
             >
               Cancel
@@ -584,19 +607,19 @@ function Schedule() {
               orderId={orderId || null}
               data={{
                 title,
+                customerId: selectedCustomer?.id,
+                vehicleId: selectedCustomer?.vehicleId,
                 phone,
                 kind,
-                startsAt: starts ? new Date(starts).toISOString() : null,
-                endsAt: new Date(kind === "service" ? sTime + 30 * 60_000 : eTime).toISOString(),
-                promisedPickupAt: kind === "service" ? new Date(eTime).toISOString() : null,
+                startsAt: iso(sTime),
+                endsAt: iso(kind === "service" ? sTime + 30 * 60_000 : eTime),
+                promisedPickupAt: kind === "service" ? iso(eTime) : null,
                 bayId,
                 note,
               }}
               disabled={!isBookingValid}
               onDone={() => {
-                setTitle("");
-                setPhone("");
-                setShowBooking(false);
+                resetBooking();
                 if (starts) setDay(starts.slice(0, 10));
               }}
             >
@@ -640,11 +663,7 @@ function Schedule() {
         </div>
       )}
       {checkIn && (
-        <QuickAddDialog
-          open
-          initialData={appointmentCheckIn(checkIn)}
-          onClose={() => setCheckIn(null)}
-        />
+        <QuickAddDialog open initialData={initialCheckIn} onClose={() => setCheckIn(null)} />
       )}
     </div>
   );
@@ -704,7 +723,7 @@ function AppointmentCard({
   const eTime = ends ? new Date(ends).getTime() : NaN;
   const durationMs = eTime - sTime;
 
-  const isInvalidRange = !isNaN(durationMs) && durationMs <= 0;
+  const isInvalidRange = !Number.isFinite(durationMs) || durationMs <= 0;
   const isPast = !isNaN(sTime) && sTime <= Date.now();
 
   const isRescheduleValid =
@@ -897,9 +916,9 @@ function AppointmentCard({
                 phone: a.phone,
                 kind: a.kind,
                 bayId: a.bay_id,
-                startsAt: starts ? new Date(starts).toISOString() : null,
-                endsAt: new Date(a.kind === "service" ? sTime + 30 * 60_000 : eTime).toISOString(),
-                promisedPickupAt: a.kind === "service" ? new Date(eTime).toISOString() : null,
+                startsAt: iso(sTime),
+                endsAt: iso(a.kind === "service" ? sTime + 30 * 60_000 : eTime),
+                promisedPickupAt: a.kind === "service" ? iso(eTime) : null,
               }}
               disabled={!isRescheduleValid}
               onDone={() => setReschedule(false)}

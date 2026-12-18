@@ -76,12 +76,12 @@ Deno.serve(async (request: Request) => {
         await customerWorkflow(
           data,
           (name, args) => admin.rpc(name, args),
-          (token) =>
+          (token, read) =>
             rateLimit({
-              bucket: "portal_workflow",
+              bucket: read ? "portal_workflow_read" : "portal_workflow",
               subject: token,
               windowSeconds: 3600,
-              maxRequests: 60,
+              maxRequests: read ? 240 : 60,
             }),
         ),
       );

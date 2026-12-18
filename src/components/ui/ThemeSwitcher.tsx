@@ -1,7 +1,13 @@
 import { useState } from "react";
 import { Check, Moon, Palette, Sun } from "lucide-react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { THEMES, ThemeId, useTheme } from "@/lib/theme";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { THEMES, ThemeId, useTheme } from "@/lib/theme-context";
 import { cn } from "@/lib/utils";
 
 export function ThemeSwitcher({

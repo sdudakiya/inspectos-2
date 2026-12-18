@@ -133,7 +133,10 @@ function Reports() {
 
       {/* ── Error Banner ── */}
       {report.isError && (
-        <div role="alert" className="flex items-center justify-between gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 p-3.5 text-xs text-destructive">
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 p-3.5 text-xs text-destructive"
+        >
           <span>Performance metrics could not be loaded.</span>
           <Button size="sm" variant="secondary" onClick={() => void report.refetch()}>
             <RefreshCw className="mr-1 h-3 w-3" /> Retry
@@ -251,11 +254,15 @@ function Reports() {
                       const percent = Math.min(Math.round((w.laborHours / maxHours) * 100), 100);
 
                       return (
-                        <div key={w.id} className="space-y-1.5 rounded-xl border border-border/30 bg-card/40 p-3">
+                        <div
+                          key={w.id}
+                          className="space-y-1.5 rounded-xl border border-border/30 bg-card/40 p-3"
+                        >
                           <div className="flex items-center justify-between text-xs">
                             <span className="font-semibold text-foreground">{w.name}</span>
                             <span className="text-muted-foreground font-mono">
-                              {w.orders} vehicles · <strong className="text-foreground">{w.laborHours} hrs</strong>
+                              {w.orders} vehicles ·{" "}
+                              <strong className="text-foreground">{w.laborHours} hrs</strong>
                             </span>
                           </div>
                           <div className="h-2 w-full rounded-full bg-muted/60 overflow-hidden">
@@ -273,7 +280,9 @@ function Reports() {
 
               {/* Explanatory notes */}
               <div className="rounded-xl border border-border/30 bg-card/20 p-3.5 text-[11px] text-muted-foreground leading-relaxed">
-                Estimate response rate accounts for all published estimates with customer approval or decline. Cycle time is derived from completed repair orders during this timeframe. Labor represents accumulated technician clock intervals.
+                Estimate response rate accounts for all published estimates with customer approval
+                or decline. Cycle time is derived from completed repair orders during this
+                timeframe. Labor represents accumulated technician clock intervals.
               </div>
             </div>
           );

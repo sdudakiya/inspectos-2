@@ -8,6 +8,7 @@ type Common = {
   shopId: string;
   title: string;
   createdAt: string;
+  revision?: string;
   error?: string;
 };
 export type OfflineJob = Common &
@@ -50,11 +51,25 @@ export async function pendingInspections(userId: string, shopId: string) {
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 export async function queueInspection(job: OfflineJob) {
-  await transaction("readwrite", (store) => store.put(job));
+  await transaction("readwrite", (store) => store.put({ ...job, revision: crypto.randomUUID() }));
   window.dispatchEvent(new Event("inspection-outbox"));
 }
 export async function discardInspection(id: string) {
   await transaction("readwrite", (store) => store.delete(id));
+  window.dispatchEvent(new Event("inspection-outbox"));
+}
+// Compare and mutate in the same transaction so a later edit survives the network wait.
+async function settleJob(job: OfflineJob, error?: string) {
+  await transaction("readwrite", (store) => {
+    const read = store.get(job.id);
+    read.addEventListener("success", () => {
+      const current: OfflineJob | undefined = read.result;
+      if (!current || current.revision !== job.revision) return;
+      if (error === undefined) store.delete(job.id);
+      else store.put({ ...current, error });
+    });
+    return read;
+  });
   window.dispatchEvent(new Event("inspection-outbox"));
 }
 async function uploadQueuedPhoto(job: Extract<OfflineJob, { kind: "photo" }>) {
@@ -123,7 +138,7 @@ export async function syncInspections(userId: string, shopId: string) {
             (current.technician_notes ?? "") === (job.args.p_notes ?? "") &&
             current.estimated_cost === job.args.p_cost
           ) {
-            await discardInspection(job.id);
+            await settleJob(job);
             saved++;
             continue;
           }
@@ -131,10 +146,10 @@ export async function syncInspections(userId: string, shopId: string) {
         const { error } = await supabase.rpc("save_dvi_item", job.args);
         if (error) throw error;
       } else await uploadQueuedPhoto(job);
-      await discardInspection(job.id);
+      await settleJob(job);
       saved++;
     } catch (error) {
-      await queueInspection({ ...job, error: parseAppError(error).message });
+      await settleJob(job, parseAppError(error).message);
     }
   }
   return saved;

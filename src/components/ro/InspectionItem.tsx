@@ -58,6 +58,7 @@ export function InspectionItem({
   onPendingChange: (key: string, pending: boolean) => void;
 }) {
   const { me } = useAuth();
+  const [draftCondition, setDraftCondition] = useState<Condition>();
   const [notes, setNotes] = useState(item?.technician_notes ?? "");
   const [cost, setCost] = useState(item?.estimated_cost != null ? String(item.estimated_cost) : "");
   const [saveState, setSaveState] = useState<"saved" | "saving" | "error" | "conflict">("saved");
@@ -77,6 +78,7 @@ export function InspectionItem({
   useEffect(() => {
     if (dirtyRef.current) return;
     editVersion.current = item?.updated_at;
+    setDraftCondition(undefined);
     setNotes(item?.technician_notes ?? "");
     setCost(item?.estimated_cost != null ? String(item.estimated_cost) : "");
   }, [item?.id, item?.technician_notes, item?.estimated_cost, item?.updated_at]);
@@ -124,10 +126,17 @@ export function InspectionItem({
   }, [item?.dvi_media]);
 
   async function save(patch: { condition?: Condition }, forceOffline = false) {
-    const condition = patch.condition ?? (item?.condition as Condition | undefined);
+    const condition =
+      patch.condition ?? draftCondition ?? (item?.condition as Condition | undefined);
     if (!condition) return toast.message("Pick a condition first");
     if (cost && (!/^\d+(\.\d{1,2})?$/.test(cost) || Number(cost) > 99999999.99))
       return toast.error("Enter a valid non-negative price with up to two decimal places");
+    if (patch.condition) {
+      setDraftCondition(condition);
+      setDirty(true);
+      dirtyRef.current = true;
+      if (condition === "green") setCost("");
+    }
     if (!navigator.onLine || forceOffline) {
       if (!me?.userId) return toast.error("Sign in before queuing edits");
       try {
@@ -145,7 +154,7 @@ export function InspectionItem({
             p_title: title,
             p_condition: condition,
             p_notes: notes,
-            p_cost: cost ? Number(cost) : (null as unknown as number),
+            p_cost: condition !== "green" && cost ? Number(cost) : (null as unknown as number),
             p_expected_updated_at: editVersion.current,
           },
         });
@@ -165,7 +174,7 @@ export function InspectionItem({
       p_title: title,
       p_condition: condition,
       p_notes: notes,
-      p_cost: cost ? Number(cost) : (null as unknown as number),
+      p_cost: condition !== "green" && cost ? Number(cost) : (null as unknown as number),
       p_expected_updated_at: editVersion.current,
     });
     if (error) {
@@ -276,7 +285,7 @@ export function InspectionItem({
     }
   }
 
-  const cond = item?.condition as Condition | undefined;
+  const cond = draftCondition ?? (item?.condition as Condition | undefined);
   return (
     <div
       className={cn(
@@ -291,7 +300,7 @@ export function InspectionItem({
           {(Object.keys(COND) as Condition[]).map((c) => (
             <button
               key={c}
-              disabled={locked || saveState === "saving"}
+              disabled={locked || saveState === "saving" || saveState === "conflict"}
               onClick={() => save({ condition: c })}
               className={cn(
                 "rounded px-2.5 py-1 text-xs font-semibold transition-opacity",
@@ -320,8 +329,8 @@ export function InspectionItem({
           <Input
             inputMode="decimal"
             placeholder="Estimated price"
-            value={cost}
-            disabled={locked || saveState === "saving"}
+            value={cond === "green" ? "" : cost}
+            disabled={cond === "green" || locked || saveState === "saving"}
             onChange={(e) => {
               setCost(e.target.value);
               setDirty(true);
@@ -329,7 +338,7 @@ export function InspectionItem({
           />
           <label
             className={cn(
-              "inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-secondary px-3 text-sm",
+              "inline-flex focus-within:ring-2 focus-within:ring-ring cursor-pointer items-center gap-1.5 rounded-md bg-secondary px-3 text-sm",
               locked && "pointer-events-none opacity-50",
             )}
           >
@@ -339,7 +348,7 @@ export function InspectionItem({
               accept="image/jpeg,image/png,image/webp"
               disabled={locked || uploading}
               capture="environment"
-              className="hidden"
+              className="sr-only"
               onChange={(e) => {
                 const fl = e.target.files?.[0];
                 e.target.value = "";
@@ -386,6 +395,9 @@ export function InspectionItem({
               size="sm"
               variant="ghost"
               onClick={() => {
+                editVersion.current = item.updated_at;
+                dirtyRef.current = false;
+                setDraftCondition(undefined);
                 setNotes(item.technician_notes ?? "");
                 setCost(item.estimated_cost == null ? "" : String(item.estimated_cost));
                 setDirty(false);

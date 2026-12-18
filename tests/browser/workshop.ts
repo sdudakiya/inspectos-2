@@ -1,0 +1,84 @@
+// Node-only Vitest command. Use a dedicated synthetic shop per workflow.
+import postgres from "postgres";
+import { randomUUID } from "node:crypto";
+
+export async function workshop(_ctx: unknown, action: string, args: Record<string, string> = {}) {
+  const host = process.env.PGHOST;
+  if (!host || !/^\/tmp\/claritauto-db-test\.[a-zA-Z0-9]+\/socket$/.test(host))
+    throw Error("Use npm run test:browser with a disposable database");
+  const db = postgres({
+    host,
+    port: Number(process.env.PGPORT),
+    database: "postgres",
+    username: process.env.PGUSER,
+    max: 1,
+  });
+  try {
+    return await db.begin(async (sql) => {
+      const user = args.user ?? randomUUID();
+      if (action === "setup")
+        await sql`insert into auth.users(id,email,raw_user_meta_data) values(${user},${user + "@example.invalid"},'{"shop_name":"Browser"}')`;
+      await sql`select set_config('request.jwt.claim.sub',${user},true)`;
+      await sql`set local role authenticated`;
+      const statuses = await sql`select * from status_pipelines order by step_order`;
+      const status = (code: string) => statuses.find((s) => s.status_code === code)!.id;
+      let id = args.id;
+      if (action === "setup") {
+        await sql`update shops set country_code='US',currency_code='USD',locale='en-US',distance_unit='mi' where id=current_shop_id()`;
+        id = (
+          await sql`select quick_add_order('{"customer":{"firstName":"Ana","lastName":"Lee","phoneMobile":"+14155552671"},"vehicle":{"year":2021,"make":"Toyota","model":"Camry"}}') as id`
+        )[0]!.id;
+        if (args.flow === "bay") {
+          const [{ id: bay }] = await sql`select id from bays limit 1`;
+          await sql`select assign_bay(${id},${bay})`;
+          await sql`select transition_order(${id},${status("COMPLETED_READY")},p_qc_signoff=>true)`;
+          const [{ id: other }] =
+            await sql`select quick_add_order('{"customer":{"firstName":"Bob","lastName":"Lee","phoneMobile":"+14155552672"},"vehicle":{"year":2022,"make":"Honda","model":"Civic"}}') as id`;
+          await sql`select assign_bay(${other},${bay})`;
+        }
+        if (args.flow === "invoice") {
+          await sql`select archive_order(${id})`;
+          await sql`select operations_action('invoice',${id},'{"number":"OPS-001","lines":[{"description":"Brake pads","quantity":2,"unitCents":5000}],"note":"Agreed repair scope"}')`;
+        }
+        if (args.flow === "limit" || args.flow === "revision") {
+          const [{ d }] = await sql`select dvi_start(${id},null) d`;
+          if (args.flow === "limit") {
+            await sql`select save_dvi_item(${d},'Extra','Finding '||n,'yellow','',0) from generate_series(1,199) n`;
+          } else {
+            const [{ item }] =
+              await sql`select save_dvi_item(${d},'Brakes','Pads','red','Replace',100) item`;
+            await sql`select operations_action('submit_inspection',${id})`;
+            await sql`select operations_action('review_inspection',${id})`;
+            const [{ token }] = await sql`select dvi_send(${d})->>'token' as token`;
+            await sql`set local role service_role`;
+            await sql`select authorize_estimate(${token},${d},jsonb_build_array(jsonb_build_object('itemId',${item}::uuid,'approved',true)),'typed:Ana Lee','','','I authorize the shop to perform the work I approved above at the estimated prices, and I understand that additional work requires my further approval.')`;
+            await sql`set local role authenticated`;
+            await sql`select acknowledge_approval(${d})`;
+            const [{ revision }] = await sql`select dvi_revise(${d},'No repairs needed') revision`;
+            await sql`select save_dvi_item(dvi_id,category,title,'green','All clear',0,id,updated_at) from dvi_items where dvi_id=${revision}`;
+            await sql`select operations_action('submit_inspection',${id})`;
+            await sql`select operations_action('review_inspection',${id})`;
+          }
+        }
+        await sql`reset role`;
+        await sql`update repair_orders set status_updated_at=now()-interval '1 hour' where id=${id}`;
+        await sql`set local role authenticated`;
+      } else if (action === "move")
+        await sql`select transition_order(${id},${args.status},${args.version})`;
+      else if (action === "void")
+        await sql`select operations_action('invoice_void',${id},jsonb_build_object('invoiceId',${args.invoice}::uuid))`;
+      else if (action === "add")
+        await sql`select save_dvi_item(${args.dvi},'Additional findings',${args.title},'yellow','',0)`;
+      else if (action === "publish") await sql`select dvi_send(${args.dvi})`;
+      const [order] = await sql`select * from repair_orders where id=${id}`;
+      const invoices = await sql`select * from invoices where repair_order_id=${id}`;
+      const tasks = await sql`select state from work_tasks where repair_order_id=${id}`;
+      const [dvi] =
+        await sql`select * from dvi_inspections where repair_order_id=${id} order by version desc limit 1`;
+      const items = dvi ? await sql`select * from dvi_items where dvi_id=${dvi.id}` : [];
+      return JSON.parse(JSON.stringify({ user, id, order, statuses, invoices, tasks, dvi, items }));
+    });
+  } finally {
+    await db.end();
+  }
+}

@@ -151,6 +151,10 @@ export const staffQuery = queryOptions({
     return profiles.map((p) => ({ ...p, role: byUser.get(p.id) ?? null }));
   },
 });
+export function activeBayOrders(orders: BoardOrder[], statuses: Status[]) {
+  const terminal = new Set(statuses.filter((s) => s.is_terminal).map((s) => s.id));
+  return orders.filter((o) => !o.is_archived && !terminal.has(o.current_status_id!));
+}
 export const BOARD_PAGE_SIZE = 100;
 export type OrderSearch = {
   query?: string;

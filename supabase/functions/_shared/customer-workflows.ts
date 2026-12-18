@@ -15,7 +15,7 @@ export async function customerWorkflow(
       "portal_conversation" | "request_replacement_link" | "portal_collection" | "portal_billing",
     args: Record<string, unknown>,
   ) => PromiseLike<{ data: unknown; error: { message: string; details?: string | null } | null }>,
-  limit: (token: string) => Promise<"allowed" | "limited" | "unavailable">,
+  limit: (token: string, read: boolean) => Promise<"allowed" | "limited" | "unavailable">,
 ) {
   if (
     !input ||
@@ -44,7 +44,12 @@ export async function customerWorkflow(
     (typeof input.start !== "string" || !Number.isFinite(Date.parse(input.start)))
   )
     return { ok: false as const, message: "Choose an available collection time" };
-  const allowed = await limit(input.token);
+  const allowed = await limit(
+    input.token,
+    input.action === "billing" ||
+      (input.action === "conversation" && input.body === undefined) ||
+      (input.action === "collection" && input.start === undefined),
+  );
   if (allowed !== "allowed")
     return {
       ok: false as const,
@@ -65,6 +70,15 @@ export async function customerWorkflow(
               p_body: input.body?.trim(),
               p_rating: input.rating,
             });
+  if (
+    input.action === "collection" &&
+    input.start &&
+    !error &&
+    Date.parse((data as { booking?: string })?.booking ?? "") !== Date.parse(input.start)
+  )
+    return { ok: false as const, message: "Pickup could not be confirmed. Refresh availability." };
+  if (error?.message === "ORDER_NOT_READY")
+    return { ok: false as const, message: "The shop reopened this order. Pickup is unavailable." };
   if (error)
     return {
       ok: false as const,

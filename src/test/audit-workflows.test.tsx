@@ -1,0 +1,639 @@
+import { Route as boardRoute } from "@/routes/_authenticated/board";
+import { Route as portalRoute } from "@/routes/portal.$token";
+import { QuickAddDialog } from "@/components/board/QuickAddDialog";
+import { appointmentCheckIn } from "@/lib/checkin-validation";
+import { RepairWorkPanel } from "@/components/operations/RepairWorkPanel";
+vi.mock("@/components/ui/ThemeSwitcher", () => ({ ThemeSwitcher: () => null }));
+vi.mock("@/api/portal.functions", () => ({ authorizePortal: vi.fn(), getPortal: vi.fn() }));
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react/pure";
+import { it, vi, expect, afterEach, beforeEach } from "vitest";
+import type { ComponentType, ReactNode } from "react";
+import { activeBayOrders, type Status, type BoardOrder } from "@/lib/shop-data";
+import { TransitionDialog } from "@/components/board/TransitionDialog";
+import { Route } from "@/routes/_authenticated/schedule";
+import { CustomerServicePage } from "@/components/portal/CustomerServicePage";
+import {
+  CustomerConversation,
+  CustomerBillingAndCollection,
+} from "@/components/portal/CustomerConversation";
+import { DocumentsPanel } from "@/components/ro/DocumentsPanel";
+import { BillingPanel } from "@/components/operations/BillingPanel";
+import { InspectionPanel } from "@/components/ro/InspectionPanel";
+import { InspectionItem } from "@/components/ro/InspectionItem";
+import { serviceRecord } from "@/test/fixtures/service-record";
+
+const mock = vi.hoisted(() => ({
+  assign: true,
+  infinite: vi.fn(),
+  cancelQueries: vi.fn(),
+  setQueryData: vi.fn(),
+  transition: vi.fn(),
+  checkin: vi.fn(),
+  rpc: vi.fn(),
+  upload: vi.fn(),
+  customer: vi.fn(),
+  invalidateQueries: vi.fn(),
+  queue: vi.fn(),
+  query: vi.fn(),
+  navigate: vi.fn(),
+}));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: mock.rpc } }));
+vi.mock("@/lib/auth-context", () => ({
+  useAuth: () => ({
+    me: {
+      userId: "user",
+      shop: { id: "shop", country_code: "US", currency_code: "USD", locale: "en-US" },
+    },
+    can: (permission: string) => permission !== "ro.assign_bay" || mock.assign,
+  }),
+}));
+vi.mock("@/lib/offline-inspections", () => ({
+  queueInspection: mock.queue,
+  pendingInspections: async () => [],
+}));
+vi.mock("@/api/shop.functions", () => ({
+  transitionOrder: mock.transition,
+  quickAddOrder: mock.checkin,
+  sendInspection: vi.fn(),
+  recordWhatsAppOpening: vi.fn(),
+}));
+vi.mock("@/api/customer-workflows.functions", () => ({ customerOperation: mock.customer }));
+vi.mock("@/api/documents.functions", () => ({ uploadServiceDocument: mock.upload }));
+vi.mock("@tanstack/react-query", () => ({
+  queryOptions: (options: unknown) => options,
+  useInfiniteQuery: mock.infinite,
+  useQuery: mock.query,
+  useQueryClient: () => mock,
+}));
+vi.mock("@tanstack/react-router", () => ({
+  createFileRoute: () => (options: unknown) => ({
+    options,
+    useLoaderData: () => null,
+    useParams: () => ({ token: "a".repeat(43) }),
+  }),
+  useNavigate: () => mock.navigate,
+  Link: ({ children }: { children: ReactNode }) => <span>{children}</span>,
+}));
+const Schedule = Route.options.component as ComponentType;
+const order = { id: "ro", shop_id: "shop" } as BoardOrder;
+const input = (el: Element, value: string) => fireEvent.change(el, { target: { value } });
+async function press(element: HTMLElement) {
+  if (import.meta.env.MODE === "browser") {
+    const { userEvent } = await import("vitest/browser");
+    await act(async () => {
+      await userEvent.click(element);
+    });
+  } else fireEvent.click(element);
+}
+const click = (name: string) => press(screen.getByRole("button", { name }));
+const empty = { data: [], refetch: vi.fn() };
+const appointment = {
+  id: "a",
+  kind: "service",
+  state: "booked",
+  title: "Sam Lee",
+  phone: "+14155552671",
+  starts_at: new Date().toISOString(),
+  ends_at: new Date(Date.now() + 1800000).toISOString(),
+};
+function deferred<T>() {
+  let resolve!: (data: T) => void;
+  const promise = new Promise<T>((r) => {
+    resolve = r;
+  });
+  return { promise, resolve };
+}
+afterEach(cleanup);
+beforeEach(() => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+
+  mock.assign = true;
+  vi.clearAllMocks();
+  mock.query.mockReturnValue(empty);
+  mock.rpc.mockReset().mockResolvedValue({ error: null });
+});
+it("clearing the promised pickup preserves the booking render", async () => {
+  const { container } = render(<Schedule />);
+  await click("Book Appointment");
+  expect(() =>
+    input(container.querySelectorAll('input[type="datetime-local"]')[1]!, ""),
+  ).not.toThrow();
+  expect(screen.getByRole("button", { name: "Confirm Booking" })).toBeDisabled();
+});
+it("clearing the arrival preserves the rescheduling render", async () => {
+  mock.query.mockImplementation(({ queryKey: k }) =>
+    k[1] === "appointments" ? { data: [appointment] } : empty,
+  );
+  const { container } = render(<Schedule />);
+  await click("Reschedule");
+  expect(() => input(container.querySelector('input[type="datetime-local"]')!, "")).not.toThrow();
+  expect(screen.getByRole("button", { name: "Save Rescheduled Time" })).toBeDisabled();
+});
+it("booking a second visit clears the first visit's note", async () => {
+  render(<Schedule />);
+  await click("Tomorrow");
+  await click("Book Appointment");
+  input(screen.getByLabelText("Customer / Vehicle Name"), "Sam Lee");
+  input(screen.getByLabelText("Contact Phone"), "+14155552671");
+  input(screen.getByLabelText("Visit Note"), "Sam only");
+  await click("Confirm Booking");
+  await screen.findByRole("button", { name: "Book Appointment" });
+  await click("Book Appointment");
+  expect(screen.getByLabelText("Visit Note")).toHaveValue("");
+});
+it("a schedule rerender preserves the open appointment check-in draft", async () => {
+  mock.query.mockImplementation(({ queryKey: k }) =>
+    k[1] === "appointments"
+      ? { data: [{ ...appointment, state: "arrived" }] }
+      : k[0] === "customer-auto-match" || k[1] === "active-vehicle-order"
+        ? { data: null }
+        : empty,
+  );
+  const { rerender } = render(<Schedule />);
+  await click("Check in");
+  input(document.getElementById("qa-make")!, "Honda");
+  expect(document.getElementById("qa-make")).toHaveValue("Honda");
+  rerender(<Schedule />);
+  expect(document.getElementById("qa-make")).toHaveValue("Honda");
+});
+it("an invalid replacement discards the previously selected PDF", async () => {
+  mock.upload.mockResolvedValue({ ok: true });
+  render(<DocumentsPanel order={order} />);
+  const el = screen.getByLabelText("Document file");
+  const content = "%PDF-1.4\n%%EOF";
+  for (const file of [
+    new File([content], "A.pdf", { type: "application/pdf" }),
+    new File([new Uint8Array(10485761)], "B.pdf", { type: "application/pdf" }),
+  ])
+    fireEvent.change(el, { target: { files: [file] } });
+  expect(screen.getByRole("button", { name: "Share document" })).toBeDisabled();
+  expect(mock.upload).not.toHaveBeenCalled();
+});
+it("an unpaid balance and enabled void stay hidden while the payment query is still loading", () => {
+  mock.query.mockImplementation(({ queryKey: k }) =>
+    k[1] === "invoices"
+      ? {
+          data: [
+            {
+              id: "i",
+              lines: [],
+              state: "issued",
+              currency: "USD",
+              total_cents: 10000,
+              subtotal_cents: 10000,
+              tax_cents: 0,
+            },
+          ],
+        }
+      : { isPending: true },
+  );
+  render(<BillingPanel order={order} />);
+  expect(screen.getByText(/Subtotal/)).toBeInTheDocument();
+  expect(screen.queryByText(/Balance/)).toBeNull();
+  expect(screen.queryByRole("button", { name: "Void invoice" })).toBeNull();
+});
+it("an inspection query error offers recovery instead of starting", () => {
+  mock.query.mockImplementation(({ queryKey: k }) =>
+    k[0] === "dvi"
+      ? { isError: true, error: new Error("Offline") }
+      : {
+          ...empty,
+          data: k[0] === "dvi-templates" ? [{ id: "t", title: "Test", is_default: true }] : [],
+        },
+  );
+  render(<InspectionPanel order={order} onPendingChange={vi.fn()} />);
+  expect(screen.getByRole("alert")).toHaveTextContent("Could not load");
+  expect(screen.queryByRole("button", { name: "Start inspection" })).toBeNull();
+});
+const item = {
+  id: "i",
+  dvi_id: "d",
+  category: "Brakes",
+  title: "Pads",
+  condition: "red",
+  estimated_cost: 50,
+  technician_notes: "Old",
+  updated_at: "2026-01-01T00:00:00Z",
+  dvi_media: [],
+  customer_approved: null,
+  created_at: "2026-01-01T00:00:00Z",
+  shop_id: "shop",
+};
+const props = {
+  item,
+  category: item.category,
+  title: item.title,
+  dviId: "d",
+  shopId: "shop",
+  onSaved: vi.fn(),
+  onPendingChange: vi.fn(),
+  locked: false,
+};
+it("load saved version uses the latest timestamp on the next edit", async () => {
+  mock.rpc.mockResolvedValue({ error: { message: "STALE_VERSION" } });
+  const { rerender } = render(<InspectionItem {...props} />);
+  input(screen.getByPlaceholderText("Notes for the customer"), "Mine");
+  rerender(
+    <InspectionItem
+      {...props}
+      item={{ ...item, updated_at: "2026-01-02T00:00:00Z", technician_notes: "Theirs" }}
+    />,
+  );
+  await click("Save changes");
+  await screen.findByText("Keep my edits after review");
+  await click("Load saved version");
+  expect(screen.getByPlaceholderText("Notes for the customer")).toHaveValue("Theirs");
+  input(screen.getByPlaceholderText("Notes for the customer"), "After reload");
+  await click("Save changes");
+  expect(mock.rpc).toHaveBeenLastCalledWith(
+    "save_dvi_item",
+    expect.objectContaining({
+      p_notes: "After reload",
+      p_expected_updated_at: "2026-01-02T00:00:00Z",
+    }),
+  );
+});
+it("a failed condition change is preserved on retry", async () => {
+  mock.rpc.mockResolvedValue({ error: { message: "Offline" } });
+  render(<InspectionItem {...props} />);
+  input(screen.getByPlaceholderText("Notes for the customer"), "New");
+  await click("Soon");
+  await screen.findByText("Retry save");
+  await click("Retry save");
+  expect(mock.rpc.mock.calls.map((call) => call[1].p_condition)).toEqual(["yellow", "yellow"]);
+});
+it("chat locks the composer in flight", async () => {
+  const sent = deferred<{ ok: boolean }>();
+  mock.customer.mockReturnValue(sent.promise);
+  render(<CustomerConversation token="test" complete={true} />);
+  input(screen.getByRole("textbox"), "A");
+  await click("Send Note");
+  expect(screen.getByRole("textbox")).toBeDisabled();
+  expect(screen.getByRole("button", { name: "1 star" })).toBeDisabled();
+  await act(async () => {
+    sent.resolve({ ok: true });
+  });
+  expect(screen.getByRole("textbox")).toHaveValue("");
+});
+it("the customer cannot reverse a decision while the opposite decision is being submitted", async () => {
+  const sent = deferred<{ ok: boolean }>();
+  const onAuthorize = vi.fn(() => sent.promise);
+  render(
+    <CustomerServicePage
+      data={serviceRecord}
+      refreshing={false}
+      refreshError={false}
+      onRefresh={vi.fn()}
+      onAuthorize={onAuthorize}
+    />,
+  );
+  input(screen.getByLabelText("Type your full name to sign electronically"), "Asha Kumar");
+  await press(screen.getByRole("checkbox"));
+  await click("Approve Front brakes");
+  await click("Decline Rear tire");
+  await click("Confirm & Authorize Selected Work");
+  expect(screen.getByRole("button", { name: "Decline Front brakes" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Decline Front brakes" })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  expect(onAuthorize).toHaveBeenCalledWith(
+    expect.objectContaining({
+      decisions: expect.arrayContaining([{ itemId: serviceRecord.items[0]!.id, approved: true }]),
+    }),
+  );
+  await act(async () => {
+    sent.resolve({ ok: true });
+  });
+});
+
+it("switching from ready to appointment clears hidden signoff", async () => {
+  const statuses = [
+    { id: "appt", label: "Appointment Booked", step_order: 1, status_code: "APPT" },
+    { id: "intake", label: "Intake", step_order: 2, status_code: "CHECKED_IN" },
+    {
+      id: "ready",
+      label: "Vehicle Ready",
+      step_order: 7,
+      status_code: "COMPLETED_READY",
+      is_terminal: true,
+      requires_qc_signoff: true,
+    },
+  ];
+  mock.query.mockImplementation(({ queryKey: k }) =>
+    k[0] === "statuses" ? { data: statuses } : empty,
+  );
+  mock.transition.mockResolvedValue({ ok: true });
+  render(
+    <TransitionDialog
+      order={{ ...order, current_status_id: "intake", qc_status: "pending" }}
+      onClose={vi.fn()}
+    />,
+  );
+  await press(screen.getByRole("checkbox"));
+  await click("Appointment Booked");
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  await click("Move to Appointment Booked");
+  expect(mock.transition).toHaveBeenCalledWith({
+    data: expect.objectContaining({ statusId: "appt", qcSignoff: undefined }),
+  });
+});
+it("a completed record is read only", async () => {
+  render(
+    <CustomerServicePage
+      data={{
+        ...serviceRecord,
+        isComplete: true,
+        statusCode: "COMPLETED_READY",
+        status: "Vehicle Ready",
+      }}
+      refreshing={false}
+      refreshError={false}
+      onRefresh={vi.fn()}
+      onAuthorize={vi.fn()}
+    />,
+  );
+  await waitFor(() => expect(screen.getByText(/All work is completed/)).toBeVisible());
+  expect(screen.queryByRole("button", { name: "Approve Front brakes" })).toBeNull();
+});
+it("staff estimate excludes a priced Good item which the portal excludes", async () => {
+  const data = {
+    dvi: { id: "d", version: 1 },
+    template: { title: "Test", categories: [] },
+    items: [{ ...item, condition: "green" }],
+  };
+  mock.query.mockImplementation(({ queryKey: k }) => (k[0] === "dvi" ? { data } : { ...empty }));
+  render(<InspectionPanel order={order} onPendingChange={vi.fn()} />);
+  await act(async () => {});
+  expect(screen.getByText(/estimate \$0.00/)).toBeVisible();
+});
+it("pending check-in cannot be cancelled", async () => {
+  mock.query.mockImplementation(({ queryKey: k }) =>
+    k[1] === "appointments"
+      ? { data: [{ ...appointment, state: "arrived" }] }
+      : k[0] === "customer-auto-match" || k[1] === "active-vehicle-order"
+        ? { data: null }
+        : empty,
+  );
+  const sent = deferred<{ ok: boolean; data: { orderId: string } }>();
+  mock.checkin.mockReturnValue(sent.promise);
+  render(<Schedule />);
+  await click("Check in");
+  for (const [key, value] of Object.entries({ make: "Honda", model: "Civic", year: "2020" }))
+    input(document.getElementById("qa-" + key)!, value);
+  await click("Check in");
+  expect(mock.checkin).toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+  await waitFor(() => expect(screen.getByRole("dialog")).toBeVisible());
+  await act(async () => {
+    sent.resolve({ ok: true, data: { orderId: "ro" } });
+  });
+  expect(mock.navigate).toHaveBeenCalledWith({ to: "/ro/$orderId", params: { orderId: "ro" } });
+});
+it("a delayed approval response for the previous version cannot mark the new version submitted", async () => {
+  const sent = deferred<{ ok: boolean }>();
+  const options = {
+    data: serviceRecord,
+    refreshing: false,
+    refreshError: false,
+    onRefresh: vi.fn(),
+    onAuthorize: () => sent.promise,
+  };
+  const { rerender } = render(<CustomerServicePage {...options} />);
+  input(screen.getByLabelText("Type your full name to sign electronically"), "Asha Kumar");
+  await press(screen.getByRole("checkbox"));
+  await click("Approve Front brakes");
+  await click("Decline Rear tire");
+  await click("Confirm & Authorize Selected Work");
+  rerender(
+    <CustomerServicePage
+      {...options}
+      data={{ ...serviceRecord, version: 2, inspectionId: "new" }}
+    />,
+  );
+  await act(async () => {
+    sent.resolve({ ok: true });
+  });
+  expect(screen.queryByText("Your decisions are recorded")).toBeNull();
+  expect(screen.getByRole("button", { name: "Approve Front brakes" })).toBeEnabled();
+});
+const Board = boardRoute.options.component as ComponentType;
+const Portal = portalRoute.options.component as ComponentType;
+function board(error = false, more = false) {
+  const retry = vi.fn();
+  const statuses = [{ id: "a", status_code: "APPT", step_order: 1, label: "Appointments" }];
+  mock.infinite.mockReturnValue({
+    data: { pages: [{ items: [], total: more ? 101 : 0 }] },
+    hasNextPage: more,
+    fetchNextPage: vi.fn(),
+    refetch: vi.fn(),
+  });
+  mock.query.mockImplementation(({ queryKey: k }) =>
+    k[0] === "statuses"
+      ? { ...empty, data: statuses }
+      : k[1] === "appointments"
+        ? { isError: error, refetch: retry }
+        : k[0] === "customer-auto-match" || k[1] === "active-vehicle-order"
+          ? { data: null }
+          : empty,
+  );
+  render(<Board />);
+  return retry;
+}
+it("14 retries failed arrivals without claiming the lane is empty", async () => {
+  const retry = board(true);
+  expect(screen.queryByText(/No vehicles/)).toBeNull();
+  await click("Retry");
+  expect(retry).toHaveBeenCalled();
+});
+it("15 marks partial lane counts", async () => {
+  board(false, true);
+  await waitFor(() => expect(screen.getByText("0 loaded")).toBeVisible());
+  expect(screen.queryByText(/No vehicles/)).toBeNull();
+});
+it("16 provides a native keyboard toggle tied to the lane", async () => {
+  board();
+  const button = screen.getByRole("button", { name: "Appointments" });
+  expect(button.tagName).toBe("BUTTON");
+  const keyboard =
+    import.meta.env.MODE === "browser" ? (await import("vitest/browser")).userEvent : null;
+  button.focus();
+  if (keyboard) await act(() => keyboard.keyboard("{Enter}"));
+  else fireEvent.click(button);
+  expect(button).toHaveAttribute("aria-expanded", "false");
+  expect(document.getElementById(button.getAttribute("aria-controls")!)).toHaveClass("hidden");
+  if (keyboard) {
+    await act(() => keyboard.keyboard(" "));
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    expect(document.getElementById(button.getAttribute("aria-controls")!)).toBeVisible();
+  }
+});
+it("17 gives the native photo input a tab stop", () => {
+  render(<InspectionItem {...props} />);
+  const photo = screen.getByLabelText("Photo");
+  expect(photo).toHaveClass("sr-only");
+  photo.focus();
+  expect(photo).toHaveFocus();
+});
+it("18 and 19 hydrate linked appointments and recover from vehicle lookup failure", async () => {
+  const retry = vi.fn();
+  mock.query.mockImplementation(({ queryKey: k }) =>
+    k[0] === "customer-vehicles"
+      ? { isError: true, refetch: retry }
+      : k[0] === "customer-auto-match" || k[1] === "active-vehicle-order"
+        ? { data: null }
+        : empty,
+  );
+  render(
+    <QuickAddDialog
+      open
+      initialData={appointmentCheckIn({
+        ...appointment,
+        customer_id: "c",
+        vehicle_id: "v",
+        note: null,
+        bay_id: null,
+        promised_pickup_at: null,
+      })}
+      onClose={vi.fn()}
+    />,
+  );
+  await waitFor(() => expect(screen.getByText("Existing customer")).toBeVisible());
+  await waitFor(() => expect(screen.getByText("Existing vehicle")).toBeVisible());
+  expect(screen.getByRole("button", { name: "Check in" })).toBeDisabled();
+  await click("Retry");
+  expect(retry).toHaveBeenCalled();
+});
+it("30 closes stale move after refreshing both order and board", async () => {
+  const statuses = [
+    { id: "intake", step_order: 1, label: "Intake" },
+    { id: "next", step_order: 2, label: "Next" },
+  ];
+  mock.query.mockImplementation(({ queryKey: k }) =>
+    k[0] === "statuses" ? { data: statuses } : empty,
+  );
+  mock.transition.mockResolvedValue({ ok: false, error: { message: "STALE_VERSION" } });
+  const close = vi.fn();
+  render(<TransitionDialog order={{ ...order, current_status_id: "intake" }} onClose={close} />);
+  await click("Move to Next");
+  await waitFor(() => expect(close).toHaveBeenCalled());
+  expect(mock.invalidateQueries).toHaveBeenCalledWith({ queryKey: ["order", "ro"] });
+  expect(mock.invalidateQueries).toHaveBeenCalledWith({ queryKey: ["board"] });
+});
+it("32 keeps decisions across a visit to chat", async () => {
+  mock.query.mockImplementation(({ queryKey: k }) =>
+    k[0] === "portal" ? { data: { ...serviceRecord, ok: true } } : empty,
+  );
+  render(<Portal />);
+  await click("Approve Front brakes");
+  await click("Chat");
+  await click("Inspection");
+  expect(screen.getByRole("button", { name: "Approve Front brakes" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+});
+it("05 uses the resolved order currency in the invoice draft", async () => {
+  mock.query.mockImplementation(({ queryKey: k }) =>
+    k[0] === "service-totals" ? { data: { entryCurrency: "INR" } } : empty,
+  );
+  render(<BillingPanel order={order} />);
+  input(screen.getByLabelText("Description"), "Brakes");
+  input(screen.getByLabelText("Unit amount"), "100");
+  await click("Add line");
+  expect(screen.getByText(/Invoice total/)).toHaveTextContent("₹100.00");
+});
+it("21 ignores archived and ready occupants but retains active assignments", () => {
+  const active = { ...order, current_status_id: "intake", bay_id: "bay" };
+  expect(
+    activeBayOrders(
+      [active, { ...active, is_archived: true }, { ...active, current_status_id: "ready" }],
+      [{ id: "ready", is_terminal: true } as Status],
+    ),
+  ).toEqual([active]);
+});
+it("24 the former technician can still stop their running clock", () => {
+  mock.assign = false;
+  mock.query.mockImplementation(({ queryKey: k }) =>
+    k[1] === "labor_entries"
+      ? { data: [{ id: "entry", user_id: "user", started_at: new Date().toISOString() }] }
+      : empty,
+  );
+  render(<RepairWorkPanel order={{ ...order, assigned_technician_id: "other" }} />);
+  expect(screen.getByRole("button", { name: "Stop labor clock" })).toBeEnabled();
+});
+
+it("09 an empty booking response clears the selection and refreshes pickup slots", async () => {
+  const slot = "2027-01-01T10:00:00.000Z";
+  const refetch = vi.fn();
+  mock.query.mockImplementation(({ queryKey: k }) =>
+    k[0] === "customer-collection" ? { data: { slots: [slot], booking: null }, refetch } : empty,
+  );
+  mock.customer.mockResolvedValue({ ok: true, data: { booking: null } });
+  render(
+    <CustomerBillingAndCollection
+      token="test"
+      complete
+      currency="USD"
+      locale="en-US"
+      timezone="UTC"
+    />,
+  );
+  const select = screen.getByRole("combobox");
+  input(select, slot);
+  await click("Confirm Pickup Time");
+  expect(await screen.findByText(/Pickup was not confirmed/)).toBeVisible();
+  expect(select).toHaveValue("");
+  expect(refetch).toHaveBeenCalledOnce();
+  expect(screen.queryByText(/time is booked/)).toBeNull();
+});
+
+it("34 sending a note uses the returned thread without polling again", async () => {
+  const thread = [{ body: "New note" }];
+  mock.customer.mockResolvedValue({ ok: true, data: thread });
+  render(<CustomerConversation token="test" complete={false} />);
+  input(screen.getByRole("textbox"), "New note");
+  await click("Send Note");
+  await waitFor(() =>
+    expect(mock.setQueryData).toHaveBeenCalledWith(["customer-conversation", "test"], thread),
+  );
+  expect(mock.customer).toHaveBeenCalledOnce();
+  expect(empty.refetch).not.toHaveBeenCalled();
+});
+
+it("21 the labor bay selector allows a bay released by a terminal order", async () => {
+  const statuses = [
+    { id: "start", label: "Start", step_order: 1 },
+    { id: "labor", label: "Labor", status_code: "IN_LABOR", step_order: 2 },
+    { id: "ready", label: "Ready", step_order: 3, is_terminal: true },
+  ];
+  mock.query.mockImplementation(({ queryKey: k }) => ({
+    data:
+      k[0] === "statuses"
+        ? statuses
+        : k[0] === "bays"
+          ? [{ id: "bay", name: "Lift one" }]
+          : k[0] === "board"
+            ? [{ id: "other", bay_id: "bay", current_status_id: "ready" }]
+            : [],
+  }));
+  render(<TransitionDialog order={{ ...order, current_status_id: "start" }} onClose={vi.fn()} />);
+  const select = screen.getAllByRole("combobox")[1]!;
+  if (import.meta.env.MODE === "browser") await press(select);
+  else {
+    HTMLElement.prototype.scrollIntoView ??= vi.fn();
+    fireEvent.keyDown(select, { key: "Enter" });
+  }
+  const option = await screen.findByRole("option", { name: "Lift one" });
+  expect(option).not.toHaveAttribute("data-disabled");
+  if (import.meta.env.MODE === "browser") await press(option);
+  else fireEvent.keyDown(option, { key: "Enter" });
+  expect(select).toHaveTextContent("Lift one");
+});

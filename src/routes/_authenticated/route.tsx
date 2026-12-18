@@ -36,7 +36,7 @@ import { cn } from "@/lib/utils";
 import { QuickAddDialog } from "@/components/board/QuickAddDialog";
 import { ThemeSwitcher } from "@/components/ui/ThemeSwitcher";
 import { EditProfileDialog } from "@/components/profile/EditProfileDialog";
-import { useTheme } from "@/lib/theme";
+import { useTheme } from "@/lib/theme-context";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Palette, User } from "lucide-react";
 

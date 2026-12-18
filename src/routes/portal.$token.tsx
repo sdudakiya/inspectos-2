@@ -65,7 +65,8 @@ function Portal() {
           </div>
           <h1 className="font-display text-2xl font-bold text-foreground">Link Unavailable</h1>
           <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
-            {data?.message ?? "Could not load this vehicle service record. The link may have expired or been replaced."}
+            {data?.message ??
+              "Could not load this vehicle service record. The link may have expired or been replaced."}
           </p>
           <ReplacementLink token={token} />
         </div>
@@ -84,7 +85,9 @@ function Portal() {
             </div>
             <div className="leading-tight">
               <span className="font-display text-base font-bold">{data.shop.name}</span>
-              <span className="block text-[11px] text-muted-foreground">Digital Service Portal</span>
+              <span className="block text-[11px] text-muted-foreground">
+                Digital Service Portal
+              </span>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -142,15 +145,16 @@ function Portal() {
 
       {/* ── Tabbed View Content ── */}
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-4 pb-12 safe-bottom">
-        {activeTab === "inspection" && (
+        <div hidden={activeTab !== "inspection"}>
           <CustomerServicePage
+            key={token}
             data={data}
             refreshing={query.isFetching}
             refreshError={query.isError}
             onRefresh={() => void query.refetch()}
             onAuthorize={(input) => authorizePortal({ data: { token, ...input } })}
           />
-        )}
+        </div>
 
         {activeTab === "billing" && (
           <CustomerBillingAndCollection
@@ -162,9 +166,7 @@ function Portal() {
           />
         )}
 
-        {activeTab === "chat" && (
-          <CustomerConversation token={token} complete={data.isComplete} />
-        )}
+        {activeTab === "chat" && <CustomerConversation token={token} complete={data.isComplete} />}
       </main>
     </div>
   );

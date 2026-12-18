@@ -27,6 +27,7 @@ import { parseAppError } from "@/lib/errors";
 import {
   statusesQuery,
   vendorsQuery,
+  activeBayOrders,
   baysQuery,
   staffQuery,
   boardQuery,
@@ -69,7 +70,7 @@ export function TransitionDialog({
     const next = statuses.find((s) => cur && s.step_order > cur.step_order);
     setTarget(next?.id ?? null);
     setVendor(order.parts_vendor_id ?? "");
-    setQc(order.qc_status === "passed");
+    setQc(false);
     setEta("");
     setNotes("");
     setTech(order.assigned_technician_id ?? "");
@@ -91,7 +92,9 @@ export function TransitionDialog({
   const techs = staff.filter((s) => s.is_active && s.role === "technician");
   const techOptions = techs.length ? techs : staff.filter((s) => s.is_active);
   const busyBays = new Set(
-    board.filter((o) => o.id !== order?.id && o.bay_id).map((o) => o.bay_id),
+    activeBayOrders(board, statuses)
+      .filter((o) => o.id !== order?.id && o.bay_id)
+      .map((o) => o.bay_id),
   );
   const needsVendor = !!tgt?.requires_parts_vendor;
   const needsQc = !!tgt?.requires_qc_signoff && !!tgt?.is_terminal && order?.qc_status !== "passed";
@@ -116,7 +119,7 @@ export function TransitionDialog({
           expectedVersion: order.row_version ?? undefined,
           etaMinutes,
           partsVendorId: vendor || undefined,
-          qcSignoff: qc_ || undefined,
+          qcSignoff: (needsQc && qc_) || undefined,
           notes: notes || undefined,
           technicianId:
             startsLabor && tech && tech !== order.assigned_technician_id ? tech : undefined,
@@ -126,7 +129,14 @@ export function TransitionDialog({
       if (!res.ok) {
         const e = parseAppError(res.error);
         toast.error(e.retryAfterSeconds ? `${e.message} (${e.retryAfterSeconds}s)` : e.message);
-        if (e.code === "STALE_VERSION") qc.invalidateQueries({ queryKey: ["board"] });
+        if (e.code === "STALE_VERSION") {
+          await Promise.all([
+            qc.invalidateQueries({ queryKey: ["board"] }),
+            qc.invalidateQueries({ queryKey: ["order", order.id] }),
+          ]);
+          onClose();
+          toast.message("Order changed. Review the refreshed order and reopen Move.");
+        }
         return;
       }
       toast.success(`RO #${order.ro_number} → ${tgt.label}`, {
@@ -168,7 +178,10 @@ export function TransitionDialog({
                   variant="ghost"
                   key={s.id}
                   disabled={current}
-                  onClick={() => setTarget(s.id)}
+                  onClick={() => {
+                    setQc(false);
+                    setTarget(s.id);
+                  }}
                   className={cn(
                     "h-auto w-full items-center justify-start gap-3 whitespace-normal rounded-md border px-3 py-2 text-left text-sm transition-colors",
                     target === s.id ? "border-primary bg-primary/10" : "hover:bg-accent",

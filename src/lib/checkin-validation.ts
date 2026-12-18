@@ -51,6 +51,8 @@ export function validateCheckin(
 
 export type QuickAddInitialData = {
   appointmentId?: string;
+  customerId?: string;
+  vehicleId?: string;
   firstName?: string;
   lastName?: string;
   phone?: string;
@@ -62,6 +64,8 @@ export type QuickAddInitialData = {
 export function appointmentCheckIn(appointment: {
   id: string;
   title: string;
+  customer_id?: string | null;
+  vehicle_id?: string | null;
   phone: string;
   note: string | null;
   bay_id: string | null;
@@ -70,6 +74,8 @@ export function appointmentCheckIn(appointment: {
   const [firstName, ...lastName] = appointment.title.trim().split(/\s+/);
   return {
     appointmentId: appointment.id,
+    customerId: appointment.customer_id ?? undefined,
+    vehicleId: appointment.vehicle_id ?? undefined,
     firstName,
     lastName: lastName.join(" "),
     phone: appointment.phone,

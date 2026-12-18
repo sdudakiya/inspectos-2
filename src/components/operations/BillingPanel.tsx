@@ -1,3 +1,4 @@
+import { useServiceTotals } from "@/lib/use-service-totals";
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth-context";
@@ -10,6 +11,8 @@ import { ActionButton, Field, Panel, inputClass } from "./ActionForm";
 type Line = { description: string; quantity: number; unitCents: number };
 export function BillingPanel({ order }: { order: BoardOrder }) {
   const { me, can } = useAuth();
+  const totals = useServiceTotals(order);
+  const currency = totals.data?.entryCurrency;
   const invoices = useQuery(
     operationsQuery("invoices", can("reports.shop") ? me?.shop?.id : undefined, order.id!),
   );
@@ -23,8 +26,7 @@ export function BillingPanel({ order }: { order: BoardOrder }) {
   const [tax, setTax] = useState("0");
   const [note, setNote] = useState("");
   const [lines, setLines] = useState<Line[]>([]);
-  const money = (n: number, currency = me?.shop?.currency_code) =>
-    formatMoney(n, currency, me?.shop?.locale);
+  const money = (n: number, code = currency) => formatMoney(n, code, me?.shop?.locale);
   if (!can("reports.shop")) return <p>You need shop reporting permission to access billing.</p>;
   const validTax = isMoneyAmount(tax);
   return (
@@ -47,21 +49,32 @@ export function BillingPanel({ order }: { order: BoardOrder }) {
             </button>
           </p>
         )}
+        {payments.isPending && <p role="status">Loading payments…</p>}{" "}
         {invoices.data?.map((invoice) => (
           <Invoice
             key={invoice.id}
             invoice={invoice}
+            paymentsReady={payments.isSuccess}
             payments={payments.data?.filter((p) => p.invoice_id === invoice.id) ?? []}
             money={(n) => money(n, invoice.currency)}
           />
         ))}
-        {!invoices.data?.length && !invoices.isPending && (
+        {!invoices.data?.length && invoices.isSuccess && (
           <p className="text-sm text-muted-foreground">No invoice issued for this service.</p>
         )}
       </Panel>
       {!invoices.isPending &&
         !invoices.isError &&
-        !invoices.data?.some((i) => i.state === "issued") && (
+        !invoices.data?.some((i) => i.state === "issued") &&
+        (totals.isError ? (
+          <p role="alert">
+            Currency unavailable. <button onClick={() => void totals.refetch()}>Retry</button>
+          </p>
+        ) : !currency ? (
+          <p>
+            {totals.isPending ? "Loading currency…" : "Set the shop currency before invoicing."}
+          </p>
+        ) : (
           <Panel
             title="Create an itemized invoice"
             description="Issued invoices preserve their line items. To correct one, refund recorded payments, void it and issue a new invoice number."
@@ -174,7 +187,13 @@ export function BillingPanel({ order }: { order: BoardOrder }) {
             <ActionButton
               action="invoice"
               orderId={order.id}
-              data={{ number, lines, taxCents: validTax ? cents(tax) : 0, note }}
+              data={{
+                expectedCurrency: currency,
+                number,
+                lines,
+                taxCents: validTax ? cents(tax) : 0,
+                note,
+              }}
               disabled={
                 !lines.length ||
                 !!description.trim() ||
@@ -182,23 +201,26 @@ export function BillingPanel({ order }: { order: BoardOrder }) {
                 !number.trim() ||
                 note.trim().length < 3 ||
                 !validTax ||
-                !me?.shop?.currency_code
+                !currency ||
+                totals.isFetching
               }
               onDone={() => setLines([])}
             >
               Issue invoice
             </ActionButton>
           </Panel>
-        )}
+        ))}
     </div>
   );
 }
 function Invoice({
   invoice,
   payments,
+  paymentsReady,
   money,
 }: {
   invoice: Row<"invoices">;
+  paymentsReady: boolean;
   payments: Row<"payment_records">[];
   money: (value: number) => string;
 }) {
@@ -237,8 +259,13 @@ function Invoice({
         Subtotal {money(invoice.subtotal_cents)} · Tax {money(invoice.tax_cents)}
       </p>
       <p className="font-semibold">
-        Total {money(invoice.total_cents)} · Net collected {money(net)} · Balance{" "}
-        {money(invoice.total_cents - net)}
+        Total {money(invoice.total_cents)}
+        {paymentsReady && (
+          <>
+            {" "}
+            · Net collected {money(net)} · Balance {money(invoice.total_cents - net)}
+          </>
+        )}
       </p>
       <p className="text-sm text-muted-foreground">{invoice.note}</p>
       <ol className="space-y-1 text-sm">
@@ -249,7 +276,7 @@ function Invoice({
           </li>
         ))}
       </ol>
-      {invoice.state === "issued" && (
+      {paymentsReady && invoice.state === "issued" && (
         <>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Record type">

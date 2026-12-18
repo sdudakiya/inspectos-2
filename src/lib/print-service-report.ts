@@ -35,7 +35,7 @@ export function serviceReportHtml(data: PortalPayload, version?: PortalVersion):
     <h2>Findings and decisions</h2>${items
       .map(
         (item) =>
-          `<article class="finding"><div class="row"><h3>${escape(item.title)}</h3><span>${item.estimatedCostCents === null ? "" : escape(money(item.estimatedCostCents))}</span></div><p class="muted">${escape(item.category)} · ${item.condition === "green" ? "Looks good" : item.condition === "red" ? "Needs attention now" : "Recommended soon"}</p>${item.notes ? `<p>${escape(item.notes)}</p>` : ""}${item.condition !== "green" ? `<p><strong>${item.customerApproved === true ? "Approved" : item.customerApproved === false ? "Declined" : "Not authorized"}</strong></p>` : ""}<div class="photos">${item.media
+          `<article class="finding"><div class="row"><h3>${escape(item.title)}</h3><span>${item.condition === "green" || item.estimatedCostCents === null ? "" : escape(money(item.estimatedCostCents))}</span></div><p class="muted">${escape(item.category)} · ${item.condition === "green" ? "Looks good" : item.condition === "red" ? "Needs attention now" : "Recommended soon"}</p>${item.notes ? `<p>${escape(item.notes)}</p>` : ""}${item.condition !== "green" ? `<p><strong>${item.customerApproved === true ? "Approved" : item.customerApproved === false ? "Declined" : "Not authorized"}</strong></p>` : ""}<div class="photos">${item.media
             .filter((m) => m.type === "image")
             .map((m) =>
               m.url

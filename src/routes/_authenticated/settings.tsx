@@ -46,7 +46,7 @@ import {
   vendorsQuery,
   type Status,
 } from "@/lib/shop-data";
-import { THEMES, useTheme } from "@/lib/theme";
+import { THEMES, useTheme } from "@/lib/theme-context";
 import { cn } from "@/lib/utils";
 import { inviteStaff, updateProfile } from "@/api/shop.functions";
 

@@ -85,7 +85,12 @@ function Board() {
   );
   const lo = ordersResult.isLoading;
   const { data: bays = [] } = baysResult;
-  const loadError = statusesResult.isError || ordersResult.isError || baysResult.isError;
+  const appointmentsUnknown = appointmentsResult.isPending || appointmentsResult.isError;
+  const loadError =
+    appointmentsResult.isError ||
+    statusesResult.isError ||
+    ordersResult.isError ||
+    baysResult.isError;
   const [moving, setMoving] = useState<BoardOrder | null>(null);
   const [adding, setAdding] = useState(false);
   const [quickAddInitial, setQuickAddInitial] = useState<QuickAddInitialData | null>(null);
@@ -155,7 +160,7 @@ function Board() {
                   Live Board
                 </h1>
                 <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 font-mono text-xs font-semibold text-primary">
-                  {totalMatching} active
+                  {appointmentsUnknown ? "Appointments unavailable" : totalMatching + " active"}
                 </span>
               </div>
               <p className="hidden text-xs text-muted-foreground sm:block">
@@ -266,6 +271,7 @@ function Board() {
                 statusesResult.refetch(),
                 ordersResult.refetch(),
                 baysResult.refetch(),
+                appointmentsResult.refetch(),
               ])
             }
           >
@@ -311,16 +317,23 @@ function Board() {
                   className="flex w-full lg:w-80 shrink-0 flex-col rounded-2xl border border-border/50 glass shadow-glass overflow-hidden transition-all duration-200"
                 >
                   {/* Column Header */}
-                  <header
-                    onClick={() => toggleSwimlane(s.id)}
-                    className="flex cursor-pointer lg:cursor-default items-center gap-2.5 border-b border-border/40 bg-surface/80 px-3.5 py-3 select-none"
-                  >
+                  <header className="flex items-center gap-2.5 border-b border-border/40 bg-surface/80 px-3.5 py-3 select-none">
                     <span
                       className="h-3 w-3 shrink-0 rounded-full shadow-sm"
                       style={{ backgroundColor: s.color_hex || "var(--primary)" }}
                     />
                     <h2 className="flex-1 font-display text-sm font-bold uppercase tracking-wider text-foreground">
-                      {s.label}
+                      <span className="hidden lg:inline">{s.label}</span>
+                      <button
+                        type="button"
+                        className="flex w-full items-center justify-between lg:hidden"
+                        aria-expanded={!isCollapsed}
+                        aria-controls={"lane-" + s.id}
+                        onClick={() => toggleSwimlane(s.id)}
+                      >
+                        {s.label}
+                        {isCollapsed ? <ChevronRight /> : <ChevronDown />}
+                      </button>
                     </h2>
 
                     {isApptColumn && can("ro.create") && (
@@ -335,20 +348,15 @@ function Board() {
 
                     <span className="rounded-full bg-accent px-2 py-0.5 font-mono text-xs font-semibold text-muted-foreground">
                       {columnTotal}
-                    </span>
-
-                    {/* Mobile toggle arrow */}
-                    <span className="text-muted-foreground lg:hidden">
-                      {isCollapsed ? (
-                        <ChevronRight className="h-4 w-4" />
-                      ) : (
-                        <ChevronDown className="h-4 w-4" />
-                      )}
+                      {ordersResult.hasNextPage || (isApptColumn && appointmentsUnknown)
+                        ? " loaded"
+                        : ""}
                     </span>
                   </header>
 
                   {/* Card Container (collapsible on mobile, always visible on desktop) */}
                   <div
+                    id={"lane-" + s.id}
                     className={cn(
                       "flex-1 space-y-2.5 p-2.5 overflow-y-auto max-h-[calc(100vh-210px)] scrollbar-thin",
                       isCollapsed && "hidden lg:block",
@@ -387,11 +395,29 @@ function Board() {
                       />
                     ))}
 
-                    {!columnTotal && (
-                      <div className="rounded-xl border border-dashed border-border/40 p-6 text-center text-xs text-muted-foreground/70">
-                        No vehicles in {s.label}
-                      </div>
+                    {isApptColumn && appointmentsUnknown && (
+                      <p role="status">
+                        {appointmentsResult.isError
+                          ? "Appointments unavailable. Retry above."
+                          : "Loading appointments…"}
+                      </p>
                     )}
+                    {!columnTotal && ordersResult.hasNextPage && (
+                      <Button
+                        disabled={ordersResult.isFetchingNextPage}
+                        onClick={() => void ordersResult.fetchNextPage()}
+                      >
+                        Load more orders
+                      </Button>
+                    )}
+                    {!columnTotal &&
+                      !ordersResult.hasNextPage &&
+                      !ordersResult.isError &&
+                      !(isApptColumn && appointmentsUnknown) && (
+                        <div className="rounded-xl border border-dashed border-border/40 p-6 text-center text-xs text-muted-foreground/70">
+                          No vehicles in {s.label}
+                        </div>
+                      )}
                   </div>
                 </section>
               );

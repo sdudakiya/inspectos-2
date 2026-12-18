@@ -8,25 +8,27 @@ import { AuthContext, type AuthState, type Me } from "./auth-context";
 async function loadMe(session: Session | null): Promise<Me | null> {
   if (!session) return null;
   const uid = session.user.id;
-  const [{ data: profile }, { data: role }] = await Promise.all([
-    supabase
-      .from("profiles")
-      .select("first_name,last_name,email,shop_id")
-      .eq("id", uid)
-      .maybeSingle(),
-    supabase.from("user_roles").select("role").eq("user_id", uid).maybeSingle(),
-  ]);
+  const [{ data: profile, error: profileError }, { data: role, error: roleError }] =
+    await Promise.all([
+      supabase
+        .from("profiles")
+        .select("first_name,last_name,email,shop_id")
+        .eq("id", uid)
+        .maybeSingle(),
+      supabase.from("user_roles").select("role").eq("user_id", uid).maybeSingle(),
+    ]);
+  if (profileError || roleError) throw profileError ?? roleError;
   let shop: Me["shop"] = null;
   if (profile?.shop_id) {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("shops")
       .select(
         "id,name,phone_number,feature_flags,timezone,country_code,currency_code,locale,distance_unit,setup_completed_at",
       )
       .eq("id", profile.shop_id)
       .maybeSingle();
-    if (data)
-      shop = { ...data, feature_flags: (data.feature_flags ?? {}) as Record<string, unknown> };
+    if (error || !data || !role) throw error ?? new Error("Shop membership unavailable");
+    shop = { ...data, feature_flags: (data.feature_flags ?? {}) as Record<string, unknown> };
   }
   return {
     userId: uid,
@@ -40,6 +42,8 @@ async function loadMe(session: Session | null): Promise<Me | null> {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
+  const [failed, setFailed] = useState(false);
+  const [attempt, retry] = useState(0);
   const [session, setSession] = useState<Session | null>(null);
   const [me, setMe] = useState<Me | null>(null);
   const [loading, setLoading] = useState(true);
@@ -52,6 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       initialHash.get("type") === "invite" &&
       initialHash.has("access_token");
     let active = true;
+    let generation = 0;
     let currentUserId: string | null = null;
     const applySession = (nextSession: Session | null) => {
       if (!active) return;
@@ -65,18 +70,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       setSession(nextSession);
       const requestedUserId = nextUserId;
+      const request = ++generation;
       // Defer reads out of the auth callback, as Supabase recommends.
       setTimeout(() => {
         loadMe(nextSession)
           .then((loaded) => {
-            if (active && currentUserId === requestedUserId) {
+            if (active && generation === request && currentUserId === requestedUserId) {
+              setFailed(false);
               setMe(loaded);
               setLoading(false);
             }
           })
           .catch((error: unknown) => {
-            if (active && currentUserId === requestedUserId) {
+            if (active && generation === request && currentUserId === requestedUserId) {
               console.error("Could not load signed-in shop profile", error);
+              setFailed(true);
               setMe(null);
               setLoading(false);
             }
@@ -120,7 +128,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("storage", branchChanged);
       sub.subscription.unsubscribe();
     };
-  }, [queryClient]);
+  }, [queryClient, attempt]);
 
   const value: AuthState = {
     session,
@@ -136,5 +144,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(null);
     },
   };
+  if (
+    failed &&
+    session &&
+    !window.location.pathname.startsWith("/portal/") &&
+    window.location.pathname !== "/reset-password"
+  )
+    return (
+      <main className="p-6">
+        <p role="alert">Could not verify your shop membership.</p>
+        <button
+          className="underline"
+          onClick={() => {
+            setLoading(true);
+            setFailed(false);
+            retry((n) => n + 1);
+          }}
+        >
+          Retry
+        </button>{" "}
+        <button onClick={() => void value.signOut()}>Sign out</button>
+      </main>
+    );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

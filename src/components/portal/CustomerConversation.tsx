@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { customerOperation } from "@/api/customer-workflows.functions";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,7 @@ type Message = {
 };
 
 export function CustomerConversation({ token, complete }: { token: string; complete: boolean }) {
+  const qc = useQueryClient();
   const [body, setBody] = useState("");
   const [rating, setRating] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -43,7 +44,8 @@ export function CustomerConversation({ token, complete }: { token: string; compl
       else {
         setBody("");
         setRating(0);
-        await messages.refetch();
+        await qc.cancelQueries({ queryKey: ["customer-conversation", token] });
+        qc.setQueryData(["customer-conversation", token], result.data);
       }
     } catch {
       setError("Could not send your message. Please check connection and retry.");
@@ -86,10 +88,7 @@ export function CustomerConversation({ token, complete }: { token: string; compl
         {messages.data?.map((m) => {
           const isShop = m.direction === "shop";
           return (
-            <div
-              key={m.id}
-              className={cn("flex flex-col", isShop ? "items-start" : "items-end")}
-            >
+            <div key={m.id} className={cn("flex flex-col", isShop ? "items-start" : "items-end")}>
               <div
                 className={cn(
                   "max-w-[85%] rounded-2xl px-3.5 py-2.5 text-xs shadow-sm",
@@ -126,12 +125,15 @@ export function CustomerConversation({ token, complete }: { token: string; compl
       <div className="space-y-3 pt-2">
         {complete && (
           <div className="rounded-xl border border-border/40 bg-card/30 p-3">
-            <p className="text-xs font-medium text-foreground mb-1.5">Rate your workshop experience:</p>
+            <p className="text-xs font-medium text-foreground mb-1.5">
+              Rate your workshop experience:
+            </p>
             <div className="flex items-center gap-1.5">
               {[1, 2, 3, 4, 5].map((star) => (
                 <button
                   type="button"
                   key={star}
+                  disabled={busy}
                   onClick={() => setRating(rating === star ? 0 : star)}
                   className="p-1 rounded-md transition-transform hover:scale-110 active:scale-95"
                   aria-label={`${star} star`}
@@ -155,6 +157,7 @@ export function CustomerConversation({ token, complete }: { token: string; compl
           <textarea
             className="w-full min-h-[80px] rounded-xl border border-border/60 bg-card/60 p-3 text-xs text-foreground placeholder:text-muted-foreground/70 focus:outline-none focus:ring-1 focus:ring-primary resize-none"
             placeholder="Write a message to your service advisor..."
+            disabled={busy}
             value={body}
             maxLength={2000}
             onChange={(e) => setBody(e.target.value)}
@@ -198,11 +201,14 @@ export function ReplacementLink({ token }: { token: string }) {
   return (
     <div className="mx-auto mt-6 max-w-sm space-y-3 rounded-2xl border border-border/60 glass p-5 text-left shadow-glass">
       <p className="text-xs text-muted-foreground leading-relaxed">
-        Need a fresh link? Enter your phone number registered on this repair order to request a new one.
+        Need a fresh link? Enter your phone number registered on this repair order to request a new
+        one.
       </p>
 
       <div className="space-y-1">
-        <label className="text-xs font-medium text-foreground">Phone number with country code</label>
+        <label className="text-xs font-medium text-foreground">
+          Phone number with country code
+        </label>
         <input
           className="h-10 w-full rounded-xl border border-border/60 bg-card/60 px-3 font-mono text-xs text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-primary"
           type="tel"
@@ -269,6 +275,7 @@ export function CustomerBillingAndCollection({
   locale: string | null;
   timezone: string;
 }) {
+  const qc = useQueryClient();
   const [slot, setSlot] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -430,6 +437,7 @@ export function CustomerBillingAndCollection({
                 </label>
                 <select
                   className="h-10 w-full rounded-xl border border-border/60 bg-card/60 px-3 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-secondary"
+                  disabled={busy}
                   value={slot}
                   onChange={(e) => setSlot(e.target.value)}
                 >
@@ -452,8 +460,20 @@ export function CustomerBillingAndCollection({
                     const result = await customerOperation({
                       data: { action: "collection", token, start: new Date(slot).toISOString() },
                     });
-                    if (!result.ok) setMessage(result.message);
-                    else {
+                    if (
+                      !result.ok ||
+                      Date.parse((result.data as { booking?: string })?.booking ?? "") !==
+                        Date.parse(slot)
+                    ) {
+                      setMessage(
+                        result.ok
+                          ? "Pickup was not confirmed. Check availability."
+                          : result.message,
+                      );
+                      setSlot("");
+                      void qc.invalidateQueries({ queryKey: ["portal", token] });
+                      await collection.refetch();
+                    } else {
                       setMessage("Your collection time is booked!");
                       setSlot("");
                       await collection.refetch();
