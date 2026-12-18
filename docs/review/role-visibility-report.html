@@ -1,0 +1,1796 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ClaritAuto Role Visibility &amp; Permissions Report</title>
+    <style>
+      :root {
+        --bg: #f8fafc;
+        --surface: #ffffff;
+        --surface-2: #f1f5f9;
+        --accent: #e2e8f0;
+        --border: #cbd5e1;
+        --border-soft: #e2e8f0;
+        --fg: #0f172a;
+        --muted: #475569;
+        --primary: #2563eb;
+        --primary-fg: #ffffff;
+        --secondary: #0284c7;
+        --success: #16a34a;
+        --warning: #d97706;
+        --error: #dc2626;
+        --code-bg: #f1f5f9;
+        --code-fg: #1e293b;
+        --shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+      }
+
+      html.dark {
+        --bg: #0b1120;
+        --surface: #111827;
+        --surface-2: #0f172a;
+        --accent: #1e293b;
+        --border: #334155;
+        --border-soft: #1f2937;
+        --fg: #f8fafc;
+        --muted: #94a3b8;
+        --primary: #3b82f6;
+        --primary-fg: #ffffff;
+        --secondary: #38bdf8;
+        --success: #22c55e;
+        --warning: #f59e0b;
+        --error: #f87171;
+        --code-bg: #1e293b;
+        --code-fg: #e2e8f0;
+        --shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+        font-size: 14px;
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 12px;
+        background: var(--code-bg);
+        color: var(--code-fg);
+        padding: 2px 6px;
+        border-radius: 5px;
+      }
+
+      .container {
+        max-width: 1280px;
+        margin: 0 auto;
+        padding: 24px 16px 48px;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
+
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        box-shadow: var(--shadow);
+      }
+
+      .header-card {
+        padding: 22px;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+      }
+      .header-top {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 16px;
+      }
+
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--primary);
+      }
+
+      .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 9999px;
+        display: inline-block;
+        flex-shrink: 0;
+      }
+      .dot-primary {
+        background: var(--primary);
+      }
+      .dot-success {
+        background: var(--success);
+      }
+      .dot-warning {
+        background: var(--warning);
+      }
+      .dot-secondary {
+        background: var(--secondary);
+      }
+      .dot-muted {
+        background: var(--muted);
+      }
+
+      h1 {
+        margin: 6px 0;
+        font-size: 24px;
+        line-height: 1.25;
+        font-weight: 750;
+      }
+      h2 {
+        margin: 0;
+        font-size: 17px;
+        font-weight: 700;
+      }
+      h3 {
+        margin: 0;
+        font-size: 14px;
+        font-weight: 700;
+      }
+
+      .subtitle {
+        margin: 0;
+        color: var(--muted);
+        max-width: 780px;
+        font-size: 13px;
+      }
+
+      .header-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .pill-status {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 6px 12px;
+        border-radius: 9999px;
+        font-size: 12px;
+        font-weight: 600;
+        background: var(--surface-2);
+        border: 1px solid var(--border);
+      }
+
+      .theme-btn {
+        cursor: pointer;
+        padding: 6px 12px;
+        border-radius: 9999px;
+        font-size: 12px;
+        font-weight: 600;
+        background: var(--surface-2);
+        color: var(--fg);
+        border: 1px solid var(--border);
+      }
+      .theme-btn:hover {
+        background: var(--accent);
+      }
+
+      .kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+        gap: 12px;
+      }
+
+      .kpi {
+        background: var(--surface-2);
+        border: 1px solid var(--border-soft);
+        border-radius: 10px;
+        padding: 14px;
+      }
+      .kpi-label {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .kpi-val {
+        font-size: 24px;
+        font-weight: 750;
+        margin-top: 4px;
+        font-variant-numeric: tabular-nums;
+      }
+      .kpi-sub {
+        font-size: 12px;
+        color: var(--muted);
+        margin-top: 2px;
+      }
+
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .tabs {
+        display: inline-flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 6px;
+      }
+
+      .btn {
+        cursor: pointer;
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 600;
+        padding: 8px 14px;
+        border-radius: 8px;
+        transition:
+          background 0.15s,
+          color 0.15s;
+      }
+      .btn:hover {
+        color: var(--fg);
+        background: var(--surface-2);
+      }
+      .btn.active {
+        background: var(--primary);
+        color: var(--primary-fg);
+      }
+
+      .filter-pill {
+        cursor: pointer;
+        border: 1px solid var(--border-soft);
+        background: var(--surface-2);
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 600;
+        padding: 6px 12px;
+        border-radius: 8px;
+      }
+      .filter-pill:hover {
+        color: var(--fg);
+      }
+      .filter-pill.active {
+        background: var(--primary);
+        color: var(--primary-fg);
+        border-color: var(--primary);
+      }
+
+      .search-input {
+        width: 280px;
+        max-width: 100%;
+        height: 38px;
+        padding: 0 12px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--fg);
+        font-size: 13px;
+      }
+      .search-input:focus {
+        outline: 2px solid var(--primary);
+        outline-offset: -1px;
+      }
+
+      .filter-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 12px 14px;
+      }
+
+      .pill-group {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+      }
+
+      .toggle-label {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        color: var(--muted);
+        cursor: pointer;
+        user-select: none;
+      }
+
+      .hidden {
+        display: none !important;
+      }
+
+      .role-list {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      .role-head {
+        padding: 18px 20px;
+        border-bottom: 1px solid var(--border-soft);
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .role-title-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px 10px;
+        border-radius: 9999px;
+        font-size: 11px;
+        font-weight: 700;
+        border: 1px solid var(--border);
+        background: var(--surface-2);
+      }
+      .badge-ok {
+        color: var(--success);
+      }
+      .badge-minor {
+        color: var(--secondary);
+      }
+      .badge-warn {
+        color: var(--warning);
+      }
+      .badge-high {
+        color: var(--error);
+      }
+
+      .role-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+      }
+      @media (max-width: 820px) {
+        .role-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .role-col {
+        padding: 18px 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .role-col + .role-col {
+        background: var(--surface-2);
+        border-left: 1px solid var(--border-soft);
+      }
+      @media (max-width: 820px) {
+        .role-col + .role-col {
+          border-left: none;
+          border-top: 1px solid var(--border-soft);
+        }
+      }
+
+      .col-heading {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--muted);
+      }
+
+      .item-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .item-row {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+      }
+      .item-dot {
+        margin-top: 6px;
+      }
+      .item-title {
+        font-weight: 650;
+        font-size: 13px;
+      }
+      .item-title.is-gap {
+        color: var(--warning);
+      }
+      .item-detail {
+        font-size: 12px;
+        color: var(--muted);
+        margin-top: 2px;
+      }
+      .item-ref {
+        font-family: ui-monospace, SFMono-Regular, monospace;
+        font-size: 11px;
+        color: var(--primary);
+        margin-top: 3px;
+        word-break: break-all;
+      }
+
+      .gap-tag {
+        display: inline-block;
+        margin-left: 6px;
+        font-size: 11px;
+        font-weight: 600;
+        padding: 1px 6px;
+        border-radius: 5px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--warning);
+      }
+
+      .panel-pad {
+        padding: 18px 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      .table-wrap {
+        overflow-x: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12px;
+        text-align: left;
+      }
+      th {
+        padding: 10px 8px;
+        border-bottom: 1px solid var(--border);
+        color: var(--muted);
+        font-weight: 700;
+        white-space: nowrap;
+      }
+      td {
+        padding: 10px 8px;
+        border-bottom: 1px solid var(--border-soft);
+        vertical-align: middle;
+      }
+      tr:hover td {
+        background: var(--surface-2);
+      }
+
+      .group-title {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--primary);
+        margin: 18px 0 8px;
+      }
+      .group-title:first-child {
+        margin-top: 0;
+      }
+
+      .cell-pill {
+        display: inline-block;
+        padding: 3px 8px;
+        border-radius: 6px;
+        font-size: 11px;
+        font-weight: 600;
+        white-space: nowrap;
+        border: 1px solid var(--border-soft);
+        background: var(--surface-2);
+      }
+      .cell-ok {
+        color: var(--success);
+      }
+      .cell-ro {
+        color: var(--secondary);
+      }
+      .cell-warn {
+        color: var(--warning);
+        border-color: var(--border);
+        background: var(--accent);
+      }
+      .cell-err {
+        color: var(--error);
+        border-color: var(--border);
+        background: var(--accent);
+      }
+      .cell-hide {
+        color: var(--muted);
+        border-color: transparent;
+        background: transparent;
+      }
+
+      .gap-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+        gap: 14px;
+      }
+      .gap-card {
+        padding: 18px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 14px;
+      }
+      .gap-top {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .gap-meta {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+      }
+      .gap-id {
+        font-family: ui-monospace, SFMono-Regular, monospace;
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--muted);
+      }
+      .gap-foot {
+        padding-top: 12px;
+        border-top: 1px solid var(--border-soft);
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .check-circle {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 20px;
+        height: 20px;
+        border-radius: 9999px;
+        background: var(--surface-2);
+        border: 1px solid var(--border-soft);
+        color: var(--success);
+        font-weight: 700;
+      }
+
+      .empty {
+        padding: 32px;
+        text-align: center;
+        color: var(--muted);
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header class="card header-card">
+        <div class="header-top">
+          <div>
+            <div class="eyebrow">
+              <span class="dot dot-primary"></span>ClaritAuto / ShopOS Access Audit
+            </div>
+            <h1>Role Visibility: Should See vs. Sees Right Now</h1>
+            <p class="subtitle">
+              Comparison of intended role design (from <code>src/lib/permissions.ts</code>,
+              <code>public.role_permissions()</code>, and
+              <code>docs/implementation/persona-workflows.md</code>) against actual UI gates,
+              routes, and RLS policies.
+            </p>
+          </div>
+          <div class="header-actions">
+            <span class="pill-status"
+              ><span class="dot dot-success"></span>Write RPCs &amp; Billing RLS Enforced</span
+            >
+            <span class="pill-status"
+              ><span class="dot dot-warning"></span>7 UI / Read-Scope Gaps</span
+            >
+            <button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="kpi-label">Roles Audited</div>
+            <div class="kpi-val">6</div>
+            <div class="kpi-sub">5 staff roles + Customer</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Defined Permissions</div>
+            <div class="kpi-val">19</div>
+            <div class="kpi-sub">Synced SQL &amp; UI map</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">UI / Scope Discrepancies</div>
+            <div class="kpi-val" style="color: var(--warning)">7</div>
+            <div class="kpi-sub">Over-exposed nav, tabs &amp; reads</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Most Affected Roles</div>
+            <div class="kpi-val" style="font-size: 19px">Tech &amp; Parts</div>
+            <div class="kpi-sub">See un-gated Advisor/Admin UI</div>
+          </div>
+        </div>
+      </header>
+
+      <div class="toolbar">
+        <div class="tabs" role="tablist">
+          <button data-tab="roles" class="btn active">Role Breakdown</button>
+          <button data-tab="matrix" class="btn">Screen &amp; Feature Matrix</button>
+          <button data-tab="gaps" class="btn">Gap &amp; Fix Register (7)</button>
+          <button data-tab="permissions" class="btn">19-Permission Map</button>
+        </div>
+        <input
+          id="global-search"
+          class="search-input"
+          type="search"
+          placeholder="Filter roles, screens, gaps, permissions…"
+        />
+      </div>
+
+      <section id="view-roles" style="display: flex; flex-direction: column; gap: 14px">
+        <div class="card filter-bar">
+          <div id="role-pills" class="pill-group"></div>
+          <label class="toggle-label">
+            <input id="only-gaps-toggle" type="checkbox" />
+            <span>Highlight gaps only</span>
+          </label>
+        </div>
+        <div id="roles-container" class="role-list"></div>
+      </section>
+
+      <section id="view-matrix" class="hidden">
+        <div class="card panel-pad">
+          <div class="toolbar">
+            <div>
+              <h2>Actual vs. Intended Access Across Screens &amp; Controls</h2>
+              <p class="subtitle">
+                Items marked <code>(!)</code> indicate UI or read exposure beyond the role's
+                intended scope.
+              </p>
+            </div>
+            <div class="pill-group">
+              <span class="pill-status"><span class="dot dot-success"></span>Expected</span>
+              <span class="pill-status"><span class="dot dot-secondary"></span>Read-only</span>
+              <span class="pill-status"><span class="dot dot-warning"></span>Gap</span>
+              <span class="pill-status"><span class="dot dot-muted"></span>Hidden</span>
+            </div>
+          </div>
+          <div id="matrix-container" class="table-wrap"></div>
+        </div>
+      </section>
+
+      <section
+        id="view-gaps"
+        class="hidden"
+        style="display: flex; flex-direction: column; gap: 14px"
+      >
+        <div class="card filter-bar">
+          <div class="pill-group">
+            <span style="font-size: 12px; font-weight: 700; color: var(--muted); margin-right: 4px"
+              >Severity:</span
+            >
+            <button data-sev="all" class="filter-pill active">All (7)</button>
+            <button data-sev="high" class="filter-pill">High</button>
+            <button data-sev="medium" class="filter-pill">Medium</button>
+            <button data-sev="low" class="filter-pill">Low</button>
+          </div>
+        </div>
+        <div id="gaps-container" class="gap-grid"></div>
+      </section>
+
+      <section id="view-permissions" class="hidden">
+        <div class="card panel-pad">
+          <div>
+            <h2>Database &amp; UI Permission Matrix</h2>
+            <p class="subtitle">
+              Exact mapping from <code>src/lib/permissions.ts</code> and
+              <code>public.role_permissions()</code>.
+            </p>
+          </div>
+          <div id="permissions-container" class="table-wrap"></div>
+        </div>
+      </section>
+    </div>
+
+    <script>
+      const prefersDark =
+        window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      if (prefersDark) document.documentElement.classList.add("dark");
+      document.getElementById("theme-toggle").addEventListener("click", () => {
+        document.documentElement.classList.toggle("dark");
+      });
+
+      const ROLES = [
+        {
+          id: "mso_admin",
+          label: "MSO Admin",
+          code: "mso_admin",
+          permCount: "19 / 19",
+          status: "ok",
+          statusLabel: "Fully Aligned",
+          summary:
+            "Multi-shop operator with full control across every branch they belong to, plus cross-branch reporting.",
+          shouldSee: [
+            {
+              title: "All 8 navigation pages",
+              detail:
+                "Board, Work, Schedule, BayWatch, History, Reports, Branches, Settings, plus Check-in.",
+              status: "ok",
+            },
+            {
+              title: "Cross-branch comparison & branch creation",
+              detail:
+                "Create/switch branches in Branches and toggle 'Compare Branches' in Reports (reports.mso).",
+              status: "ok",
+            },
+            {
+              title: "All shop, staff, pipeline, DVI & billing controls",
+              detail:
+                "Full RO lifecycle, reopen completed orders, manage staff/invites, itemized invoicing & payment ledger.",
+              status: "ok",
+            },
+          ],
+          seesNow: [
+            {
+              title: "Matches expected visibility",
+              detail:
+                "Sees all 8 nav links, all 9 RO tabs, all 7 Settings tabs, and the 'Compare Branches' toggle in reports.tsx.",
+              status: "ok",
+            },
+          ],
+          gaps: [],
+        },
+        {
+          id: "owner",
+          label: "Owner",
+          code: "owner",
+          permCount: "18 / 19",
+          status: "ok",
+          statusLabel: "Fully Aligned",
+          summary:
+            "Full single-shop owner: operations, billing, staff/invite management, shop/pipeline settings, and reopening closed ROs.",
+          shouldSee: [
+            {
+              title: "Everything except cross-branch MSO comparison",
+              detail:
+                "Has all permissions except reports.mso; can create/switch branches via staff.manage.",
+              status: "ok",
+            },
+            {
+              title: "Reopen & identity correction",
+              detail:
+                "Can reopen terminal ROs (ro.reopen) and correct check-in identity in CHECKED_IN status.",
+              status: "ok",
+            },
+            {
+              title: "Shop & pipeline configuration + Staff management",
+              detail:
+                "Full access to Shop Profile, Staff & Roles (invites, role edits, active toggles), Bays & Vendors, Pipeline, DVI Templates.",
+              status: "ok",
+            },
+          ],
+          seesNow: [
+            {
+              title: "Matches expected visibility",
+              detail:
+                "Sees all 8 nav items, all 9 RO tabs, all 7 Settings tabs, Branches page, Reopen CTA, and single-branch Reports (no Compare Branches checkbox).",
+              status: "ok",
+            },
+          ],
+          gaps: [],
+        },
+        {
+          id: "advisor",
+          label: "Service Advisor",
+          code: "advisor",
+          permCount: "13 / 19",
+          status: "minor",
+          statusLabel: "Minor UI Exposure",
+          summary:
+            "Front-of-house & customer workflow owner: check-ins, scheduling, DVI review/publish/acknowledge, customer comms, QC, and billing.",
+          shouldSee: [
+            {
+              title: "Front-desk & operational views",
+              detail:
+                "Board (with approval inbox banner & check-in), Work (Inspections & Approvals, Follow-ups, Customer Inquiries), Schedule, BayWatch, History, Reports.",
+              status: "ok",
+            },
+            {
+              title: "Full customer, DVI review & billing RO tabs",
+              detail:
+                "Inspection (review/publish/acknowledge), Work & QC, Parts (view & request only), Follow-ups, Billing, Documents, Customer View, Messages, Audit Trail.",
+              status: "ok",
+            },
+            {
+              title: "No shop configuration, staff admin, or stock admin",
+              detail:
+                "Should not manage staff/invites, edit bays/pipeline/DVI templates, manage stock/suppliers, reopen closed ROs, or switch branches.",
+              status: "ok",
+            },
+          ],
+          seesNow: [
+            {
+              title: "Nav & main operational workflows match",
+              detail:
+                "Branches nav item, Branches page, Stock/Supplier panels, and Shop Profile settings tab are properly hidden.",
+              status: "ok",
+            },
+            {
+              title: "Staff & Roles + read-only config tabs in Settings",
+              detail:
+                "Settings still shows Staff & Roles (lists all staff names, emails, and roles without edit controls) and read-only Bays & Vendors, Pipeline, and DVI Templates tabs.",
+              status: "gap",
+              ref: "src/routes/_authenticated/settings.tsx:117-195",
+            },
+            {
+              title: "Can edit repair tasks & clock labor",
+              detail:
+                "Because advisor has dvi.edit + ro.assign_bay, RepairWorkPanel makes all tasks and labor clocks editable for advisors too.",
+              status: "info",
+              ref: "src/components/operations/RepairWorkPanel.tsx:30-33",
+            },
+          ],
+          gaps: ["Settings exposes Staff & Roles (staff emails/roles) and read-only config tabs."],
+        },
+        {
+          id: "technician",
+          label: "Technician",
+          code: "technician",
+          permCount: "5 / 19",
+          status: "warn",
+          statusLabel: "Multiple UI & Read Gaps",
+          summary:
+            "Bay execution & inspection specialist: board.view, ro.transition, dvi.view, dvi.edit, qc.signoff.",
+          shouldSee: [
+            {
+              title: "Focused technician workspace",
+              detail:
+                "Board (read + Move status), Work → My Assigned Work & QC Pending, and assigned RO details.",
+              status: "ok",
+            },
+            {
+              title: "Inspection & Repair Execution",
+              detail:
+                "Inspection tab (edit findings/photos, submit for advisor review, revise) and Work & QC tab (tasks & labor clock on assigned ROs + QC sign-off).",
+              status: "ok",
+            },
+            {
+              title: "Request parts & upload documents",
+              detail:
+                "Parts tab (request parts via ro.transition) and Documents tab (upload/revoke via dvi.edit).",
+              status: "ok",
+            },
+            {
+              title: "Should NOT see",
+              detail:
+                "Check-in forms, scheduling/bay admin, billing/reports, customer messaging/conversations, advisor review/publish queues, or staff/shop settings.",
+              status: "ok",
+            },
+          ],
+          seesNow: [
+            {
+              title: "Check-in vehicle button exposed in App Shell",
+              detail:
+                "Mobile center '+' FAB and desktop sidebar 'Check in vehicle' button are not gated by ro.create; opens full QuickAddDialog before failing on submit.",
+              status: "gap",
+              ref: "src/routes/_authenticated/route.tsx:184-190, 334-358",
+            },
+            {
+              title: "Extra queues in Work page",
+              detail:
+                "Defaults to My Assigned Work, but 'Inspections & Approvals' (advisor queue) and 'Parts Blockers' are visible alongside 'QC Pending'.",
+              status: "gap",
+              ref: "src/routes/_authenticated/work.tsx:120-131",
+            },
+            {
+              title: "Customer conversations & follow-ups readable on RO",
+              detail:
+                "RO 'Follow-ups' tab renders customer conversation history and follow-ups because RLS shop_read only checks board.view.",
+              status: "gap",
+              ref: "src/components/operations/CoordinationPanel.tsx:8-124",
+            },
+            {
+              title: "Dead-end 'Messages' tab + active 'Customer View' updates",
+              detail:
+                "Messages tab appears in tab bar (shows access denied on click). Customer View allows posting customer updates (gated by ro.transition).",
+              status: "gap",
+              ref: "src/components/ro/MessagesPanel.tsx:66-69, ServicePanel.tsx:123",
+            },
+            {
+              title: "Can reassign Service Advisor in RO header",
+              detail:
+                "Service Advisor dropdown and assign_advisor RPC are gated by ro.transition instead of ro.assign_bay / ro.create.",
+              status: "gap",
+              ref: "src/routes/_authenticated/ro.$orderId.tsx:382",
+            },
+            {
+              title: "Schedule, BayWatch, History & Settings config tabs",
+              detail:
+                "Sees Schedule (read-only), BayWatch (read-only), History, and Settings Staff & Roles + read-only Bays/Pipeline/DVI tabs.",
+              status: "gap",
+              ref: "src/routes/_authenticated/route.tsx:62-64, settings.tsx:117-195",
+            },
+          ],
+          gaps: [
+            "App shell Check-in button visible without ro.create",
+            "Work page shows Inspections & Approvals and Parts Blockers queues",
+            "RO Follow-ups tab leaks customer conversations & follow-ups via board.view RLS",
+            "RO Messages tab visible (dead-end) & Customer View post-update enabled via ro.transition",
+            "RO Service Advisor dropdown enabled via ro.transition",
+            "Schedule, BayWatch, History & Settings Staff/Config tabs exposed",
+          ],
+        },
+        {
+          id: "parts_specialist",
+          label: "Parts Specialist",
+          code: "parts_specialist",
+          permCount: "3 / 19",
+          status: "warn",
+          statusLabel: "Most Over-Exposed UI",
+          summary: "Parts fulfillment & stock specialist: board.view, parts.manage, ro.transition.",
+          shouldSee: [
+            {
+              title: "Parts fulfillment & inventory",
+              detail:
+                "Board (read + Move status for WAITING_PARTS), Work → Parts Blockers, Stock adjustments, and Add Parts Supplier.",
+              status: "ok",
+            },
+            {
+              title: "RO Parts tab & read-only order context",
+              detail: "Request, order (PO), backorder, receive, and return parts on ROs.",
+              status: "ok",
+            },
+            {
+              title: "Should NOT see",
+              detail:
+                "Check-in forms, advisor/tech/QC work queues, customer conversations/updates, advisor assignment, billing/reports, or staff/shop settings.",
+              status: "ok",
+            },
+          ],
+          seesNow: [
+            {
+              title: "Check-in vehicle button exposed in App Shell",
+              detail:
+                "Mobile '+' FAB and desktop 'Check in vehicle' button shown without ro.create.",
+              status: "gap",
+              ref: "src/routes/_authenticated/route.tsx:184-190, 334-358",
+            },
+            {
+              title: "Irrelevant Work queues shown",
+              detail:
+                "Defaults to Parts Blockers, but still displays 'My Assigned Work', 'Inspections & Approvals', and 'QC Pending'.",
+              status: "gap",
+              ref: "src/routes/_authenticated/work.tsx:120-131",
+            },
+            {
+              title: "Can post Customer View updates & change Service Advisor",
+              detail:
+                "Because both use can('ro.transition'), Parts Specialists have enabled controls to post customer-facing updates and reassign advisors.",
+              status: "gap",
+              ref: "src/components/ro/ServicePanel.tsx:123, ro.$orderId.tsx:382",
+            },
+            {
+              title: "Customer conversations & all non-billing RO tabs visible",
+              detail:
+                "Can open Follow-ups (reads customer messages/follow-ups), Inspection (read-only), Work & QC (read-only), Documents (read-only), and Messages (access-denied).",
+              status: "gap",
+              ref: "src/routes/_authenticated/ro.$orderId.tsx:518-582",
+            },
+            {
+              title: "Schedule, BayWatch, History & Settings config tabs",
+              detail:
+                "Sees read-only Schedule, BayWatch, History, and Settings Staff & Roles + read-only Bays/Pipeline/DVI tabs.",
+              status: "gap",
+              ref: "src/routes/_authenticated/settings.tsx:117-195",
+            },
+          ],
+          gaps: [
+            "App shell Check-in button visible without ro.create",
+            "Work page shows My Assigned Work, Inspections & Approvals, QC Pending",
+            "Customer View update form & Service Advisor dropdown enabled via ro.transition",
+            "RO Follow-ups tab exposes customer conversation & follow-ups",
+            "Schedule, BayWatch, History, Messages tab & Settings Staff/Config tabs exposed",
+          ],
+        },
+        {
+          id: "customer",
+          label: "Customer",
+          code: "customer",
+          permCount: "Portal / RPC only",
+          status: "ok",
+          statusLabel: "Strictly Isolated",
+          summary:
+            "Vehicle owner accessing a 90-day hashed service link (/portal/...) or verified-email visit history (/customer).",
+          shouldSee: [
+            {
+              title: "Service link portal",
+              detail:
+                "Vehicle status, published DVI findings/photos, approve/decline & e-sign, itemized invoices & payments, collection booking, Q&A & feedback.",
+              status: "ok",
+            },
+            {
+              title: "Verified-email account (/customer)",
+              detail:
+                "Read-only list of own service visits across shops matching verified auth email via customer_services() RPC.",
+              status: "ok",
+            },
+            {
+              title: "Zero access to shop workspace",
+              detail: "No staff profile/shop membership; redirected out of /_authenticated routes.",
+              status: "ok",
+            },
+          ],
+          seesNow: [
+            {
+              title: "Matches expected isolation",
+              detail:
+                "current_shop_id() returns NULL, redirecting any /_authenticated navigation to /customer. Service links only expose their specific order via service-role Edge Function.",
+              status: "ok",
+              ref: "src/routes/_authenticated/route.tsx:48-50, customer.tsx:52-59",
+            },
+          ],
+          gaps: [],
+        },
+      ];
+
+      const MATRIX_GROUPS = [
+        {
+          group: "Primary Navigation (src/routes/_authenticated/route.tsx)",
+          rows: [
+            {
+              item: "Board (/board)",
+              mso_admin: "full",
+              owner: "full",
+              advisor: "full",
+              technician: "ro_move",
+              parts_specialist: "ro_move",
+              note: "Approval inbox & +Check-in gated by dvi.send / ro.create",
+            },
+            {
+              item: "Work (/work)",
+              mso_admin: "full",
+              owner: "full",
+              advisor: "full",
+              technician: "gap_extra",
+              parts_specialist: "gap_extra",
+              note: "Tech/Parts see advisor/irrelevant queues in Work",
+            },
+            {
+              item: "Schedule (/schedule)",
+              mso_admin: "full",
+              owner: "full",
+              advisor: "full",
+              technician: "readonly_gap",
+              parts_specialist: "readonly_gap",
+              note: "perm: null — Tech & Parts see all customer appointments read-only",
+            },
+            {
+              item: "BayWatch (/bays)",
+              mso_admin: "full",
+              owner: "full",
+              advisor: "full",
+              technician: "readonly_gap",
+              parts_specialist: "readonly_gap",
+              note: "perm: null — Tech & Parts see bay occupancy read-only",
+            },
+            {
+              item: "History (/history)",
+              mso_admin: "full",
+              owner: "full",
+              advisor: "full",
+              technician: "readonly_gap",
+              parts_specialist: "readonly_gap",
+              note: "perm: null — All staff can browse all shop service records",
+            },
+            {
+              item: "Reports (/reports)",
+              mso_admin: "full_mso",
+              owner: "full",
+              advisor: "full",
+              technician: "hidden",
+              parts_specialist: "hidden",
+              note: "Gated by reports.shop; Compare Branches gated by reports.mso",
+            },
+            {
+              item: "Branches (/branches)",
+              mso_admin: "full",
+              owner: "full",
+              advisor: "hidden",
+              technician: "hidden",
+              parts_specialist: "hidden",
+              note: "Gated by staff.manage",
+            },
+            {
+              item: "Settings (/settings)",
+              mso_admin: "full",
+              owner: "full",
+              advisor: "gap_extra",
+              technician: "gap_extra",
+              parts_specialist: "gap_extra",
+              note: "Shop Profile hidden, but Staff & Roles + read-only config tabs shown to all",
+            },
+            {
+              item: "App Shell Check-in (+ FAB / Sidebar)",
+              mso_admin: "full",
+              owner: "full",
+              advisor: "full",
+              technician: "gap_write",
+              parts_specialist: "gap_write",
+              note: "Not gated by ro.create in route.tsx; opens QuickAddDialog for all roles",
+            },
+          ],
+        },
+        {
+          group: "Work Queues & Inventory (src/routes/_authenticated/work.tsx)",
+          rows: [
+            {
+              item: "My Assigned Work",
+              mso_admin: "full",
+              owner: "full",
+              advisor: "full",
+              technician: "full",
+              parts_specialist: "gap_extra",
+              note: "Shown to all roles (unnecessary for Parts)",
+            },
+            {
+              item: "Inspections & Approvals",
+              mso_admin: "full",
+              owner: "full",
+              advisor: "full",
+              technician: "gap_extra",
+              parts_specialist: "gap_extra",
+              note: "Advisor handoff queue shown to Tech & Parts",
+            },
+            {
+              item: "Parts Blockers",
+              mso_admin: "full",
+              owner: "full",
+              advisor: "full",
+              technician: "gap_extra",
+              parts_specialist: "full",
+              note: "Shown to all roles",
+            },
+            {
+              item: "QC Pending",
+              mso_admin: "full",
+              owner: "full",
+              advisor: "full",
+              technician: "full",
+              parts_specialist: "gap_extra",
+              note: "Shown to Parts Specialist despite no qc.signoff",
+            },
+            {
+              item: "Follow-ups & Customer Inquiries",
+              mso_admin: "full",
+              owner: "full",
+              advisor: "full",
+              technician: "hidden",
+              parts_specialist: "hidden",
+              note: "Properly gated by can('messages.send')",
+            },
+            {
+              item: "Stock & Add Parts Supplier",
+              mso_admin: "full",
+              owner: "full",
+              advisor: "hidden",
+              technician: "hidden",
+              parts_specialist: "full",
+              note: "Properly gated by can('parts.manage')",
+            },
+          ],
+        },
+        {
+          group: "Repair Order Tabs & Header (src/routes/_authenticated/ro.$orderId.tsx)",
+          rows: [
+            {
+              item: "Header: Service Advisor dropdown",
+              mso_admin: "full",
+              owner: "full",
+              advisor: "full",
+              technician: "gap_write",
+              parts_specialist: "gap_write",
+              note: "Gated by ro.transition instead of ro.assign_bay / ro.create",
+            },
+            {
+              item: "Header: Bay & Technician dropdowns",
+              mso_admin: "full",
+              owner: "full",
+              advisor: "full",
+              technician: "readonly",
+              parts_specialist: "readonly",
+              note: "Properly gated by ro.assign_bay",
+            },
+            {
+              item: "Header: Move Status / Archive",
+              mso_admin: "full",
+              owner: "full",
+              advisor: "full",
+              technician: "move_only",
+              parts_specialist: "move_only",
+              note: "Move via ro.transition; Archive via ro.archive; Reopen via ro.reopen",
+            },
+            {
+              item: "Tab: Inspection",
+              mso_admin: "full",
+              owner: "full",
+              advisor: "full",
+              technician: "tech_dvi",
+              parts_specialist: "readonly",
+              note: "Edit/submit via dvi.edit; review/publish/ack via dvi.send",
+            },
+            {
+              item: "Tab: Work & QC",
+              mso_admin: "full",
+              owner: "full",
+              advisor: "full",
+              technician: "assigned_qc",
+              parts_specialist: "readonly",
+              note: "Tasks/clock via dvi.edit (+ assigned or ro.assign_bay); QC via qc.signoff",
+            },
+            {
+              item: "Tab: Parts",
+              mso_admin: "full",
+              owner: "full",
+              advisor: "request_only",
+              technician: "request_only",
+              parts_specialist: "full",
+              note: "Request via ro.transition; order/receive/return via parts.manage",
+            },
+            {
+              item: "Tab: Follow-ups (Conversation & Reminders)",
+              mso_admin: "full",
+              owner: "full",
+              advisor: "full",
+              technician: "gap_read",
+              parts_specialist: "gap_read",
+              note: "Tab un-gated; RLS shop_read only checks board.view",
+            },
+            {
+              item: "Tab: Billing",
+              mso_admin: "full",
+              owner: "full",
+              advisor: "full",
+              technician: "hidden",
+              parts_specialist: "hidden",
+              note: "Properly gated by reports.shop",
+            },
+            {
+              item: "Tab: Documents",
+              mso_admin: "full",
+              owner: "full",
+              advisor: "full",
+              technician: "full",
+              parts_specialist: "readonly",
+              note: "Upload/revoke gated by dvi.edit",
+            },
+            {
+              item: "Tab: Customer View (Service Updates)",
+              mso_admin: "full",
+              owner: "full",
+              advisor: "full",
+              technician: "gap_write",
+              parts_specialist: "gap_write",
+              note: "Post update form gated by ro.transition",
+            },
+            {
+              item: "Tab: Messages",
+              mso_admin: "full",
+              owner: "full",
+              advisor: "full",
+              technician: "gap_deadend",
+              parts_specialist: "gap_deadend",
+              note: "Tab button shown; clicking shows access-denied message",
+            },
+            {
+              item: "Tab: Audit Trail",
+              mso_admin: "full",
+              owner: "full",
+              advisor: "full",
+              technician: "readonly",
+              parts_specialist: "readonly",
+              note: "audit_read RLS allows all shop members",
+            },
+          ],
+        },
+      ];
+
+      const GAPS = [
+        {
+          id: "GAP-01",
+          severity: "high",
+          title: "Customer conversations & follow-ups readable by Tech and Parts roles",
+          roles: ["Technician", "Parts Specialist"],
+          where: "CoordinationPanel.tsx + 0016_persona_workflows.sql (L81-82)",
+          cause:
+            "The Follow-ups tab is shown to every role on an RO, and the RLS SELECT policy (shop_read) on followups and service_conversations only requires has_permission('board.view')—even though Work queues gate them behind messages.send.",
+          fix: "Restrict shop_read SELECT on service_conversations (and followups) to messages.view / messages.send, and hide the Follow-ups RO tab when !can('messages.view').",
+        },
+        {
+          id: "GAP-02",
+          severity: "high",
+          title: "App Shell Check-in ('+' FAB & Sidebar button) exposed without ro.create",
+          roles: ["Technician", "Parts Specialist"],
+          where: "src/routes/_authenticated/route.tsx (L184-190, L334-358)",
+          cause:
+            "The Board page gates its Check-in button with can('ro.create'), but the global App Shell renders the mobile FAB and desktop 'Check in vehicle' button unconditionally.",
+          fix: "Wrap both Quick Add buttons in {can('ro.create') && (...)} in route.tsx.",
+        },
+        {
+          id: "GAP-03",
+          severity: "medium",
+          title: "Post customer update & reassign Service Advisor gated on ro.transition",
+          roles: ["Technician", "Parts Specialist"],
+          where:
+            "ServicePanel.tsx (L123), ro.$orderId.tsx (L382), 0017_profile_name_and_advisor.sql (L25)",
+          cause:
+            "Both Technicians and Parts Specialists hold ro.transition so they can move ROs between floor columns. Because ServicePanel's update form and assign_advisor check ro.transition, they can post public updates to the customer page and reassign advisors.",
+          fix: "Gate 'Post a customer update' with messages.send (or dvi.send) and assign_advisor with ro.assign_bay / ro.create in both UI and SQL.",
+        },
+        {
+          id: "GAP-04",
+          severity: "medium",
+          title: "Work page exposes irrelevant/advisor queues to Tech & Parts roles",
+          roles: ["Technician", "Parts Specialist"],
+          where: "src/routes/_authenticated/work.tsx (L120-131)",
+          cause:
+            "Only Follow-ups and Customer Inquiries are gated by can('messages.send'). My Assigned Work, Inspections & Approvals, Parts Blockers, and QC Pending are shown to every role.",
+          fix: "Gate queues by capability: Inspections & Approvals -> dvi.send, My Assigned Work -> dvi.edit, Parts Blockers -> parts.manage || ro.transition, QC Pending -> qc.signoff.",
+        },
+        {
+          id: "GAP-05",
+          severity: "medium",
+          title: "Settings exposes Staff & Roles (emails/roles) and config tabs to all staff",
+          roles: ["Service Advisor", "Technician", "Parts Specialist"],
+          where: "src/routes/_authenticated/settings.tsx (L117-195, L1257-1286)",
+          cause:
+            "Only Shop Profile is hidden when !can('settings.shop'). Staff & Roles, Bays & Vendors, Pipeline, and DVI Templates tabs remain visible to all authenticated shop users.",
+          fix: "Hide Staff & Roles behind can('staff.manage'), Pipeline behind can('settings.pipeline') (or ro.transition if needed), and Bays/DVI Templates behind settings.shop / ro.assign_bay.",
+        },
+        {
+          id: "GAP-06",
+          severity: "low",
+          title: "RO Messages tab button shown to roles without messages.view",
+          roles: ["Technician", "Parts Specialist"],
+          where: "src/routes/_authenticated/ro.$orderId.tsx (L568-574)",
+          cause:
+            "The Messages tab trigger is always rendered; clicking it simply shows 'You don't have access to customer messages.'",
+          fix: "Wrap the Messages TabsTrigger and TabsContent in {can('messages.view') && (...)}.",
+        },
+        {
+          id: "GAP-07",
+          severity: "low",
+          title: "Schedule, BayWatch, and History nav links have no permission filter",
+          roles: ["Technician", "Parts Specialist"],
+          where: "src/routes/_authenticated/route.tsx (L59-80)",
+          cause:
+            "NAV_ITEMS sets perm: null on Schedule, BayWatch, and History, so non-advisor/non-dispatch roles see full appointment books and service history in read-only mode.",
+          fix: "Confirm whether floor roles need read-only Schedule/BayWatch/History; if not, gate Schedule with ro.create || ro.assign_bay and BayWatch with ro.assign_bay || dvi.edit.",
+        },
+      ];
+
+      const PERMISSIONS = [
+        {
+          key: "board.view",
+          desc: "View shop board & operational read tables",
+          roles: ["advisor", "technician", "parts_specialist", "owner", "mso_admin"],
+        },
+        {
+          key: "ro.create",
+          desc: "Check in vehicles, book/manage appointments, edit customer email",
+          roles: ["advisor", "owner", "mso_admin"],
+        },
+        {
+          key: "ro.transition",
+          desc: "Move RO status, request parts, post service updates, assign advisor",
+          roles: ["advisor", "technician", "parts_specialist", "owner", "mso_admin"],
+        },
+        {
+          key: "ro.assign_bay",
+          desc: "Assign technicians & bays, manage any RO's repair tasks",
+          roles: ["advisor", "owner", "mso_admin"],
+        },
+        {
+          key: "ro.archive",
+          desc: "Archive repair orders",
+          roles: ["advisor", "owner", "mso_admin"],
+        },
+        {
+          key: "ro.reopen",
+          desc: "Reopen terminal ROs & correct CHECKED_IN order identity",
+          roles: ["owner", "mso_admin"],
+        },
+        {
+          key: "dvi.view",
+          desc: "View DVI inspections & templates",
+          roles: ["advisor", "technician", "owner", "mso_admin"],
+        },
+        {
+          key: "dvi.edit",
+          desc: "Edit DVI findings/photos, submit inspection, tasks/clock, upload docs",
+          roles: ["advisor", "technician", "owner", "mso_admin"],
+        },
+        {
+          key: "dvi.send",
+          desc: "Review submitted DVI, publish estimate, acknowledge customer decisions",
+          roles: ["advisor", "owner", "mso_admin"],
+        },
+        {
+          key: "qc.signoff",
+          desc: "Record QC pass/fail outcome",
+          roles: ["advisor", "technician", "owner", "mso_admin"],
+        },
+        {
+          key: "messages.view",
+          desc: "View WhatsApp message history",
+          roles: ["advisor", "owner", "mso_admin"],
+        },
+        {
+          key: "messages.send",
+          desc: "Send WhatsApp updates, reply in conversations, manage follow-ups",
+          roles: ["advisor", "owner", "mso_admin"],
+        },
+        {
+          key: "customers.consent",
+          desc: "Toggle customer WhatsApp opt-in consent",
+          roles: ["advisor", "owner", "mso_admin"],
+        },
+        {
+          key: "parts.manage",
+          desc: "Order/receive/return parts, adjust stock, register suppliers",
+          roles: ["parts_specialist", "owner", "mso_admin"],
+        },
+        {
+          key: "reports.shop",
+          desc: "View shop reports, Billing/invoices/payments, service totals",
+          roles: ["advisor", "owner", "mso_admin"],
+        },
+        {
+          key: "reports.mso",
+          desc: "Compare metrics across multiple branches",
+          roles: ["mso_admin"],
+        },
+        {
+          key: "staff.manage",
+          desc: "Invite/activate staff, change roles, manage branches",
+          roles: ["owner", "mso_admin"],
+        },
+        {
+          key: "settings.shop",
+          desc: "Edit shop profile, bays, vendors, DVI templates, capacity/hours",
+          roles: ["owner", "mso_admin"],
+        },
+        {
+          key: "settings.pipeline",
+          desc: "Configure workflow status pipeline steps",
+          roles: ["owner", "mso_admin"],
+        },
+      ];
+
+      let activeTab = "roles";
+      let selectedRole = "all";
+      let onlyGaps = false;
+      let selectedSev = "all";
+      let searchQuery = "";
+
+      const tabBtns = document.querySelectorAll("[data-tab]");
+      const views = {
+        roles: document.getElementById("view-roles"),
+        matrix: document.getElementById("view-matrix"),
+        gaps: document.getElementById("view-gaps"),
+        permissions: document.getElementById("view-permissions"),
+      };
+
+      function setTab(tab) {
+        activeTab = tab;
+        tabBtns.forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+        Object.entries(views).forEach(([k, el]) => el.classList.toggle("hidden", k !== tab));
+        renderAll();
+      }
+
+      tabBtns.forEach((b) => b.addEventListener("click", () => setTab(b.dataset.tab)));
+      document.getElementById("global-search").addEventListener("input", (e) => {
+        searchQuery = e.target.value.trim().toLowerCase();
+        renderAll();
+      });
+      document.getElementById("only-gaps-toggle").addEventListener("change", (e) => {
+        onlyGaps = e.target.checked;
+        renderRoles();
+      });
+      document.querySelectorAll("[data-sev]").forEach((b) => {
+        b.addEventListener("click", () => {
+          selectedSev = b.dataset.sev;
+          renderGaps();
+        });
+      });
+
+      function badge(status, label) {
+        const cls =
+          {
+            ok: "badge-ok",
+            minor: "badge-minor",
+            warn: "badge-warn",
+            high: "badge-high",
+            medium: "badge-warn",
+            low: "badge-minor",
+          }[status] || "";
+        return `<span class="badge ${cls}">${label}</span>`;
+      }
+
+      function dotHtml(s) {
+        const cls = s === "gap" ? "dot-warning" : s === "info" ? "dot-secondary" : "dot-success";
+        return `<span class="dot ${cls} item-dot"></span>`;
+      }
+
+      function renderRolePills() {
+        const container = document.getElementById("role-pills");
+        const all = [{ id: "all", label: "All Roles (6)" }, ...ROLES];
+        container.innerHTML = all
+          .map(
+            (r) =>
+              `<button data-role="${r.id}" class="filter-pill ${selectedRole === r.id ? "active" : ""}">${r.label}</button>`,
+          )
+          .join("");
+        container.querySelectorAll("[data-role]").forEach((b) => {
+          b.addEventListener("click", () => {
+            selectedRole = b.dataset.role;
+            renderRolePills();
+            renderRoles();
+          });
+        });
+      }
+
+      function renderRoles() {
+        const container = document.getElementById("roles-container");
+        const filtered = ROLES.filter((r) => {
+          if (selectedRole !== "all" && r.id !== selectedRole) return false;
+          if (onlyGaps && r.gaps.length === 0) return false;
+          if (searchQuery && !JSON.stringify(r).toLowerCase().includes(searchQuery)) return false;
+          return true;
+        });
+        if (!filtered.length) {
+          container.innerHTML = `<div class="card empty">No roles match the current filter.</div>`;
+          return;
+        }
+        container.innerHTML = filtered
+          .map((r) => {
+            const actual = onlyGaps ? r.seesNow.filter((i) => i.status === "gap") : r.seesNow;
+            return `
+          <article class="card">
+            <div class="role-head">
+              <div class="role-title-row">
+                <h2>${r.label}</h2>
+                <code>${r.code}</code>
+                <span class="badge">${r.permCount} perms</span>
+                ${badge(r.status, r.statusLabel)}
+              </div>
+              <p class="subtitle">${r.summary}</p>
+            </div>
+            <div class="role-grid">
+              <div class="role-col">
+                <div class="col-heading">Should See (Intended Design)</div>
+                <ul class="item-list">
+                  ${r.shouldSee
+                    .map(
+                      (i) => `
+                    <li class="item-row">
+                      ${dotHtml(i.status)}
+                      <div>
+                        <div class="item-title">${i.title}</div>
+                        <div class="item-detail">${i.detail}</div>
+                      </div>
+                    </li>
+                  `,
+                    )
+                    .join("")}
+                </ul>
+              </div>
+              <div class="role-col">
+                <div class="col-heading">Sees Right Now (Actual App)</div>
+                <ul class="item-list">
+                  ${actual
+                    .map(
+                      (i) => `
+                    <li class="item-row">
+                      ${dotHtml(i.status)}
+                      <div>
+                        <div class="item-title ${i.status === "gap" ? "is-gap" : ""}">
+                          ${i.title}${i.status === "gap" ? `<span class="gap-tag">Gap</span>` : ""}
+                        </div>
+                        <div class="item-detail">${i.detail}</div>
+                        ${i.ref ? `<div class="item-ref">${i.ref}</div>` : ""}
+                      </div>
+                    </li>
+                  `,
+                    )
+                    .join("")}
+                </ul>
+              </div>
+            </div>
+          </article>
+        `;
+          })
+          .join("");
+      }
+
+      function cellPill(type) {
+        const map = {
+          full: ["Full", "cell-ok"],
+          full_mso: ["Full + MSO", "cell-ok"],
+          ro_move: ["View + Move", "cell-ok"],
+          move_only: ["Move only", "cell-ok"],
+          tech_dvi: ["Edit / Submit", "cell-ok"],
+          assigned_qc: ["Assigned + QC", "cell-ok"],
+          request_only: ["Request only", "cell-ok"],
+          readonly: ["Read-only", "cell-ro"],
+          readonly_gap: ["Read-only (!)", "cell-warn"],
+          gap_extra: ["Shown (!)", "cell-warn"],
+          gap_write: ["Enabled (!)", "cell-err"],
+          gap_read: ["Readable (!)", "cell-err"],
+          gap_deadend: ["Dead-end (!)", "cell-warn"],
+          hidden: ["Hidden", "cell-hide"],
+        };
+        const [txt, cls] = map[type] || map.hidden;
+        return `<span class="cell-pill ${cls}">${txt}</span>`;
+      }
+
+      function renderMatrix() {
+        const container = document.getElementById("matrix-container");
+        const cols = ["mso_admin", "owner", "advisor", "technician", "parts_specialist"];
+        const labels = {
+          mso_admin: "MSO Admin",
+          owner: "Owner",
+          advisor: "Advisor",
+          technician: "Technician",
+          parts_specialist: "Parts Spec.",
+        };
+        const html = MATRIX_GROUPS.map((g) => {
+          const rows = g.rows.filter(
+            (r) => !searchQuery || (r.item + " " + r.note).toLowerCase().includes(searchQuery),
+          );
+          if (!rows.length) return "";
+          return `
+          <div class="group-title">${g.group}</div>
+          <table>
+            <thead>
+              <tr>
+                <th style="min-width:220px">Screen / Feature</th>
+                ${cols.map((c) => `<th>${labels[c]}</th>`).join("")}
+                <th style="min-width:240px">Notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows
+                .map(
+                  (r) => `
+                <tr>
+                  <td style="font-weight:600">${r.item}</td>
+                  ${cols.map((c) => `<td>${cellPill(r[c])}</td>`).join("")}
+                  <td style="color:var(--muted)">${r.note}</td>
+                </tr>
+              `,
+                )
+                .join("")}
+            </tbody>
+          </table>
+        `;
+        }).join("");
+        container.innerHTML = html || `<div class="empty">No screens match your filter.</div>`;
+      }
+
+      function renderGaps() {
+        document
+          .querySelectorAll("[data-sev]")
+          .forEach((b) => b.classList.toggle("active", b.dataset.sev === selectedSev));
+        const container = document.getElementById("gaps-container");
+        const filtered = GAPS.filter((g) => {
+          if (selectedSev !== "all" && g.severity !== selectedSev) return false;
+          if (searchQuery && !JSON.stringify(g).toLowerCase().includes(searchQuery)) return false;
+          return true;
+        });
+        if (!filtered.length) {
+          container.innerHTML = `<div class="card empty" style="grid-column:1/-1">No gaps match the current filter.</div>`;
+          return;
+        }
+        container.innerHTML = filtered
+          .map(
+            (g) => `
+        <article class="card gap-card">
+          <div class="gap-top">
+            <div class="gap-meta">
+              <span class="gap-id">${g.id}</span>
+              ${badge(g.severity, g.severity.toUpperCase())}
+            </div>
+            <h3 style="font-size:15px">${g.title}</h3>
+            <div class="pill-group">${g.roles.map((r) => `<span class="badge">${r}</span>`).join("")}</div>
+            <p style="margin:0; font-size:12px; color:var(--muted)"><strong style="color:var(--fg)">Why it happens:</strong> ${g.cause}</p>
+          </div>
+          <div class="gap-foot">
+            <div style="font-size:12px; color:var(--muted)"><strong style="color:var(--success)">Fix:</strong> ${g.fix}</div>
+            <div class="item-ref">${g.where}</div>
+          </div>
+        </article>
+      `,
+          )
+          .join("");
+      }
+
+      function renderPermissions() {
+        const container = document.getElementById("permissions-container");
+        const cols = [
+          { id: "mso_admin", label: "MSO Admin" },
+          { id: "owner", label: "Owner" },
+          { id: "advisor", label: "Advisor" },
+          { id: "technician", label: "Technician" },
+          { id: "parts_specialist", label: "Parts Spec." },
+        ];
+        const rows = PERMISSIONS.filter(
+          (p) => !searchQuery || (p.key + " " + p.desc).toLowerCase().includes(searchQuery),
+        );
+        container.innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>Permission</th>
+              <th style="min-width:260px">What it controls</th>
+              ${cols.map((c) => `<th style="text-align:center">${c.label}</th>`).join("")}
+            </tr>
+          </thead>
+          <tbody>
+            ${rows
+              .map(
+                (p) => `
+              <tr>
+                <td><code>${p.key}</code></td>
+                <td style="color:var(--muted)">${p.desc}</td>
+                ${cols
+                  .map(
+                    (c) =>
+                      `<td style="text-align:center">${
+                        p.roles.includes(c.id)
+                          ? `<span class="check-circle">✓</span>`
+                          : `<span style="color:var(--muted)">—</span>`
+                      }</td>`,
+                  )
+                  .join("")}
+              </tr>
+            `,
+              )
+              .join("")}
+          </tbody>
+        </table>
+      `;
+      }
+
+      function renderAll() {
+        if (activeTab === "roles") {
+          renderRolePills();
+          renderRoles();
+        }
+        if (activeTab === "matrix") renderMatrix();
+        if (activeTab === "gaps") renderGaps();
+        if (activeTab === "permissions") renderPermissions();
+      }
+
+      setTab("roles");
+    </script>
+  </body>
+</html>
