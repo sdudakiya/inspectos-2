@@ -72,7 +72,7 @@
   {
     "function": "dvi_send",
     "arguments": "p_dvi uuid",
-    "sha256": "6e9c676c964025bf509fc9f68823da9cbf9e9474a6333abe72cab3dbf2bd3597"
+    "sha256": "34dc4cf46101c30d16464e0beba0c07ae1969ef26856e5152d974769f8ba66d3"
   },
   {
     "function": "dvi_send_before_review",
@@ -82,12 +82,17 @@
   {
     "function": "dvi_start",
     "arguments": "p_order uuid, p_template uuid",
-    "sha256": "4692eaf4874b0f82cf6613351678c5d4ae8621189e9e480e9b2206a6caba4782"
+    "sha256": "4fc48b9ed6d18aa90e2736ef18acbaca6da3908e2ec9ca23e9e653490f9cad2b"
   },
   {
     "function": "dvi_submit",
     "arguments": "p_dvi uuid",
     "sha256": "fac6556adbdfc4c4dbcd2cee98b28e27672e2316d7108af62b003487872fca12"
+  },
+  {
+    "function": "guard_archived_inspection",
+    "arguments": "",
+    "sha256": "2f3b5012eef29f79b202e1d77e9d99d64bcc7c233c288d0acb50370f5721cafd"
   },
   {
     "function": "guard_inspection_evidence",
@@ -97,7 +102,7 @@
   {
     "function": "guard_inspection_object",
     "arguments": "",
-    "sha256": "2ca11e5297b4e7982d1fe94d026db2074e5dd5f99c8bdefe4da2f61e6af02dd7"
+    "sha256": "cc6ed1d3e127d079622d53ea569cba696a33016434986f48ad0f10c7a53a2aa4"
   },
   {
     "function": "guard_issued_invoice_totals",
@@ -267,7 +272,7 @@
   {
     "function": "save_dvi_item",
     "arguments": "p_dvi uuid, p_category text, p_title text, p_condition text, p_notes text, p_cost numeric, p_item uuid, p_expected_updated_at timestamp with time zone",
-    "sha256": "925175857bd9f6f5b70c1f5d19e64192b366b989aaa317b98381e5372a553bf5"
+    "sha256": "00f3a396e5c5f14ae4f29e3e8efccc74e5c7f376655331028b0fa2ab2cb5818e"
   },
   {
     "function": "save_inspection_template",

@@ -89,7 +89,7 @@ async function open(flow: string) {
     <QueryClientProvider client={qc}>
       {flow === "invoice" ? (
         <BillingPanel order={order} />
-      ) : dvi || flow === "start" ? (
+      ) : dvi || flow === "start" || flow === "archive-empty" ? (
         <InspectionPanel order={order} onPendingChange={() => {}} />
       ) : (
         <TransitionDialog order={order} onClose={close} />
@@ -151,4 +151,24 @@ it("starting an inspection moves a checked-in order to Digital Inspection", asyn
     statuses.find((s) => s.status_code === "DVI_INSPECTION")!.id,
   );
   expect(order.dvi_status).toBe("in_progress");
+});
+
+it("archived orders without inspections do not offer a start action", async () => {
+  const { read } = await open("archive-empty");
+  expect(await screen.findByText(/No inspection was started/)).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Start inspection" })).toBeNull();
+  expect((await read()).dvi).toBeUndefined();
+});
+it("archived drafts retain findings without edit or submission actions", async () => {
+  const { read } = await open("archive-draft");
+  expect(await screen.findByText(/inspection is read-only/)).toBeVisible();
+  expect(screen.getByText("Front pads")).toBeVisible();
+  expect(screen.getByDisplayValue("Replace")).toBeDisabled();
+  expect(screen.getByLabelText("Photo")).toBeDisabled();
+  expect(
+    screen.queryByRole("button", {
+      name: /Start inspection|Add finding|Submit for advisor|Publish estimate|Create revised/,
+    }),
+  ).toBeNull();
+  expect((await read()).items).toHaveLength(1);
 });

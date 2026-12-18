@@ -29,6 +29,14 @@ SAVEPOINT hidden_qc;
 SELECT pg_temp.reject(format('SELECT transition_order(%L,%L,p_qc_signoff=>true)',:'ro',:'appt'),'01 hidden QC rejected','VALIDATION_FAILED');
 
 ROLLBACK TO hidden_qc;
+SAVEPOINT archived_start;
+SELECT archive_order(:'ro');
+SELECT row_version AS archived_version FROM repair_orders WHERE id=:'ro' \gset
+SELECT pg_temp.reject(format('SELECT dvi_start(%L,NULL)',:'ro'),'archived order cannot start an inspection','ORDER_ARCHIVED');
+SELECT pg_temp.assert_true(NOT EXISTS(SELECT FROM dvi_inspections WHERE repair_order_id=:'ro')
+ AND EXISTS(SELECT FROM repair_orders WHERE id=:'ro' AND row_version=:'archived_version' AND current_status_id=:'intake'),
+ 'blocked start leaves order and inspections untouched');
+ROLLBACK TO archived_start;
 SELECT dvi_start(:'ro',NULL) AS dvi \gset
 SELECT pg_temp.assert_true((SELECT current_status_id=:'inspection' AND dvi_status='in_progress' FROM repair_orders WHERE id=:'ro'),'dvi_start advances checked-in order to DVI_INSPECTION');
 SELECT pg_temp.assert_true(EXISTS(SELECT 1 FROM audit_events WHERE repair_order_id=:'ro' AND event_type='STATUS_TRANSITION' AND payload->>'toStatusId'=:'inspection'::text),'dvi_start records status transition audit');
@@ -42,6 +50,21 @@ SELECT dvi_start(:'late_ro',NULL) AS late_dvi \gset
 SELECT pg_temp.assert_true((SELECT current_status_id=:'ready' FROM repair_orders WHERE id=:'late_ro'),'dvi_start does not move terminal order backwards');
 ROLLBACK TO late_dvi;
 SELECT save_dvi_item(:'dvi','Brakes','Front pads','red','Replace',100) AS item \gset
+SAVEPOINT archived_draft;
+INSERT INTO storage.objects(bucket_id,name) VALUES('dvi-media', :'shop' || '/dvi/archive.jpg');
+INSERT INTO dvi_media(shop_id,dvi_item_id,storage_key,content_type,byte_size)
+VALUES(:'shop',:'item',:'shop'||'/dvi/archive.jpg','image/jpeg',12);
+SELECT archive_order(:'ro');
+SELECT pg_temp.reject(format('SELECT dvi_start(%L,NULL)',:'ro'),'archived draft cannot be restarted','ORDER_ARCHIVED');
+SELECT pg_temp.reject(format('SELECT save_dvi_item(%L,''Extra'',''New'',''yellow'','''',0)',:'dvi'),'archived draft cannot add findings','ORDER_ARCHIVED');
+SELECT pg_temp.reject(format('SELECT save_dvi_item(%L,''Brakes'',''Front pads'',''green'','''',0,%L,updated_at) FROM dvi_items WHERE id=%L',:'dvi',:'item',:'item'),'archived draft refuses queued edits','ORDER_ARCHIVED');
+SELECT pg_temp.reject(format('SELECT dvi_submit(%L)',:'dvi'),'archived legacy submit','ORDER_ARCHIVED');
+SELECT pg_temp.reject(format('SELECT operations_action(''submit_inspection'',%L)',:'ro'),'archived advisor submission','ORDER_ARCHIVED');
+SELECT pg_temp.reject(format('INSERT INTO dvi_media(shop_id,dvi_item_id,storage_key,content_type,byte_size) VALUES(%L,%L,%L,''image/jpeg'',12)',:'shop',:'item',:'shop'||'/photo.jpg'),'archived draft refuses photos','ORDER_ARCHIVED');
+SELECT pg_temp.reject(format('DELETE FROM dvi_media WHERE dvi_item_id=%L',:'item'),'archived photo attachment retained','ORDER_ARCHIVED');
+SELECT pg_temp.reject(format('DELETE FROM storage.objects WHERE name=%L',:'shop'||'/dvi/archive.jpg'),'archived photo object retained','ORDER_ARCHIVED');
+SELECT pg_temp.assert_true((SELECT count(*)=1 AND bool_and(condition='red') FROM dvi_items WHERE dvi_id=:'dvi'),'archived findings retained');
+ROLLBACK TO archived_draft;
 SELECT operations_action('submit_inspection',:'ro');
 SELECT operations_action('review_inspection',:'ro');
 SELECT dvi_send(:'dvi')->>'token' AS token \gset
@@ -78,6 +101,12 @@ SELECT pg_temp.assert_true((SELECT currency='USD' FROM invoices WHERE id=:'invoi
 ROLLBACK TO billing;
 SAVEPOINT archived;
 SELECT archive_order(:'ro');
+SELECT pg_temp.reject(format('SELECT dvi_send(%L)',:'dvi'),'archived publication blocked','ORDER_ARCHIVED');
+SELECT pg_temp.reject(format('SELECT dvi_revise(%L,''Changed scope'')',:'dvi'),'archived revision blocked','ORDER_ARCHIVED');
+SELECT pg_temp.reject(format('SELECT record_inspection_share(%L)',:'dvi'),'archived share blocked','ORDER_ARCHIVED');
+SET ROLE service_role;
+SELECT pg_temp.assert_true((portal_get(:'token')->>'isArchived')::boolean,'archived service history still readable');
+SET ROLE authenticated;
 SELECT operations_action('invoice',:'ro','{"number":"OPS-001","lines":[{"description":"Brake pads","quantity":2,"unitCents":5000}],"taxCents":1000,"note":"Agreed repair scope"}');
 SELECT id AS invoice FROM invoices WHERE repair_order_id=:'ro' \gset
 SELECT operations_action('invoice_void',:'ro',jsonb_build_object('invoiceId',:'invoice')); SELECT pg_temp.assert_true((SELECT state='void' FROM invoices WHERE id=:'invoice'),'25 archived void');

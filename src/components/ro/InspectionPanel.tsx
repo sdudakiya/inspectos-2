@@ -39,6 +39,18 @@ export function InspectionPanel({
 }) {
   const { can, me } = useAuth();
   const qc = useQueryClient();
+  const [archivedId, setArchivedId] = useState<string>();
+  const archived = !!order.is_archived || (!!order.id && archivedId === order.id);
+  function markArchived() {
+    setArchivedId(order.id!);
+    void qc.invalidateQueries({ queryKey: ["order", order.id] });
+    void qc.invalidateQueries({ queryKey: ["board"] });
+  }
+  function showError(error: unknown) {
+    const info = parseAppError(error);
+    if (info.code === "ORDER_ARCHIVED") markArchived();
+    toast.error(info.message);
+  }
   const [selectedId, setSelectedId] = useState(initialInspectionId ?? "latest");
   const inspection = useQuery(
     dviQuery(order.id!, selectedId === "latest" ? undefined : selectedId),
@@ -93,7 +105,7 @@ export function InspectionPanel({
     onPendingChange(pending);
     return () => onPendingChange(false);
   }, [pending, onPendingChange]);
-  const templateQuery = useQuery(dviTemplatesQuery);
+  const templateQuery = useQuery({ ...dviTemplatesQuery, enabled: !archived });
   const templates = useMemo(() => templateQuery.data ?? [], [templateQuery.data]);
   const [portalUrl, setPortalUrl] = useState<string | null>(null);
   const [templateId, setTemplateId] = useState("");
@@ -130,6 +142,8 @@ export function InspectionPanel({
         <Button onClick={() => setSelectedId("latest")}>Return to latest</Button>
       </p>
     );
+  if (!data && archived)
+    return <p role="status">This order is archived. No inspection was started.</p>;
   if (!data && can("dvi.edit") && templateQuery.isError)
     return (
       <p role="alert">
@@ -165,7 +179,7 @@ export function InspectionPanel({
                   p_order: order.id!,
                   p_template: templateId,
                 });
-                if (error) return toast.error(parseAppError(error).message);
+                if (error) return showError(error);
                 qc.invalidateQueries({ queryKey: ["order", order.id] });
                 qc.invalidateQueries({ queryKey: ["history", order.id] });
                 qc.invalidateQueries({ queryKey: ["board"] });
@@ -187,7 +201,7 @@ export function InspectionPanel({
 
   const { dvi, template, items } = data;
   const isLatest = !versions.data?.length || versions.data[0]?.id === dvi.id;
-  const locked = !!dvi.sent_at || !!dvi.customer_authorized_at;
+  const locked = archived || !!dvi.sent_at || !!dvi.customer_authorized_at;
   const categories = normalizeDviCategories(template?.categories);
   const findItem = (cat: string, title: string) =>
     items.find((i) => i.category === cat && i.title === title);
@@ -214,7 +228,7 @@ export function InspectionPanel({
     setPortalUrl(null);
     try {
       const res = await sendInspection({ data: { dviId: dvi.id } });
-      if (!res.ok) return toast.error(parseAppError(res.error).message);
+      if (!res.ok) return showError(res.error);
       setPortalUrl(res.data.portalUrl);
       toast.success("Inspection link ready", {
         description: "Open WhatsApp below or copy the link to share it with the customer.",
@@ -222,7 +236,7 @@ export function InspectionPanel({
       refresh();
       qc.invalidateQueries({ queryKey: ["board"] });
     } catch (error) {
-      toast.error(parseAppError(error).message);
+      showError(error);
     } finally {
       setBusy(false);
     }
@@ -253,7 +267,13 @@ export function InspectionPanel({
           </select>
         </label>
       )}
-      {pending && (
+      {archived && (
+        <p role="status" className="rounded-md border p-3 text-sm">
+          This order is archived. The inspection is read-only.
+          {pending && " Unsaved changes cannot be synced to this order."}
+        </p>
+      )}
+      {!archived && pending && (
         <p role="status" className="text-sm text-warning">
           Save changes, finish photo uploads and sync queued edits before publishing this estimate.
         </p>
@@ -280,6 +300,7 @@ export function InspectionPanel({
             {new Date(dvi.customer_authorized_at!).toLocaleString()}
           </span>
         ) : (
+          !archived &&
           can("dvi.send") &&
           isLatest && (
             <Button
@@ -327,7 +348,7 @@ export function InspectionPanel({
             : "Submit findings, then record advisor review to enable publication. Changing findings or photos resets the review."}
         </p>
       )}
-      {portalUrl && (
+      {!archived && portalUrl && (
         <div className="space-y-3 rounded-md border border-primary/40 bg-primary/10 p-3 text-sm">
           <div className="flex items-center gap-2">
             <span className="flex-1 truncate font-mono">{portalUrl}</span>
@@ -377,24 +398,27 @@ export function InspectionPanel({
         </div>
       )}
 
-      {dvi.customer_authorized_at && !dvi.advisor_acknowledged_at && can("dvi.send") && (
-        <div className="rounded-lg border border-primary p-4">
-          <p className="mb-2">
-            The customer has recorded their decisions. Confirm you have reviewed them before
-            starting the approved work.
-          </p>
-          <Button
-            onClick={async () => {
-              const { error } = await supabase.rpc("acknowledge_approval", { p_dvi: dvi.id });
-              if (error) toast.error(parseAppError(error).message);
-              else refresh();
-            }}
-          >
-            Acknowledge customer decisions
-          </Button>
-        </div>
-      )}
-      {locked && isLatest && can("dvi.edit") && (
+      {!archived &&
+        dvi.customer_authorized_at &&
+        !dvi.advisor_acknowledged_at &&
+        can("dvi.send") && (
+          <div className="rounded-lg border border-primary p-4">
+            <p className="mb-2">
+              The customer has recorded their decisions. Confirm you have reviewed them before
+              starting the approved work.
+            </p>
+            <Button
+              onClick={async () => {
+                const { error } = await supabase.rpc("acknowledge_approval", { p_dvi: dvi.id });
+                if (error) showError(error);
+                else refresh();
+              }}
+            >
+              Acknowledge customer decisions
+            </Button>
+          </div>
+        )}
+      {!archived && locked && isLatest && can("dvi.edit") && (
         <div className="space-y-3 rounded-lg border p-4">
           <p className="text-sm">
             Published findings are locked. Changes need a new estimate version and renewed customer
@@ -417,7 +441,7 @@ export function InspectionPanel({
                 p_note: revisionNote.trim(),
               });
               setBusy(false);
-              if (error) toast.error(parseAppError(error).message);
+              if (error) showError(error);
               else {
                 setPortalUrl(null);
                 setRevisionNote("");
@@ -457,7 +481,7 @@ export function InspectionPanel({
                 p_notes: "",
                 p_cost: 0,
               });
-              if (error) toast.error(parseAppError(error).message);
+              if (error) showError(error);
               else {
                 setCustomTitle("");
                 refresh();
@@ -485,6 +509,7 @@ export function InspectionPanel({
                 title={title}
                 item={findItem(cat.name, title)}
                 locked={locked || !can("dvi.edit")}
+                onArchived={markArchived}
                 onSaved={refresh}
                 onPendingChange={trackPending}
               />
@@ -508,6 +533,7 @@ export function InspectionPanel({
                 title={i.title}
                 item={i}
                 locked={locked || !can("dvi.edit")}
+                onArchived={markArchived}
                 onSaved={refresh}
                 onPendingChange={trackPending}
               />

@@ -28,6 +28,13 @@ export async function workshop(_ctx: unknown, action: string, args: Record<strin
         id = (
           await sql`select quick_add_order('{"customer":{"firstName":"Ana","lastName":"Lee","phoneMobile":"+14155552671"},"vehicle":{"year":2021,"make":"Toyota","model":"Camry"}}') as id`
         )[0]!.id;
+        if (args.flow === "archive-empty" || args.flow === "archive-draft") {
+          if (args.flow === "archive-draft") {
+            const [{ d }] = await sql`select dvi_start(${id},null) d`;
+            await sql`select save_dvi_item(${d},'Brakes','Front pads','red','Replace',100)`;
+          }
+          await sql`select archive_order(${id})`;
+        }
         if (args.flow === "bay") {
           const [{ id: bay }] = await sql`select id from bays limit 1`;
           await sql`select assign_bay(${id},${bay})`;

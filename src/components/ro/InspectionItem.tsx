@@ -46,6 +46,7 @@ export function InspectionItem({
   item,
   locked,
   onSaved,
+  onArchived,
   onPendingChange,
 }: {
   dviId: string;
@@ -55,6 +56,7 @@ export function InspectionItem({
   item?: Item;
   locked: boolean;
   onSaved: () => void;
+  onArchived?: () => void;
   onPendingChange: (key: string, pending: boolean) => void;
 }) {
   const { me } = useAuth();
@@ -126,6 +128,7 @@ export function InspectionItem({
   }, [item?.dvi_media]);
 
   async function save(patch: { condition?: Condition }, forceOffline = false) {
+    if (locked) return;
     const condition =
       patch.condition ?? draftCondition ?? (item?.condition as Condition | undefined);
     if (!condition) return toast.message("Pick a condition first");
@@ -178,6 +181,7 @@ export function InspectionItem({
       p_expected_updated_at: editVersion.current,
     });
     if (error) {
+      if (error.message === "ORDER_ARCHIVED") onArchived?.();
       setSaveState(error.message === "STALE_VERSION" ? "conflict" : "error");
       toast.error(error.details ?? parseAppError(error).message);
       onSaved();
@@ -193,7 +197,7 @@ export function InspectionItem({
 
   async function upload(image: Blob, original: File) {
     setPending(null);
-    if (!item || uploading) return;
+    if (locked || !item || uploading) return;
     if (
       !["image/jpeg", "image/png", "image/webp"].includes(original.type) ||
       original.size > 20 * 1024 * 1024
@@ -252,6 +256,7 @@ export function InspectionItem({
       if (error) throw error;
       onSaved();
     } catch (error) {
+      if (parseAppError(error).code === "ORDER_ARCHIVED") onArchived?.();
       if (metadataKey) {
         const { data: recorded, error: checkError } = await supabase
           .from("dvi_media")
@@ -357,7 +362,7 @@ export function InspectionItem({
             />
           </label>
           <PhotoMarkupDialog
-            file={pending}
+            file={locked ? null : pending}
             onCancel={() => setPending(null)}
             onDone={(image) => {
               if (pending) void upload(image, pending);
@@ -378,7 +383,7 @@ export function InspectionItem({
                 ? "Retry save"
                 : "Save changes"}
           </Button>
-          {saveState === "error" && dirty && (
+          {!locked && saveState === "error" && dirty && (
             <Button size="sm" variant="secondary" onClick={() => save({}, true)}>
               Queue edit on this device
             </Button>
@@ -407,7 +412,7 @@ export function InspectionItem({
               Load saved version
             </Button>
           )}
-          {saveState === "conflict" && (
+          {!locked && saveState === "conflict" && (
             <Button
               size="sm"
               variant="secondary"
@@ -429,36 +434,40 @@ export function InspectionItem({
       {retryPhoto && (
         <div role="alert" className="mt-2 flex items-center gap-2 text-sm">
           Photo was not saved.
-          <Button size="sm" onClick={() => upload(retryPhoto.image, retryPhoto.original)}>
-            Retry upload
-          </Button>
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={async () => {
-              if (!me?.userId || !item) return;
-              try {
-                await queueInspection({
-                  id: crypto.randomUUID(),
-                  kind: "photo",
-                  userId: me.userId,
-                  shopId,
-                  title,
-                  createdAt: new Date().toISOString(),
-                  itemId: item.id,
-                  dviId,
-                  image: retryPhoto.image,
-                  original: retryPhoto.original,
-                });
-                setRetryPhoto(null);
-                toast.success("Photo queued on this device");
-              } catch {
-                toast.error("Could not store the photo. Keep this page open and retry.");
-              }
-            }}
-          >
-            Queue photo on this device
-          </Button>
+          {!locked && (
+            <>
+              <Button size="sm" onClick={() => upload(retryPhoto.image, retryPhoto.original)}>
+                Retry upload
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={async () => {
+                  if (!me?.userId || !item) return;
+                  try {
+                    await queueInspection({
+                      id: crypto.randomUUID(),
+                      kind: "photo",
+                      userId: me.userId,
+                      shopId,
+                      title,
+                      createdAt: new Date().toISOString(),
+                      itemId: item.id,
+                      dviId,
+                      image: retryPhoto.image,
+                      original: retryPhoto.original,
+                    });
+                    setRetryPhoto(null);
+                    toast.success("Photo queued on this device");
+                  } catch {
+                    toast.error("Could not store the photo. Keep this page open and retry.");
+                  }
+                }}
+              >
+                Queue photo on this device
+              </Button>
+            </>
+          )}
           <Button size="sm" variant="ghost" onClick={() => setRetryPhoto(null)}>
             Discard
           </Button>
@@ -492,6 +501,7 @@ export function InspectionItem({
                     aria-label="Remove photo"
                     onClick={async () => {
                       const { error } = await supabase.from("dvi_media").delete().eq("id", m.id);
+                      if (error?.message === "ORDER_ARCHIVED") onArchived?.();
                       if (error) return toast.error(parseAppError(error).message);
                       const { error: cleanup } = await supabase.storage
                         .from("dvi-media")

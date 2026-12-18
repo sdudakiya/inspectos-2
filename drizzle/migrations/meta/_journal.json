@@ -169,6 +169,13 @@
       "when": 1795030800000,
       "tag": "0023_dvi_start_advances_status",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1795034400000,
+      "tag": "0024_archived_inspection_guard",
+      "breakpoints": true
     }
   ]
 }

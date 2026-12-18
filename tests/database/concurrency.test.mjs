@@ -185,6 +185,30 @@ try {
     "VEHICLE_ALREADY_ACTIVE",
   );
   console.log("PASS: simultaneous walk-ins cannot open two orders for the same vehicle");
+  const newOrder = linked[0].value;
+  let start;
+  await writer.begin(async (tx) => {
+    await auth(tx);
+    await tx`SELECT archive_order(${newOrder})`;
+    start = publisher.begin(async (other) => {
+      await auth(other);
+      await other.unsafe("SET LOCAL application_name='archive_start_race'");
+      await other`SELECT dvi_start(${newOrder}, NULL)`;
+    });
+    start.catch(() => {});
+    for (let attempt = 0; attempt < 60; attempt++) {
+      const [{ waiting }] =
+        await db`SELECT EXISTS(SELECT FROM pg_stat_activity WHERE application_name='archive_start_race' AND wait_event_type='Lock') AS waiting`;
+      if (waiting) return;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    assert.fail("Starting a DVI must wait for the uncommitted archive");
+  });
+  await assert.rejects(start, /ORDER_ARCHIVED/);
+  const [{ count: inspectionCount }] =
+    await db`SELECT count(*)::int AS count FROM dvi_inspections WHERE repair_order_id=${newOrder}`;
+  assert.equal(inspectionCount, 0);
+  console.log("PASS: a concurrent archive prevents a stale inspection start");
 } finally {
   await Promise.all([db.end(), writer.end(), publisher.end()]);
 }

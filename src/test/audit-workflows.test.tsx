@@ -661,3 +661,35 @@ it("starting an inspection refreshes the order status, board, and history", asyn
   expect(mock.invalidateQueries).toHaveBeenCalledWith({ queryKey: ["dvi", "ro"] });
   expect(mock.invalidateQueries).toHaveBeenCalledWith({ queryKey: ["dvi-versions", "ro"] });
 });
+
+it("a stale Start inspection request switches to archived mode when another session archives the order", async () => {
+  mock.query.mockImplementation(({ queryKey: k }) =>
+    k[0] === "dvi"
+      ? { data: null }
+      : k[0] === "dvi-templates"
+        ? { data: [{ id: "tpl", title: "Standard", is_default: true }] }
+        : empty,
+  );
+  mock.rpc.mockResolvedValue({ error: { message: "ORDER_ARCHIVED" } });
+  render(<InspectionPanel order={order} onPendingChange={vi.fn()} />);
+  await click("Start inspection");
+  expect(await screen.findByText(/No inspection was started/)).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Start inspection" })).toBeNull();
+  expect(mock.invalidateQueries).toHaveBeenCalledWith({ queryKey: ["order", "ro"] });
+});
+
+it("archived published inspections keep recorded decisions without acknowledgment or revision controls", async () => {
+  const data = {
+    dvi: { id: "d", version: 1, sent_at: "2026-01-01", customer_authorized_at: "2026-01-02" },
+    items: [item],
+    template: null,
+  };
+  mock.query.mockImplementation(({ queryKey: k }) => (k[0] === "dvi" ? { data } : empty));
+  render(<InspectionPanel order={{ ...order, is_archived: true }} onPendingChange={vi.fn()} />);
+  expect(await screen.findByText(/Customer decisions recorded/)).toBeVisible();
+  expect(
+    screen.queryByRole("button", {
+      name: /Acknowledge customer decisions|Create revised estimate/,
+    }),
+  ).toBeNull();
+});
