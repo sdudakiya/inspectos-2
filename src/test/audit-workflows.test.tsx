@@ -637,3 +637,27 @@ it("21 the labor bay selector allows a bay released by a terminal order", async 
   else fireEvent.keyDown(option, { key: "Enter" });
   expect(select).toHaveTextContent("Lift one");
 });
+
+it("starting an inspection refreshes the order status, board, and history", async () => {
+  mock.query.mockImplementation(({ queryKey: k }) =>
+    k[0] === "dvi"
+      ? { data: null, isLoading: false, isError: false }
+      : k[0] === "dvi-templates"
+        ? {
+            data: [{ id: "tpl", title: "Standard", is_default: true }],
+            isPending: false,
+            isError: false,
+          }
+        : empty,
+  );
+  render(<InspectionPanel order={order} onPendingChange={vi.fn()} />);
+  await click("Start inspection");
+  await waitFor(() =>
+    expect(mock.rpc).toHaveBeenCalledWith("dvi_start", { p_order: "ro", p_template: "tpl" }),
+  );
+  expect(mock.invalidateQueries).toHaveBeenCalledWith({ queryKey: ["order", "ro"] });
+  expect(mock.invalidateQueries).toHaveBeenCalledWith({ queryKey: ["history", "ro"] });
+  expect(mock.invalidateQueries).toHaveBeenCalledWith({ queryKey: ["board"] });
+  expect(mock.invalidateQueries).toHaveBeenCalledWith({ queryKey: ["dvi", "ro"] });
+  expect(mock.invalidateQueries).toHaveBeenCalledWith({ queryKey: ["dvi-versions", "ro"] });
+});

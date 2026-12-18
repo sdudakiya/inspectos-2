@@ -91,7 +91,7 @@ SET ROLE service_role;
 SELECT pg_temp.assert_true(portal_get(:'a_token')->>'inspectionId'=:'revision_dvi_id', 'existing service link follows published revision');
 SELECT pg_temp.assert_true(portal_get(:'revision_token')->>'inspectionId'=:'revision_dvi_id', 'additional service link resolves same latest version');
 SELECT pg_temp.assert_true(jsonb_array_length(portal_get(:'a_token')->'versions')=2, 'prior receipt remains available');
-SELECT pg_temp.assert_true(jsonb_array_length(portal_get(:'a_token')->'timeline')=1, 'explicit customer update appears in timeline');
+SELECT pg_temp.assert_true(EXISTS(SELECT 1 FROM jsonb_array_elements(portal_get(:'a_token')->'timeline') e WHERE e->>'kind'='delay' AND e->>'message' LIKE 'Waiting for a replacement tire%'), 'explicit customer update appears in timeline');
 SELECT pg_temp.reject(format('SELECT authorize_estimate(%L,%L,%L,%L,%L,%L,%L)', :'a_token',:'a_dvi_id',:'decisions','typed:Test Customer','','',:'consent'), 'P0001', 'stale displayed version rejected');
 RESET ROLE;
 SET ROLE authenticated;

@@ -166,6 +166,9 @@ export function InspectionPanel({
                   p_template: templateId,
                 });
                 if (error) return toast.error(parseAppError(error).message);
+                qc.invalidateQueries({ queryKey: ["order", order.id] });
+                qc.invalidateQueries({ queryKey: ["history", order.id] });
+                qc.invalidateQueries({ queryKey: ["board"] });
                 refresh();
               }}
             >

@@ -69,14 +69,19 @@ export async function workshop(_ctx: unknown, action: string, args: Record<strin
         await sql`select operations_action('invoice_void',${id},jsonb_build_object('invoiceId',${args.invoice}::uuid))`;
       else if (action === "add")
         await sql`select save_dvi_item(${args.dvi},'Additional findings',${args.title},'yellow','',0)`;
+      else if (action === "start") await sql`select dvi_start(${id},${args.template || null})`;
       else if (action === "publish") await sql`select dvi_send(${args.dvi})`;
       const [order] = await sql`select * from repair_orders where id=${id}`;
       const invoices = await sql`select * from invoices where repair_order_id=${id}`;
       const tasks = await sql`select state from work_tasks where repair_order_id=${id}`;
+      const templates =
+        await sql`select * from dvi_templates where shop_id=current_shop_id() order by is_default desc, title`;
       const [dvi] =
         await sql`select * from dvi_inspections where repair_order_id=${id} order by version desc limit 1`;
       const items = dvi ? await sql`select * from dvi_items where dvi_id=${dvi.id}` : [];
-      return JSON.parse(JSON.stringify({ user, id, order, statuses, invoices, tasks, dvi, items }));
+      return JSON.parse(
+        JSON.stringify({ user, id, order, statuses, invoices, tasks, templates, dvi, items }),
+      );
     });
   } finally {
     await db.end();

@@ -82,7 +82,7 @@
   {
     "function": "dvi_start",
     "arguments": "p_order uuid, p_template uuid",
-    "sha256": "83b734b2e11039388ef2ba865a153d4e8b5ced2d287742b3209c7a99faf158c5"
+    "sha256": "4692eaf4874b0f82cf6613351678c5d4ae8621189e9e480e9b2206a6caba4782"
   },
   {
     "function": "dvi_submit",

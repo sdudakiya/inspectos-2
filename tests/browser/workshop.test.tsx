@@ -28,7 +28,7 @@ vi.mock("@/api/shop.functions", () => api);
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => api.navigate }));
 async function open(flow: string) {
   const fixture = await commands.workshop("setup", { flow });
-  const { order, statuses, id, user, dvi, items, invoices } = fixture;
+  const { order, statuses, id, user, dvi, items, invoices, templates } = fixture;
   const shop = order.shop_id;
   api.auth.mockReturnValue({
     me: { userId: user, shop: { id: shop, currency_code: "USD", locale: "en-US" } },
@@ -38,11 +38,12 @@ async function open(flow: string) {
     defaultOptions: { queries: { enabled: false, retry: false, staleTime: Infinity } },
   });
   qc.setQueryData(["statuses"], statuses);
+  qc.setQueryData(["dvi-templates"], templates);
   qc.setQueryData(["operations", "invoices", shop, id], invoices);
   qc.setQueryData(["operations", "payment_records", shop, undefined], []);
   qc.setQueryData(["service-totals", id, "USD"], { entryCurrency: "USD" });
   const key = ["dvi", id, "latest"];
-  if (dvi) qc.setQueryData(key, { dvi, items, template: null });
+  qc.setQueryData(key, dvi ? { dvi, items, template: null } : null);
   const run = (action: string, values: Record<string, string> = {}) =>
     commands.workshop(action, { user, id, ...values });
   api.from.mockImplementation((table: string) => {
@@ -68,6 +69,13 @@ async function open(flow: string) {
     } else if (name === "save_dvi_item") {
       const result = await run("add", { dvi: args.p_dvi, title: args.p_title });
       qc.setQueryData(key, { dvi: result.dvi, items: result.items, template: null });
+    } else if (name === "dvi_start") {
+      const result = await run("start", { template: args.p_template ?? "" });
+      qc.setQueryData(key, {
+        dvi: result.dvi,
+        items: result.items,
+        template: templates[0] ?? null,
+      });
     } else throw Error(name);
     return { error: null };
   });
@@ -81,14 +89,14 @@ async function open(flow: string) {
     <QueryClientProvider client={qc}>
       {flow === "invoice" ? (
         <BillingPanel order={order} />
-      ) : dvi ? (
+      ) : dvi || flow === "start" ? (
         <InspectionPanel order={order} onPendingChange={() => {}} />
       ) : (
         <TransitionDialog order={order} onClose={close} />
       )}
     </QueryClientProvider>,
   );
-  return { read: () => run("read"), close, statuses: statuses as Status[] };
+  return { read: () => run("read"), close, statuses: statuses as Status[], qc };
 }
 const click = (name: string) => userEvent.click(screen.getByRole("button", { name }));
 it.each([
@@ -131,3 +139,16 @@ it("10 allow the 200th recommendation and block the 201st", async () => {
   expect(screen.getByRole("button", { name: "Add finding" })).toBeDisabled();
   expect((await read()).items).toHaveLength(200);
 }, 45000);
+it("starting an inspection moves a checked-in order to Digital Inspection", async () => {
+  const { read, statuses } = await open("start");
+  expect((await read()).order.current_status_id).toBe(
+    statuses.find((s) => s.status_code === "CHECKED_IN")!.id,
+  );
+  await click("Start inspection");
+  await screen.findByText(/0\/200 recommendations/, {}, { timeout: 5000 });
+  const { order } = await read();
+  expect(order.current_status_id).toBe(
+    statuses.find((s) => s.status_code === "DVI_INSPECTION")!.id,
+  );
+  expect(order.dvi_status).toBe("in_progress");
+});
