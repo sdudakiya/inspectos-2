@@ -57,11 +57,29 @@ export const Route = createFileRoute("/_authenticated")({
  * `bottom` controls which items appear in the mobile bottom bar (max 4 + FAB).
  */
 const NAV_ITEMS = [
-  { to: "/board", label: "Board", icon: LayoutGrid, bottom: true, perm: null },
-  { to: "/work", label: "Work", icon: Wrench, bottom: true, perm: null },
-  { to: "/schedule", label: "Schedule", icon: CalendarDays, bottom: true, perm: null },
-  { to: "/bays", label: "BayWatch", icon: Warehouse, bottom: false, perm: null },
-  { to: "/history", label: "History", icon: History, bottom: true, perm: null },
+  { to: "/board", label: "Board", icon: LayoutGrid, bottom: true, perm: "board.view" },
+  {
+    to: "/work",
+    label: "Work",
+    icon: Wrench,
+    bottom: true,
+    perm: "dvi.edit || dvi.send || parts.manage || qc.signoff || messages.send",
+  },
+  {
+    to: "/schedule",
+    label: "Schedule",
+    icon: CalendarDays,
+    bottom: true,
+    perm: "ro.create || ro.assign_bay",
+  },
+  { to: "/bays", label: "BayWatch", icon: Warehouse, bottom: false, perm: "ro.assign_bay" },
+  {
+    to: "/history",
+    label: "History",
+    icon: History,
+    bottom: true,
+    perm: "ro.create || reports.shop",
+  },
   {
     to: "/reports",
     label: "Reports",
@@ -181,13 +199,15 @@ function AppShell() {
             ))}
 
             {/* Center FAB — Quick Add */}
-            <button
-              aria-label="Check in a vehicle"
-              className="relative -mt-4 grid h-12 w-12 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-glow-primary transition-transform active:scale-95"
-              onClick={() => setQuickAdd(true)}
-            >
-              <Plus className="h-5 w-5" strokeWidth={2.5} />
-            </button>
+            {can("ro.create") && (
+              <button
+                aria-label="Check in a vehicle"
+                className="relative -mt-4 grid h-12 w-12 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-glow-primary transition-transform active:scale-95"
+                onClick={() => setQuickAdd(true)}
+              >
+                <Plus className="h-5 w-5" strokeWidth={2.5} />
+              </button>
+            )}
 
             {bottomNav.slice(2, 4).map((n) => (
               <BottomTab key={n.to} item={n} active={activePath.startsWith(n.to)} />
@@ -254,7 +274,7 @@ function AppShell() {
           </div>
         )}
 
-        {quickAdd && <QuickAddDialog open onClose={() => setQuickAdd(false)} />}
+        {can("ro.create") && quickAdd && <QuickAddDialog open onClose={() => setQuickAdd(false)} />}
       </div>
     );
   }
@@ -331,32 +351,34 @@ function AppShell() {
             })}
 
             {/* Quick Add button */}
-            <div className="pt-2">
-              {sidebarOpen ? (
-                <button
-                  className="flex h-10 w-full items-center gap-3 rounded-lg bg-primary/10 px-2.5 text-sm font-medium text-primary transition-colors hover:bg-primary/20"
-                  onClick={() => setQuickAdd(true)}
-                >
-                  <Plus className="h-[18px] w-[18px] shrink-0" />
-                  <span className="animate-fade-in">Check in vehicle</span>
-                </button>
-              ) : (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button
-                      className="flex h-10 w-full items-center justify-center rounded-lg bg-primary/10 text-primary transition-colors hover:bg-primary/20"
-                      onClick={() => setQuickAdd(true)}
-                      aria-label="Check in a vehicle"
-                    >
-                      <Plus className="h-[18px] w-[18px]" />
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent side="right" className="font-medium">
-                    Check in vehicle
-                  </TooltipContent>
-                </Tooltip>
-              )}
-            </div>
+            {can("ro.create") && (
+              <div className="pt-2">
+                {sidebarOpen ? (
+                  <button
+                    className="flex h-10 w-full items-center gap-3 rounded-lg bg-primary/10 px-2.5 text-sm font-medium text-primary transition-colors hover:bg-primary/20"
+                    onClick={() => setQuickAdd(true)}
+                  >
+                    <Plus className="h-[18px] w-[18px] shrink-0" />
+                    <span className="animate-fade-in">Check in vehicle</span>
+                  </button>
+                ) : (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button
+                        className="flex h-10 w-full items-center justify-center rounded-lg bg-primary/10 text-primary transition-colors hover:bg-primary/20"
+                        onClick={() => setQuickAdd(true)}
+                        aria-label="Check in a vehicle"
+                      >
+                        <Plus className="h-[18px] w-[18px]" />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent side="right" className="font-medium">
+                      Check in vehicle
+                    </TooltipContent>
+                  </Tooltip>
+                )}
+              </div>
+            )}
           </nav>
 
           {/* Bottom: theme switcher + user + collapse toggle */}
@@ -489,7 +511,7 @@ function AppShell() {
           </main>
         </div>
 
-        {quickAdd && <QuickAddDialog open onClose={() => setQuickAdd(false)} />}
+        {can("ro.create") && quickAdd && <QuickAddDialog open onClose={() => setQuickAdd(false)} />}
       </div>
     </TooltipProvider>
   );

@@ -24,6 +24,38 @@ export type Database = {
         };
         Relationships: [];
       };
+      app_role_permissions: {
+        Row: {
+          role: Database["public"]["Enums"]["app_role"];
+          permission: string;
+          enabled: boolean;
+          updated_by: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          role: Database["public"]["Enums"]["app_role"];
+          permission: string;
+          enabled?: boolean;
+          updated_by?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          role?: Database["public"]["Enums"]["app_role"];
+          permission?: string;
+          enabled?: boolean;
+          updated_by?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "app_role_permissions_updated_by_fkey";
+            columns: ["updated_by"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       appointments: {
         Row: {
           id: string;
@@ -1931,12 +1963,14 @@ export type Database = {
       dvi_send_before_review: { Args: { p_dvi: string }; Returns: Json };
       dvi_start: { Args: { p_order: string; p_template?: string }; Returns: string };
       dvi_submit: { Args: { p_dvi: string }; Returns: undefined };
+      grant_app_manager: { Args: { p_user_id: string; p_shop_id?: string }; Returns: undefined };
       has_permission: { Args: { _perm: string }; Returns: boolean };
       has_role: {
         Args: { _user_id: string; _role: Database["public"]["Enums"]["app_role"] };
         Returns: boolean;
       };
       manage_branch: { Args: { p_name?: string; p_shop?: string }; Returns: string };
+      my_permissions: { Args: Record<PropertyKey, never>; Returns: string[] };
       operations_action: {
         Args: { p_action: string; p_order?: string; p_data?: Json };
         Returns: Json;
@@ -2048,6 +2082,10 @@ export type Database = {
         Returns: Json;
       };
       seed_shop: { Args: { p_shop: string; p_with_samples?: boolean }; Returns: undefined };
+      set_role_permissions: {
+        Args: { p_role: Database["public"]["Enums"]["app_role"]; p_permissions: string[] };
+        Returns: undefined;
+      };
       set_staff_active: { Args: { p_user_id: string; p_active: boolean }; Returns: undefined };
       set_whatsapp_consent: {
         Args: { p_customer: string; p_opt_in: boolean; p_source?: string };
@@ -2073,7 +2111,8 @@ export type Database = {
       };
     };
     Enums: {
-      app_role: "mso_admin" | "owner" | "advisor" | "technician" | "parts_specialist";
+      app_role:
+        "mso_admin" | "owner" | "advisor" | "technician" | "parts_specialist" | "app_manager";
     };
     CompositeTypes: Record<never, never>;
   };

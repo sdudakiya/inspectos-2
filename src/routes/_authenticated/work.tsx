@@ -36,23 +36,48 @@ export const Route = createFileRoute("/_authenticated/work")({
 function Work() {
   const { me, can } = useAuth();
   const [selectedQueue, setQueue] = useState<string | null>(null);
+  const QUEUES = [
+    ...(can("dvi.edit") ? [{ id: "mine", label: "My Assigned Work", icon: Wrench }] : []),
+    ...(can("dvi.send")
+      ? [{ id: "handoffs", label: "Inspections & Approvals", icon: CheckCircle2 }]
+      : []),
+    ...(can("parts.manage") ? [{ id: "parts", label: "Parts Blockers", icon: Package }] : []),
+    ...(can("qc.signoff") ? [{ id: "qc", label: "QC Pending", icon: Layers }] : []),
+    ...(can("messages.send")
+      ? [
+          { id: "followups", label: "Follow-ups", icon: Clock },
+          { id: "questions", label: "Customer Inquiries", icon: MessageSquare },
+        ]
+      : []),
+  ];
+  const preferredQueue =
+    me?.role === "technician" ? "mine" : me?.role === "parts_specialist" ? "parts" : "handoffs";
+  const defaultQueue = QUEUES.some((q) => q.id === preferredQueue)
+    ? preferredQueue
+    : (QUEUES[0]?.id ?? "mine");
   const queue =
-    selectedQueue ??
-    (me?.role === "technician" ? "mine" : me?.role === "parts_specialist" ? "parts" : "handoffs");
+    selectedQueue && QUEUES.some((q) => q.id === selectedQueue) ? selectedQueue : defaultQueue;
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
 
   const orders = useQuery(boardQuery);
   const statuses = useQuery(statusesQuery);
-  const tasks = useQuery(operationsQuery("work_tasks", me?.shop?.id));
-  const parts = useQuery(operationsQuery("part_requests", me?.shop?.id));
+  const tasks = useQuery(operationsQuery("work_tasks", can("dvi.edit") ? me?.shop?.id : undefined));
+  const parts = useQuery(
+    operationsQuery("part_requests", can("parts.manage") ? me?.shop?.id : undefined),
+  );
   const followups = useQuery(
     operationsQuery("followups", can("messages.send") ? me?.shop?.id : undefined),
   );
   const conversations = useQuery(
     operationsQuery("service_conversations", can("messages.send") ? me?.shop?.id : undefined),
   );
-  const drafts = useQuery(operationsQuery("dvi_inspections", me?.shop?.id));
+  const drafts = useQuery(
+    operationsQuery(
+      "dvi_inspections",
+      can("dvi.send") || can("dvi.edit") ? me?.shop?.id : undefined,
+    ),
+  );
 
   const historical = useQuery({
     queryKey: ["board", "followup-records"],
@@ -70,9 +95,9 @@ function Work() {
   const qs = [
     orders,
     statuses,
-    tasks,
-    parts,
-    drafts,
+    ...(can("dvi.edit") ? [tasks] : []),
+    ...(can("parts.manage") ? [parts] : []),
+    ...(can("dvi.send") || can("dvi.edit") ? [drafts] : []),
     ...(["followups", "questions"].includes(queue) ? [historical] : []),
     ...(can("messages.send") ? [followups, conversations] : []),
   ];
@@ -116,19 +141,6 @@ function Work() {
                 (!!latest(o.id!)?.customer_authorized_at &&
                   !latest(o.id!)?.advisor_acknowledged_at),
   );
-
-  const QUEUES = [
-    { id: "mine", label: "My Assigned Work", icon: Wrench },
-    { id: "handoffs", label: "Inspections & Approvals", icon: CheckCircle2 },
-    { id: "parts", label: "Parts Blockers", icon: Package },
-    { id: "qc", label: "QC Pending", icon: Layers },
-    ...(can("messages.send")
-      ? [
-          { id: "followups", label: "Follow-ups", icon: Clock },
-          { id: "questions", label: "Customer Inquiries", icon: MessageSquare },
-        ]
-      : []),
-  ];
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6 pb-20 animate-fade-in">

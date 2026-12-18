@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
-import { can as canRole, type Role } from "./permissions";
+import { can as canRole, type Permission, type Role } from "./permissions";
 import { AuthContext, type AuthState, type Me } from "./auth-context";
 
 async function loadMe(session: Session | null): Promise<Me | null> {
@@ -30,12 +30,21 @@ async function loadMe(session: Session | null): Promise<Me | null> {
     if (error || !data || !role) throw error ?? new Error("Shop membership unavailable");
     shop = { ...data, feature_flags: (data.feature_flags ?? {}) as Record<string, unknown> };
   }
+  let permissions: ReadonlySet<Permission> | undefined;
+  if (role?.role && typeof supabase.rpc === "function") {
+    const res = await supabase.rpc("my_permissions");
+    if (res?.error) throw res.error;
+    if (Array.isArray(res?.data)) {
+      permissions = new Set(res.data as Permission[]);
+    }
+  }
   return {
     userId: uid,
     email: profile?.email ?? session.user.email ?? "",
     firstName: profile?.first_name || (session.user.user_metadata?.first_name ?? ""),
     lastName: profile?.last_name || (session.user.user_metadata?.last_name ?? ""),
     role: (role?.role as Role) ?? null,
+    permissions,
     shop,
   };
 }
@@ -135,7 +144,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     me,
     loading,
     passwordLink: !!session && session.user.id === passwordLinkUserId,
-    can: (p) => canRole(me?.role, p),
+    can: (p) => {
+      if (p === "roles.manage") return me?.role === "app_manager";
+      return me?.permissions ? me.permissions.has(p) : canRole(me?.role, p);
+    },
     refresh: async () => setMe(await loadMe(session)),
     signOut: async () => {
       await supabase.auth.signOut();

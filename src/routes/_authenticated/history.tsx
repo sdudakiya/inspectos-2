@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { z } from "zod";
+import { useAuth } from "@/lib/auth-context";
 import { fetchBoardPage, BOARD_PAGE_SIZE, customerLabel, vehicleLabel } from "@/lib/shop-data";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,7 +30,10 @@ export const Route = createFileRoute("/_authenticated/history")({
 });
 
 function History() {
+  const { can } = useAuth();
   const filters = Route.useSearch();
+  const canViewHistory =
+    can("ro.create") || can("reports.shop") || (Boolean(filters.vehicleId) && can("dvi.view"));
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
   const [scope, setScope] = useState<"all" | "archived" | "active">("all");
@@ -42,10 +46,21 @@ function History() {
   const result = useInfiniteQuery({
     queryKey: ["board", "history", filters, search, scope],
     initialPageParam: 0,
+    enabled: canViewHistory,
     queryFn: ({ pageParam }) => fetchBoardPage(pageParam, { ...filters, query: search, scope }),
     getNextPageParam: (last, pages) =>
       pages.length * BOARD_PAGE_SIZE < last.total ? pages.length : undefined,
   });
+
+  if (!canViewHistory) {
+    return (
+      <div className="flex h-96 flex-col items-center justify-center p-6 text-center">
+        <p className="text-xs text-muted-foreground">
+          Service history records are restricted to service advisors and shop managers.
+        </p>
+      </div>
+    );
+  }
 
   const orders = result.data?.pages.flatMap((page) => page.items) ?? [];
   const total = result.data?.pages[0]?.total ?? 0;

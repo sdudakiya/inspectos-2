@@ -26,6 +26,14 @@ describe("role permissions", () => {
     expect(can("advisor", "staff.manage")).toBe(false);
     expect(can("owner", "staff.manage")).toBe(true);
   });
+  it("only application managers hold roles.manage", () => {
+    expect(can("app_manager", "roles.manage")).toBe(true);
+    expect(can("mso_admin", "roles.manage")).toBe(false);
+    expect(can("owner", "roles.manage")).toBe(false);
+    expect(can("advisor", "roles.manage")).toBe(false);
+    expect(can("technician", "roles.manage")).toBe(false);
+    expect(can("parts_specialist", "roles.manage")).toBe(false);
+  });
 });
 
 describe("phone numbers", () => {

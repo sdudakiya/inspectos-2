@@ -63,6 +63,16 @@ function BayWatch() {
   const busyCount = bays.filter((b) => occupant(b.id)).length;
   const occupancyPercent = bays.length > 0 ? Math.round((busyCount / bays.length) * 100) : 0;
 
+  if (!can("ro.assign_bay")) {
+    return (
+      <div className="flex h-96 flex-col items-center justify-center p-6 text-center">
+        <p className="text-xs text-muted-foreground">
+          BayWatch is restricted to service advisors and shop managers.
+        </p>
+      </div>
+    );
+  }
+
   async function assign(order: BoardOrder, bayId: string | null) {
     const { error } = await supabase.rpc("assign_bay", {
       p_order: order.id!,

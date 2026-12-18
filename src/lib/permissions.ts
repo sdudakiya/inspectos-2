@@ -1,6 +1,7 @@
-// Mirrors public.role_permissions() in the database. The database is the
-// enforcement point; this copy only decides what the UI shows.
-export type Role = "mso_admin" | "owner" | "advisor" | "technician" | "parts_specialist";
+// Mirrors public.app_role_permissions / public.role_permissions() in the database.
+// The database is the enforcement point; this static copy provides metadata and defaults.
+export type Role =
+  "app_manager" | "mso_admin" | "owner" | "advisor" | "technician" | "parts_specialist";
 
 export type Permission =
   | "board.view"
@@ -21,7 +22,8 @@ export type Permission =
   | "settings.pipeline"
   | "staff.manage"
   | "reports.shop"
-  | "reports.mso";
+  | "reports.mso"
+  | "roles.manage";
 
 const advisor: Permission[] = [
   "board.view",
@@ -58,22 +60,163 @@ const owner: Permission[] = [
   ]),
 ];
 const mso: Permission[] = [...owner, "reports.mso"];
+const appManager: Permission[] = [...mso, "roles.manage"];
 
 export const ROLE_PERMISSIONS: Record<Role, ReadonlySet<Permission>> = {
+  app_manager: new Set(appManager),
+  mso_admin: new Set(mso),
+  owner: new Set(owner),
   advisor: new Set(advisor),
   technician: new Set(technician),
   parts_specialist: new Set(parts),
-  owner: new Set(owner),
-  mso_admin: new Set(mso),
 };
 
 export const can = (role: Role | null | undefined, p: Permission): boolean =>
   !!role && ROLE_PERMISSIONS[role].has(p);
 
 export const ROLE_LABELS: Record<Role, string> = {
+  app_manager: "Application manager",
   mso_admin: "MSO admin",
   owner: "Owner",
   advisor: "Service advisor",
   technician: "Technician",
   parts_specialist: "Parts specialist",
 };
+
+export const CONFIGURABLE_ROLES: Role[] = [
+  "mso_admin",
+  "owner",
+  "advisor",
+  "technician",
+  "parts_specialist",
+];
+
+export const PERMISSION_CATALOG: {
+  key: Permission;
+  group: string;
+  label: string;
+  description: string;
+  appManagerOnly?: boolean;
+}[] = [
+  {
+    key: "board.view",
+    group: "Floor & Orders",
+    label: "View live board",
+    description: "Access the shop floor board and repair orders",
+  },
+  {
+    key: "ro.create",
+    group: "Floor & Orders",
+    label: "Check in & schedule",
+    description: "Check in vehicles, book appointments, edit customer email",
+  },
+  {
+    key: "ro.transition",
+    group: "Floor & Orders",
+    label: "Move order status",
+    description: "Transition repair order workflow stages and request parts",
+  },
+  {
+    key: "ro.assign_bay",
+    group: "Floor & Orders",
+    label: "Assign bays & staff",
+    description: "Assign technicians, service advisors, and bays; manage BayWatch",
+  },
+  {
+    key: "ro.archive",
+    group: "Floor & Orders",
+    label: "Archive orders",
+    description: "Archive completed or closed repair orders",
+  },
+  {
+    key: "ro.reopen",
+    group: "Floor & Orders",
+    label: "Reopen closed orders",
+    description: "Reopen terminal repair orders and correct check-in identity",
+  },
+  {
+    key: "dvi.view",
+    group: "Inspections & QC",
+    label: "View inspections",
+    description: "Read DVI checklists, findings, photos, and vehicle history",
+  },
+  {
+    key: "dvi.edit",
+    group: "Inspections & QC",
+    label: "Perform inspections & repair work",
+    description: "Edit DVI findings, submit reviews, run repair tasks & labor clock",
+  },
+  {
+    key: "dvi.send",
+    group: "Inspections & QC",
+    label: "Review & publish estimates",
+    description: "Approve submitted inspections, share portal links, acknowledge approvals",
+  },
+  {
+    key: "qc.signoff",
+    group: "Inspections & QC",
+    label: "Quality control sign-off",
+    description: "Record QC pass or failure outcomes",
+  },
+  {
+    key: "messages.view",
+    group: "Customer Comms",
+    label: "View customer messages",
+    description: "Read WhatsApp history, customer inquiries, and follow-ups",
+  },
+  {
+    key: "messages.send",
+    group: "Customer Comms",
+    label: "Send customer updates",
+    description: "Send WhatsApp templates, post portal updates, reply & manage follow-ups",
+  },
+  {
+    key: "customers.consent",
+    group: "Customer Comms",
+    label: "Manage WhatsApp consent",
+    description: "Record customer WhatsApp opt-in or opt-out",
+  },
+  {
+    key: "parts.manage",
+    group: "Parts & Inventory",
+    label: "Manage parts & stock",
+    description: "Order/receive/return parts, adjust stock, register suppliers",
+  },
+  {
+    key: "reports.shop",
+    group: "Reports & Billing",
+    label: "Shop reports & billing",
+    description: "View shop performance, service history, invoices, and payments",
+  },
+  {
+    key: "reports.mso",
+    group: "Reports & Billing",
+    label: "Compare branches (MSO)",
+    description: "View cross-branch performance comparisons in Reports",
+  },
+  {
+    key: "staff.manage",
+    group: "Administration",
+    label: "Manage staff & branches",
+    description: "Invite/deactivate staff, change staff roles, create/switch branches",
+  },
+  {
+    key: "settings.shop",
+    group: "Administration",
+    label: "Shop configuration",
+    description: "Edit shop profile, bays, parts vendors, and DVI templates",
+  },
+  {
+    key: "settings.pipeline",
+    group: "Administration",
+    label: "Pipeline configuration",
+    description: "Customize workflow status pipeline steps and guards",
+  },
+  {
+    key: "roles.manage",
+    group: "Platform Access",
+    label: "Role access management",
+    description: "Configure global permissions per role (locked to Application Manager)",
+    appManagerOnly: true,
+  },
+];

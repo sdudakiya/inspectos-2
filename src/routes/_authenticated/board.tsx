@@ -169,13 +169,15 @@ function Board() {
             </div>
 
             <div className="flex items-center gap-2">
-              <Link
-                to="/schedule"
-                className="hidden sm:inline-flex h-9 items-center gap-1.5 rounded-lg border border-border/60 bg-card/60 px-3 text-xs font-semibold text-foreground hover:bg-card hover:text-primary transition-all active:scale-95"
-              >
-                <Calendar className="h-4 w-4 text-primary" />
-                Schedule
-              </Link>
+              {(can("ro.create") || can("ro.assign_bay")) && (
+                <Link
+                  to="/schedule"
+                  className="hidden sm:inline-flex h-9 items-center gap-1.5 rounded-lg border border-border/60 bg-card/60 px-3 text-xs font-semibold text-foreground hover:bg-card hover:text-primary transition-all active:scale-95"
+                >
+                  <Calendar className="h-4 w-4 text-primary" />
+                  Schedule
+                </Link>
+              )}
               {can("ro.create") && (
                 <Button
                   onClick={() => {

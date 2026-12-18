@@ -114,7 +114,30 @@ function OrderPage() {
   });
 
   const { can, me } = useAuth();
+  const canInspection = can("dvi.view") || can("dvi.edit") || can("dvi.send");
+  const canWork = can("dvi.edit") || can("qc.signoff") || can("ro.assign_bay");
+  const canParts = can("parts.manage") || can("ro.transition");
+  const canCoordination = can("messages.view") || can("messages.send") || can("ro.create");
   const canBill = can("reports.shop");
+  const canDocuments =
+    can("dvi.view") || can("dvi.edit") || can("ro.create") || can("reports.shop");
+  const canService = can("dvi.send") || can("messages.send") || can("reports.shop");
+  const canMessages = can("messages.view");
+  const canHistory = can("board.view");
+  const availableTabs = [
+    ...(canInspection ? (["inspection"] as const) : []),
+    ...(canWork ? (["work"] as const) : []),
+    ...(canParts ? (["parts"] as const) : []),
+    ...(canCoordination ? (["coordination"] as const) : []),
+    ...(canBill ? (["billing"] as const) : []),
+    ...(canDocuments ? (["documents"] as const) : []),
+    ...(canService ? (["service"] as const) : []),
+    ...(canMessages ? (["messages"] as const) : []),
+    ...(canHistory ? (["history"] as const) : []),
+  ];
+  const resolvedTab = availableTabs.includes(tab as (typeof availableTabs)[number])
+    ? tab
+    : (availableTabs[0] ?? "history");
   const invoices = useQuery(
     operationsQuery("invoices", canBill ? me?.shop?.id : undefined, orderId),
   );
@@ -272,22 +295,26 @@ function OrderPage() {
             </div>
 
             {/* Quick history links */}
-            <div className="flex flex-wrap gap-3 pt-1 text-xs text-primary">
-              <Link
-                to="/history"
-                search={{ vehicleId: order.vehicle_id! }}
-                className="hover:underline flex items-center gap-1 font-medium"
-              >
-                <Car className="h-3 w-3" /> Vehicle service history
-              </Link>
-              <Link
-                to="/history"
-                search={{ customerId: order.customer_id! }}
-                className="hover:underline flex items-center gap-1 font-medium"
-              >
-                <User className="h-3 w-3" /> Customer history
-              </Link>
-            </div>
+            {(can("dvi.view") || can("ro.create") || can("reports.shop")) && (
+              <div className="flex flex-wrap gap-3 pt-1 text-xs text-primary">
+                <Link
+                  to="/history"
+                  search={{ vehicleId: order.vehicle_id! }}
+                  className="hover:underline flex items-center gap-1 font-medium"
+                >
+                  <Car className="h-3 w-3" /> Vehicle service history
+                </Link>
+                {(can("ro.create") || can("reports.shop")) && (
+                  <Link
+                    to="/history"
+                    search={{ customerId: order.customer_id! }}
+                    className="hover:underline flex items-center gap-1 font-medium"
+                  >
+                    <User className="h-3 w-3" /> Customer history
+                  </Link>
+                )}
+              </div>
+            )}
 
             {order.concern && (
               <div className="mt-3 rounded-xl border border-border/40 bg-card/40 p-3 text-xs leading-relaxed text-muted-foreground">
@@ -379,7 +406,7 @@ function OrderPage() {
         <Stat label="Service Advisor">
           <Select
             value={order.service_advisor_id ?? "none"}
-            disabled={!!order.is_archived || !can("ro.transition")}
+            disabled={!!order.is_archived || !can("ro.assign_bay")}
             onValueChange={async (v) => {
               const advisorId = v === "none" ? null : v;
               // 1. Try direct RPC first (SECURITY DEFINER, no serverless service-role secret needed)
@@ -496,7 +523,7 @@ function OrderPage() {
       )}
 
       <Tabs
-        value={tab}
+        value={resolvedTab}
         onValueChange={(value) => {
           if (
             pendingEdits &&
@@ -516,32 +543,43 @@ function OrderPage() {
         <p className="mb-1 text-xs text-muted-foreground sm:hidden">Swipe for more sections</p>
         <div className="overflow-x-auto pb-1" ref={tabStrip}>
           <TabsList className="h-auto gap-1 rounded-2xl border border-border/60 bg-card/40 p-1.5">
-            <TabsTrigger
-              value="inspection"
-              className="h-8 gap-1.5 rounded-xl px-3 text-xs font-semibold"
-            >
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              Inspection
-            </TabsTrigger>
-            <TabsTrigger value="work" className="h-8 gap-1.5 rounded-xl px-3 text-xs font-semibold">
-              <Wrench className="h-3.5 w-3.5" />
-              Work & QC
-            </TabsTrigger>
-            <TabsTrigger
-              value="parts"
-              className="h-8 gap-1.5 rounded-xl px-3 text-xs font-semibold"
-            >
-              <Package className="h-3.5 w-3.5" />
-              Parts
-            </TabsTrigger>
-            <TabsTrigger
-              value="coordination"
-              className="h-8 gap-1.5 rounded-xl px-3 text-xs font-semibold"
-            >
-              <Clock className="h-3.5 w-3.5" />
-              Follow-ups
-            </TabsTrigger>
-            {can("reports.shop") && (
+            {canInspection && (
+              <TabsTrigger
+                value="inspection"
+                className="h-8 gap-1.5 rounded-xl px-3 text-xs font-semibold"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                Inspection
+              </TabsTrigger>
+            )}
+            {canWork && (
+              <TabsTrigger
+                value="work"
+                className="h-8 gap-1.5 rounded-xl px-3 text-xs font-semibold"
+              >
+                <Wrench className="h-3.5 w-3.5" />
+                Work & QC
+              </TabsTrigger>
+            )}
+            {canParts && (
+              <TabsTrigger
+                value="parts"
+                className="h-8 gap-1.5 rounded-xl px-3 text-xs font-semibold"
+              >
+                <Package className="h-3.5 w-3.5" />
+                Parts
+              </TabsTrigger>
+            )}
+            {canCoordination && (
+              <TabsTrigger
+                value="coordination"
+                className="h-8 gap-1.5 rounded-xl px-3 text-xs font-semibold"
+              >
+                <Clock className="h-3.5 w-3.5" />
+                Follow-ups
+              </TabsTrigger>
+            )}
+            {canBill && (
               <TabsTrigger
                 value="billing"
                 className="h-8 gap-1.5 rounded-xl px-3 text-xs font-semibold"
@@ -551,140 +589,164 @@ function OrderPage() {
                 {status?.is_terminal && invoices.isSuccess && ` · ${invoiceStatus(invoices.data)}`}
               </TabsTrigger>
             )}
-            <TabsTrigger
-              value="documents"
-              className="h-8 gap-1.5 rounded-xl px-3 text-xs font-semibold"
-            >
-              <FileText className="h-3.5 w-3.5" />
-              Documents
-            </TabsTrigger>
-            <TabsTrigger
-              value="service"
-              className="h-8 gap-1.5 rounded-xl px-3 text-xs font-semibold"
-            >
-              <Car className="h-3.5 w-3.5" />
-              Customer View
-            </TabsTrigger>
-            <TabsTrigger
-              value="messages"
-              className="h-8 gap-1.5 rounded-xl px-3 text-xs font-semibold"
-            >
-              <MessageSquare className="h-3.5 w-3.5" />
-              Messages
-            </TabsTrigger>
-            <TabsTrigger
-              value="history"
-              className="h-8 gap-1.5 rounded-xl px-3 text-xs font-semibold"
-            >
-              <History className="h-3.5 w-3.5" />
-              Audit Trail
-            </TabsTrigger>
+            {canDocuments && (
+              <TabsTrigger
+                value="documents"
+                className="h-8 gap-1.5 rounded-xl px-3 text-xs font-semibold"
+              >
+                <FileText className="h-3.5 w-3.5" />
+                Documents
+              </TabsTrigger>
+            )}
+            {canService && (
+              <TabsTrigger
+                value="service"
+                className="h-8 gap-1.5 rounded-xl px-3 text-xs font-semibold"
+              >
+                <Car className="h-3.5 w-3.5" />
+                Customer View
+              </TabsTrigger>
+            )}
+            {canMessages && (
+              <TabsTrigger
+                value="messages"
+                className="h-8 gap-1.5 rounded-xl px-3 text-xs font-semibold"
+              >
+                <MessageSquare className="h-3.5 w-3.5" />
+                Messages
+              </TabsTrigger>
+            )}
+            {canHistory && (
+              <TabsTrigger
+                value="history"
+                className="h-8 gap-1.5 rounded-xl px-3 text-xs font-semibold"
+              >
+                <History className="h-3.5 w-3.5" />
+                Audit Trail
+              </TabsTrigger>
+            )}
           </TabsList>
         </div>
 
-        <TabsContent value="inspection" className="mt-4">
-          <InspectionPanel
-            key={`${order.id}:${inspectionId ?? "latest"}`}
-            order={order}
-            initialInspectionId={inspectionId}
-            onPendingChange={setPendingEdits}
-          />
-        </TabsContent>
+        {canInspection && (
+          <TabsContent value="inspection" className="mt-4">
+            <InspectionPanel
+              key={`${order.id}:${inspectionId ?? "latest"}`}
+              order={order}
+              initialInspectionId={inspectionId}
+              onPendingChange={setPendingEdits}
+            />
+          </TabsContent>
+        )}
 
-        <TabsContent value="work" className="mt-4">
-          <RepairWorkPanel order={order} completed={!!status?.is_terminal} />
-        </TabsContent>
+        {canWork && (
+          <TabsContent value="work" className="mt-4">
+            <RepairWorkPanel order={order} completed={!!status?.is_terminal} />
+          </TabsContent>
+        )}
 
-        <TabsContent value="parts" className="mt-4">
-          <PartsPanel order={order} />
-        </TabsContent>
+        {canParts && (
+          <TabsContent value="parts" className="mt-4">
+            <PartsPanel order={order} />
+          </TabsContent>
+        )}
 
-        <TabsContent value="coordination" className="mt-4">
-          <CoordinationPanel order={order} />
-        </TabsContent>
+        {canCoordination && (
+          <TabsContent value="coordination" className="mt-4">
+            <CoordinationPanel order={order} />
+          </TabsContent>
+        )}
 
-        {can("reports.shop") && (
+        {canBill && (
           <TabsContent value="billing" className="mt-4">
             <BillingPanel order={order} />
           </TabsContent>
         )}
 
-        <TabsContent value="documents" className="mt-4">
-          <DocumentsPanel key={order.id} order={order} />
-        </TabsContent>
+        {canDocuments && (
+          <TabsContent value="documents" className="mt-4">
+            <DocumentsPanel key={order.id} order={order} />
+          </TabsContent>
+        )}
 
-        <TabsContent value="service" className="mt-4">
-          <ServicePanel key={order.id} order={order} />
-        </TabsContent>
+        {canService && (
+          <TabsContent value="service" className="mt-4">
+            <ServicePanel key={order.id} order={order} />
+          </TabsContent>
+        )}
 
-        <TabsContent value="messages" className="mt-4">
-          <MessagesPanel key={order.id} order={order} />
-        </TabsContent>
+        {canMessages && (
+          <TabsContent value="messages" className="mt-4">
+            <MessagesPanel key={order.id} order={order} />
+          </TabsContent>
+        )}
 
-        <TabsContent value="history" className="mt-4">
-          {historyResult.isError && !historyResult.data && (
-            <div
-              role="alert"
-              className="flex items-center justify-between gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 p-4 text-xs text-destructive"
-            >
-              <span>Could not load repair-order history.</span>
-              <Button size="sm" variant="secondary" onClick={() => void historyResult.refetch()}>
-                Retry
+        {canHistory && (
+          <TabsContent value="history" className="mt-4">
+            {historyResult.isError && !historyResult.data && (
+              <div
+                role="alert"
+                className="flex items-center justify-between gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 p-4 text-xs text-destructive"
+              >
+                <span>Could not load repair-order history.</span>
+                <Button size="sm" variant="secondary" onClick={() => void historyResult.refetch()}>
+                  Retry
+                </Button>
+              </div>
+            )}
+
+            <ol className="space-y-2">
+              {history.map((h) => {
+                const p = h.payload as Record<string, unknown>;
+                return (
+                  <li
+                    key={h.id}
+                    className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-xl border border-border/50 glass px-4 py-2.5 text-xs shadow-glass"
+                  >
+                    <span className="w-44 shrink-0 font-mono text-[11px] text-muted-foreground">
+                      {new Date(h.created_at).toLocaleString()}
+                    </span>
+                    <span className="flex-1 font-medium text-foreground">
+                      {h.event_type === "STATUS_TRANSITION" ? (
+                        <>
+                          Moved from <b className="text-primary">{statusName(p.fromStatusId)}</b> to{" "}
+                          <b className="text-primary">{statusName(p.toStatusId)}</b> after{" "}
+                          {formatDuration(Number(p.durationSeconds ?? 0))}
+                          {p.notes ? ` — ${p.notes}` : ""}
+                        </>
+                      ) : h.event_type === "RO_IDENTITY_CORRECTED" ? (
+                        <>
+                          Check-in identity corrected
+                          {typeof p.reason === "string" ? ` · ${p.reason}` : ""}
+                        </>
+                      ) : (
+                        h.event_type.replace(/_/g, " ").toLowerCase()
+                      )}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+
+            {!history.length && !historyResult.isError && (
+              <p className="py-6 text-center text-xs text-muted-foreground">
+                No audit trail events recorded yet.
+              </p>
+            )}
+
+            {historyResult.hasNextPage && (
+              <Button
+                className="mt-4 rounded-xl text-xs"
+                size="sm"
+                variant="secondary"
+                disabled={historyResult.isFetchingNextPage}
+                onClick={() => void historyResult.fetchNextPage()}
+              >
+                {historyResult.isFetchingNextPage ? "Loading…" : "Load older activity"}
               </Button>
-            </div>
-          )}
-
-          <ol className="space-y-2">
-            {history.map((h) => {
-              const p = h.payload as Record<string, unknown>;
-              return (
-                <li
-                  key={h.id}
-                  className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-xl border border-border/50 glass px-4 py-2.5 text-xs shadow-glass"
-                >
-                  <span className="w-44 shrink-0 font-mono text-[11px] text-muted-foreground">
-                    {new Date(h.created_at).toLocaleString()}
-                  </span>
-                  <span className="flex-1 font-medium text-foreground">
-                    {h.event_type === "STATUS_TRANSITION" ? (
-                      <>
-                        Moved from <b className="text-primary">{statusName(p.fromStatusId)}</b> to{" "}
-                        <b className="text-primary">{statusName(p.toStatusId)}</b> after{" "}
-                        {formatDuration(Number(p.durationSeconds ?? 0))}
-                        {p.notes ? ` — ${p.notes}` : ""}
-                      </>
-                    ) : h.event_type === "RO_IDENTITY_CORRECTED" ? (
-                      <>
-                        Check-in identity corrected
-                        {typeof p.reason === "string" ? ` · ${p.reason}` : ""}
-                      </>
-                    ) : (
-                      h.event_type.replace(/_/g, " ").toLowerCase()
-                    )}
-                  </span>
-                </li>
-              );
-            })}
-          </ol>
-
-          {!history.length && !historyResult.isError && (
-            <p className="py-6 text-center text-xs text-muted-foreground">
-              No audit trail events recorded yet.
-            </p>
-          )}
-
-          {historyResult.hasNextPage && (
-            <Button
-              className="mt-4 rounded-xl text-xs"
-              size="sm"
-              variant="secondary"
-              disabled={historyResult.isFetchingNextPage}
-              onClick={() => void historyResult.fetchNextPage()}
-            >
-              {historyResult.isFetchingNextPage ? "Loading…" : "Load older activity"}
-            </Button>
-          )}
-        </TabsContent>
+            )}
+          </TabsContent>
+        )}
       </Tabs>
 
       <TransitionDialog

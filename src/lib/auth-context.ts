@@ -8,6 +8,7 @@ export interface Me {
   firstName: string;
   lastName: string;
   role: Role | null;
+  permissions?: ReadonlySet<Permission>;
   shop: {
     id: string;
     name: string;

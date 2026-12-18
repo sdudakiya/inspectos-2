@@ -12,7 +12,7 @@
   {
     "function": "assign_advisor",
     "arguments": "p_order uuid, p_advisor uuid",
-    "sha256": "e7ff33b04d5987a1729c21ad8c1f6a411bef6655e97f1f1ff1c684f01a18dfa2"
+    "sha256": "3f91450708abf85782031bdba5723ff37803902aa1ef7d9e88f034546def4800"
   },
   {
     "function": "assign_bay",
@@ -90,6 +90,11 @@
     "sha256": "fac6556adbdfc4c4dbcd2cee98b28e27672e2316d7108af62b003487872fca12"
   },
   {
+    "function": "grant_app_manager",
+    "arguments": "p_user_id uuid, p_shop_id uuid",
+    "sha256": "f38f430c056de67528858c9d22bfc7041d122d1dda84c29eca7c7567f455b100"
+  },
+  {
     "function": "guard_archived_inspection",
     "arguments": "",
     "sha256": "2f3b5012eef29f79b202e1d77e9d99d64bcc7c233c288d0acb50370f5721cafd"
@@ -132,7 +137,7 @@
   {
     "function": "has_permission",
     "arguments": "_perm text",
-    "sha256": "4dc90c2413bdf0448fdaec784004cb7d9e5a6a2f2e5de4f6d609205bc4e4e1ea"
+    "sha256": "ec09cd7b5706c58eb543e6cb27f903fbbdd064dbe5d2a0d111ca49b4a77cb7e3"
   },
   {
     "function": "has_role",
@@ -147,12 +152,17 @@
   {
     "function": "manage_branch",
     "arguments": "p_name text, p_shop uuid",
-    "sha256": "408e07469f65d17264767b6a8853c2f47978c7ba997bf09fe0e86f20a149e519"
+    "sha256": "0cf1dca5c20a6a1e60f3223304b2ae3b4f6823f2a32d7959c2a23adaf6e6ba6f"
+  },
+  {
+    "function": "my_permissions",
+    "arguments": "",
+    "sha256": "ae490f2078fd1f52fd18ee8ba950447c081571e203093bf140fecc4bac30ac03"
   },
   {
     "function": "operations_action",
     "arguments": "p_action text, p_order uuid, p_data jsonb",
-    "sha256": "c2d270b8ced1a04638c7089f33588f2a3fd4ce7f9c8067ac4136a66701684507"
+    "sha256": "68f2149788faf36c8aa735d3fa163424ceec68ecaebd38c03af7522b3f8556ae"
   },
   {
     "function": "operations_report",
@@ -212,7 +222,7 @@
   {
     "function": "post_service_update",
     "arguments": "p_order uuid, p_message text, p_kind text",
-    "sha256": "2e15ef2240e028756a225ff559c17b72e7f7b9e9f713f9663c254575755271dd"
+    "sha256": "6389f4304167cd8499429f35a41b6eeb55594b3dcfe4dad136a6e3a896b3530b"
   },
   {
     "function": "quick_add_order",
@@ -267,7 +277,7 @@
   {
     "function": "role_permissions",
     "arguments": "_role app_role",
-    "sha256": "23575f19d65f88013b4ea8561324d09aa35e5c4a1d9b7fa5f511385b2366d035"
+    "sha256": "0dd33ea39e8ab1ef33e94cede023261b6bb818da101813d839e00c107aa2d0a1"
   },
   {
     "function": "save_dvi_item",
@@ -300,9 +310,14 @@
     "sha256": "61c48ae1be87ac07aae0d5b89726e36c77d5ebbf55c43c7e162a569fe78d0330"
   },
   {
+    "function": "set_role_permissions",
+    "arguments": "p_role app_role, p_permissions text[]",
+    "sha256": "dd8d960e9322d131069d452c2876ef91e950bd7f0339dce57a1f6c068ab3c965"
+  },
+  {
     "function": "set_staff_active",
     "arguments": "p_user_id uuid, p_active boolean",
-    "sha256": "0fbbaf5502ed9289618fa4678f54f65fcd17d5e510787552a40a1983f83278e2"
+    "sha256": "56f879dfa98180a678402550eca2a3868a95d656ec12a937b15ac3b407afe1c5"
   },
   {
     "function": "set_whatsapp_consent",

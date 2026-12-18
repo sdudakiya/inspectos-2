@@ -120,7 +120,7 @@ export function ServicePanel({ order }: { order: BoardOrder }) {
           </>
         )}
       </section>
-      {can("ro.transition") && (
+      {can("messages.send") && (
         <section className="space-y-3 rounded-lg border p-4">
           <h2 className="text-xl font-bold">Post a customer update</h2>
           <p className="text-sm text-muted-foreground">

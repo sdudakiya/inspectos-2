@@ -81,7 +81,10 @@ function Schedule() {
   const [checkIn, setCheckIn] = useState<Row<"appointments"> | null>(null);
   const initialCheckIn = useMemo(() => (checkIn ? appointmentCheckIn(checkIn) : null), [checkIn]);
   const { me, can } = useAuth();
-  const appointments = useQuery(operationsQuery("appointments", me?.shop?.id));
+  const canSchedule = can("ro.create") || can("ro.assign_bay");
+  const appointments = useQuery(
+    operationsQuery("appointments", canSchedule ? me?.shop?.id : undefined),
+  );
   const orders = useQuery(boardQuery);
   const bays = useQuery(baysQuery);
 
@@ -287,6 +290,16 @@ function Schedule() {
     durationMs <= (kind === "service" ? 90 * 24 : 12) * 3600 * 1000 &&
     !isPast &&
     (kind !== "collection" || Boolean(orderId));
+
+  if (!canSchedule) {
+    return (
+      <div className="flex h-96 flex-col items-center justify-center p-6 text-center">
+        <p className="text-xs text-muted-foreground">
+          Scheduling is restricted to service advisors and shop managers.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6 pb-20 animate-fade-in">
