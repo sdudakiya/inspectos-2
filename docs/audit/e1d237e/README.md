@@ -1,5 +1,7 @@
 # ClaritAuto technical and UX audit
 
+> **Status:** **35 of 35 findings fixed and verified** at `7ea8df7` (migration `0022_audit_lifecycle.sql` + UI, portal, auth, and offline-sync fixes). See [audit-regressions.md](../../implementation/audit-regressions.md) and [index.html](index.html).
+
 **35 findings** · 18 high and 17 medium. [Code and logic](#1-code--logic-bugs) · [UI and UX](#2-uiux-bugs) · [Lifecycle gaps](#3-missing-state-transitions--lifecycle-gaps) · [State matrix](#state-transition-matrix)
 
 **Scope** · `dev` at `e1d237e3d4582a43007a7b0ea71b301d39f3e07c`. Paths start at the repository root. Line numbers refer to this revision. Proposed database fixes belong in new migrations, preserving the existing shop filters, permissions, row locks and RPC boundaries.
