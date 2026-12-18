@@ -89,6 +89,7 @@ vi.mock("@/lib/auth-context", () => ({
 vi.mock("@tanstack/react-query", () => ({
   queryOptions: (options: unknown) => options,
   useQuery: mock.query,
+  useMutation: vi.fn(),
   useInfiniteQuery: () => ({ data: { pages: [] }, isError: false, hasNextPage: false }),
   useQueryClient: () => mock.qc,
 }));

@@ -1,3 +1,4 @@
+import { scope } from "@/lib/workspace";
 import { queueInspection } from "@/lib/offline-inspections";
 import { useAuth } from "@/lib/auth-context";
 import { useEffect, useRef, useState } from "react";
@@ -105,7 +106,7 @@ export function InspectionItem({
       }
       const { data, error } = await supabase.storage.from("dvi-media").createSignedUrls(
         media.map((m) => m.storage_key),
-        3600,
+        scope?.visit ? 30 : 3600,
       );
       if (!active) return;
       if (error) {

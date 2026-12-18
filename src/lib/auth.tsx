@@ -2,48 +2,46 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
-import { can as canRole, type Permission, type Role } from "./permissions";
+import { type Permission, type Role } from "./permissions";
 import { AuthContext, type AuthState, type Me } from "./auth-context";
 
 async function loadMe(session: Session | null): Promise<Me | null> {
   if (!session) return null;
   const uid = session.user.id;
-  const [{ data: profile, error: profileError }, { data: role, error: roleError }] =
-    await Promise.all([
-      supabase
-        .from("profiles")
-        .select("first_name,last_name,email,shop_id")
-        .eq("id", uid)
-        .maybeSingle(),
-      supabase.from("user_roles").select("role").eq("user_id", uid).maybeSingle(),
-    ]);
-  if (profileError || roleError) throw profileError ?? roleError;
+  const [profileResult, roleResult, shopResult, permissionsResult] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("first_name,last_name,email,shop_id")
+      .eq("id", uid)
+      .maybeSingle(),
+    supabase.rpc("workspace_role"),
+    supabase.rpc("current_shop_id"),
+    supabase.rpc("my_permissions"),
+  ]);
+  for (const result of [profileResult, roleResult, shopResult, permissionsResult])
+    if (result.error) throw result.error;
+  const profile = profileResult.data,
+    role = roleResult.data;
   let shop: Me["shop"] = null;
-  if (profile?.shop_id) {
+  if (shopResult.data) {
     const { data, error } = await supabase
       .from("shops")
       .select(
         "id,name,phone_number,feature_flags,timezone,country_code,currency_code,locale,distance_unit,setup_completed_at",
       )
-      .eq("id", profile.shop_id)
+      .eq("id", shopResult.data)
       .maybeSingle();
     if (error || !data || !role) throw error ?? new Error("Shop membership unavailable");
     shop = { ...data, feature_flags: (data.feature_flags ?? {}) as Record<string, unknown> };
   }
-  let permissions: ReadonlySet<Permission> | undefined;
-  if (role?.role && typeof supabase.rpc === "function") {
-    const res = await supabase.rpc("my_permissions");
-    if (res?.error) throw res.error;
-    if (Array.isArray(res?.data)) {
-      permissions = new Set(res.data as Permission[]);
-    }
-  }
+  const permissions = new Set<Permission>((permissionsResult.data ?? []) as Permission[]);
   return {
     userId: uid,
     email: profile?.email ?? session.user.email ?? "",
     firstName: profile?.first_name || (session.user.user_metadata?.first_name ?? ""),
     lastName: profile?.last_name || (session.user.user_metadata?.last_name ?? ""),
-    role: (role?.role as Role) ?? null,
+    role: role ?? null,
+    staff: !!profile,
     permissions,
     shop,
   };
@@ -100,18 +98,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           });
       }, 0);
     };
-    const branchChanged = (event: StorageEvent) => {
-      if (
-        event.key === "claritauto-active-branch" &&
-        currentUserId &&
-        event.newValue?.startsWith(`${currentUserId}:`)
-      ) {
-        void queryClient.cancelQueries();
-        queryClient.clear();
-        window.location.assign("/board");
-      }
-    };
-    window.addEventListener("storage", branchChanged);
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
       if (event === "PASSWORD_RECOVERY" || (event === "SIGNED_IN" && inviteRedirect)) {
         setPasswordLinkUserId(s?.user.id ?? null);
@@ -134,7 +120,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
     return () => {
       active = false;
-      window.removeEventListener("storage", branchChanged);
+
       sub.subscription.unsubscribe();
     };
   }, [queryClient, attempt]);
@@ -146,7 +132,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     passwordLink: !!session && session.user.id === passwordLinkUserId,
     can: (p) => {
       if (p === "roles.manage") return me?.role === "app_manager";
-      return me?.permissions ? me.permissions.has(p) : canRole(me?.role, p);
+      return me?.permissions?.has(p) ?? false;
     },
     refresh: async () => setMe(await loadMe(session)),
     signOut: async () => {

@@ -1,3 +1,4 @@
+import { scope } from "@/lib/workspace";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -170,7 +171,7 @@ export function DocumentsPanel({ order }: { order: BoardOrder }) {
               onClick={async () => {
                 const { data, error } = await supabase.storage
                   .from("service-documents")
-                  .createSignedUrl(document.storage_key, 900);
+                  .createSignedUrl(document.storage_key, scope?.visit ? 30 : 900);
                 if (error || !data?.signedUrl) toast.error("Could not open the document");
                 else window.location.assign(data.signedUrl);
               }}

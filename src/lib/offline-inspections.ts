@@ -1,3 +1,4 @@
+import { scope } from "./workspace";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { parseAppError } from "./errors";
@@ -51,6 +52,7 @@ export async function pendingInspections(userId: string, shopId: string) {
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 export async function queueInspection(job: OfflineJob) {
+  if (scope?.visit) throw new Error("Support Mode requires an online connection.");
   await transaction("readwrite", (store) => store.put({ ...job, revision: crypto.randomUUID() }));
   window.dispatchEvent(new Event("inspection-outbox"));
 }

@@ -16,7 +16,7 @@ export const Route = createFileRoute("/_authenticated/branches")({
 });
 
 function Branches() {
-  const { me, can, refresh } = useAuth();
+  const { me, can } = useAuth();
   const qc = useQueryClient();
   const branches = useQuery(branchesQuery);
   const [name, setName] = useState("");
@@ -26,16 +26,16 @@ function Branches() {
     setBusy(true);
     try {
       await qc.cancelQueries();
-      const { error } = await supabase.rpc("manage_branch", {
-        p_name: shop ? undefined : name,
-        p_shop: shop,
+      if (shop) {
+        window.location.assign("/app/" + shop + "/board");
+        return;
+      }
+      const { data, error } = await supabase.rpc("admin_change", {
+        action_name: "local_branch",
+        payload: { name },
       });
       if (error) throw error;
-      window.localStorage.setItem("claritauto-active-branch", `${me?.userId}:${Date.now()}`);
-      qc.clear();
-      await refresh();
-      setName("");
-      toast.success(shop ? "Branch selected" : "Branch created — complete its setup in Settings");
+      window.location.assign("/app/" + (data as { shop: string }).shop + "/settings");
     } catch (e) {
       toast.error((e as Error).message);
     } finally {

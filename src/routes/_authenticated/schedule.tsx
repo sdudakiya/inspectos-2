@@ -1,3 +1,4 @@
+import { useRuntime } from "@/lib/admin";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState, useEffect, useMemo } from "react";
@@ -81,6 +82,7 @@ function Schedule() {
   const [checkIn, setCheckIn] = useState<Row<"appointments"> | null>(null);
   const initialCheckIn = useMemo(() => (checkIn ? appointmentCheckIn(checkIn) : null), [checkIn]);
   const { me, can } = useAuth();
+  const scheduling = useRuntime().data?.features?.scheduling !== false;
   const canSchedule = can("ro.create") || can("ro.assign_bay");
   const appointments = useQuery(
     operationsQuery("appointments", canSchedule ? me?.shop?.id : undefined),
@@ -319,7 +321,8 @@ function Schedule() {
           </p>
         </div>
 
-        {can("ro.create") && (
+        {!scheduling && <p>Scheduling is disabled. You can finish or cancel existing bookings.</p>}
+        {scheduling && can("ro.create") && (
           <Button
             onClick={toggleBooking}
             className="h-9 gap-1.5 rounded-xl bg-primary px-4 text-xs font-semibold text-primary-foreground shadow-glow-primary transition-all active:scale-95"
@@ -399,7 +402,7 @@ function Schedule() {
       </div>
 
       {/* ── New Appointment Form (Collapsible/Conditional) ── */}
-      {showBooking && can("ro.create") && (
+      {scheduling && showBooking && can("ro.create") && (
         <Panel
           title="Book New Appointment"
           description="Create a confirmed drop-off slot or schedule a vehicle collection."
@@ -696,6 +699,7 @@ function AppointmentCard({
   bays: Bay[];
   onCheckIn: () => void;
 }) {
+  const scheduling = useRuntime().data?.features?.scheduling !== false;
   const [reschedule, setReschedule] = useState(false);
   const [closeReason, setCloseReason] = useState<string | null>(null);
   const arrivedForService = a.kind === "service" && a.state === "arrived" && !a.repair_order_id;
@@ -831,7 +835,7 @@ function AppointmentCard({
                 {state.replace("_", " ")}
               </ActionButton>
             ))}
-            {a.state === "booked" && (
+            {scheduling && a.state === "booked" && (
               <button
                 className="px-2 text-xs font-semibold text-primary underline"
                 onClick={() => setReschedule(!reschedule)}

@@ -16,22 +16,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import shopFloor from "@/assets/shop-floor.jpg";
 
-function staffDestination(value: unknown) {
-  if (
-    typeof value !== "string" ||
-    !value.startsWith("/") ||
-    value.startsWith("//") ||
-    value.includes("\\") ||
-    /\s/.test(value)
-  )
-    return undefined;
-  const path = value.split(/[?#]/, 1)[0] ?? "";
-  return /^\/(board|work|schedule|bays|history|reports|branches|settings|ro\/[0-9a-f-]{36})$/i.test(
-    path,
-  )
-    ? value
-    : undefined;
-}
+import { destination as staffDestination } from "@/lib/workspace";
+import { workspaces } from "@/lib/admin";
 
 export const Route = createFileRoute("/")({
   validateSearch: (search: Record<string, unknown>): { next?: string; reset?: boolean } => ({
@@ -64,6 +50,7 @@ function SignIn() {
   const { session, loading, me } = useAuth();
   const navigate = useNavigate();
   const { next, reset } = Route.useSearch();
+  const invited = next?.startsWith("/invite/");
   const [mode, setMode] = useState<Mode>(reset ? "reset" : "signin");
   const [authOpen, setAuthOpen] = useState(!!next || !!reset);
   const [busy, setBusy] = useState(false);
@@ -77,9 +64,34 @@ function SignIn() {
 
   useEffect(() => {
     if (loading || !session || mode === "reset") return;
-    if (me?.shop && next) void navigate({ href: next, replace: true });
-    else void navigate({ to: me?.shop ? "/board" : "/customer" });
-  }, [loading, session, navigate, me?.shop, next, mode]);
+    if (next?.startsWith("/invite/")) {
+      window.location.replace(next);
+      return;
+    }
+    if (!me?.staff) {
+      void navigate({ to: "/customer" });
+      return;
+    }
+    if (next) {
+      window.location.replace(next);
+      return;
+    }
+    let active = true;
+    void workspaces()
+      .then(({ manager, shops }) => {
+        if (!active) return;
+        const last = shops.find((w) => w.last) ?? (shops.length === 1 ? shops[0] : undefined);
+        window.location.replace(
+          manager ? "/admin" : last ? "/app/" + last.id + "/board" : "/workspaces",
+        );
+      })
+      .catch(() => {
+        if (active) window.location.replace("/workspaces");
+      });
+    return () => {
+      active = false;
+    };
+  }, [loading, session, navigate, me?.staff, next, mode]);
 
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setForm({ ...form, [k]: e.target.value });
@@ -96,7 +108,7 @@ function SignIn() {
         if (error) throw error;
       } else if (mode === "signup") {
         const shopName = form.shopName.trim();
-        if (!shopName) {
+        if (!shopName && !invited) {
           toast.error("Enter your shop name to create your workspace.");
           return;
         }
@@ -104,16 +116,22 @@ function SignIn() {
           email: form.email,
           password: form.password,
           options: {
-            emailRedirectTo: `${window.location.origin}/board`,
+            emailRedirectTo:
+              window.location.origin + (invited ? "/?next=" + encodeURIComponent(next!) : "/"),
             data: {
               first_name: form.firstName,
               last_name: form.lastName,
               shop_name: shopName,
+              ...(invited ? { account_kind: "customer" } : {}),
             },
           },
         });
         if (error) throw error;
         if (data.session) {
+          if (invited) {
+            location.assign(next!);
+            return;
+          }
           toast.success("Your shop is ready.");
           navigate({ to: "/board" });
           return;
@@ -136,7 +154,7 @@ function SignIn() {
   }
 
   async function oauth(provider: "google") {
-    const callback = new URL(next ? "/" : "/board", window.location.origin);
+    const callback = new URL("/", window.location.origin);
     if (next) callback.searchParams.set("next", next);
     const { error } = await supabase.auth.signInWithOAuth({
       provider,
@@ -226,20 +244,22 @@ function SignIn() {
                     <Input id="ln" required value={form.lastName} onChange={set("lastName")} />
                   </div>
                 </div>
-                <div>
-                  <Label htmlFor="shop">Shop name</Label>
-                  <Input
-                    id="shop"
-                    required
-                    placeholder="e.g. Northside Auto Care"
-                    value={form.shopName}
-                    onChange={set("shopName")}
-                  />
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Invited staff can enter their shop name; your invitation determines where you
-                    join.
-                  </p>
-                </div>
+                {!invited && (
+                  <div>
+                    <Label htmlFor="shop">Shop name</Label>
+                    <Input
+                      id="shop"
+                      required
+                      placeholder="e.g. Northside Auto Care"
+                      value={form.shopName}
+                      onChange={set("shopName")}
+                    />
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Invited staff can enter their shop name; your invitation determines where you
+                      join.
+                    </p>
+                  </div>
+                )}
               </>
             )}
             <div>

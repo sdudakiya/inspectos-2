@@ -1,3 +1,6 @@
+import { RuntimeGate } from "@/components/admin/Runtime";
+import { scope } from "@/lib/workspace";
+import { WorkspaceBar } from "@/components/admin/WorkspaceBar";
 import { OfflineInspectionQueue } from "@/components/operations/OfflineInspectionQueue";
 import {
   createFileRoute,
@@ -44,12 +47,25 @@ export const Route = createFileRoute("/_authenticated")({
   ssr: false,
   beforeLoad: async ({ location }) => {
     const { data } = await supabase.auth.getUser();
-    if (!data.user) throw redirect({ to: "/", search: { next: location.href } });
+    if (!data.user)
+      throw redirect({
+        to: "/",
+        search: {
+          next:
+            typeof window === "undefined"
+              ? location.href
+              : window.location.pathname + window.location.search,
+        },
+      });
     const { data: shop, error } = await supabase.rpc("current_shop_id");
     if (error) throw new Error("Could not verify your shop access. Please retry.");
-    if (!shop) throw redirect({ to: "/customer" });
+    if (!shop) throw redirect({ href: "/workspaces" });
   },
-  component: AppShell,
+  component: () => (
+    <RuntimeGate>
+      <AppShell />
+    </RuntimeGate>
+  ),
 });
 
 /*
@@ -180,7 +196,8 @@ function AppShell() {
 
         {can("settings.shop") && me?.shop && !me.shop.setup_completed_at && <ShopSetupBanner />}
 
-        <OfflineInspectionQueue />
+        <WorkspaceBar />
+        {!scope?.visit && <OfflineInspectionQueue />}
 
         {/* ── Main content ── */}
         <main className="min-h-0 flex-1 overflow-auto">
@@ -504,7 +521,8 @@ function AppShell() {
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
           {can("settings.shop") && me?.shop && !me.shop.setup_completed_at && <ShopSetupBanner />}
 
-          <OfflineInspectionQueue />
+          <WorkspaceBar />
+          {!scope?.visit && <OfflineInspectionQueue />}
 
           <main className="min-h-0 flex-1 overflow-auto">
             <Outlet />

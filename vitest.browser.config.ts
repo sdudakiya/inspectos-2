@@ -22,6 +22,7 @@ export default defineConfig({
     setupFiles: ["tests/browser/setup.ts"],
     include: [
       "tests/browser/workshop.test.tsx",
+      "tests/browser/admin.test.tsx",
       "src/test/{audit-workflows,offline-sync,auth-recovery,customer-workflows}.test.{ts,tsx}",
     ],
     browser: {

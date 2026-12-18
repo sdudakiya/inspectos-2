@@ -1,7 +1,11 @@
--- Read-only release verification. Run after migration 0026; no application data is changed.
+-- Read-only release verification. Run after migration 0028; no application data is changed.
 DO $verify$
 DECLARE missing text; bad text;
 BEGIN
+ IF has_function_privilege('authenticated','public.manage_branch(text,uuid)','EXECUTE')
+   OR has_function_privilege('authenticated','public.set_role_permissions(public.app_role,text[])','EXECUTE') THEN
+   RAISE EXCEPTION 'Unscoped switching or unreviewed publishing still available';
+ END IF;
  SELECT string_agg(name, ', ') INTO missing FROM unnest(ARRAY['work_tasks','labor_entries','part_requests','followups','appointments','service_conversations','invoices','payment_records','branch_access','stock_movements','app_role_permissions']) name
  WHERE NOT EXISTS(SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relname=name AND c.relkind='r' AND c.relrowsecurity);
  IF NOT EXISTS(SELECT 1 FROM pg_indexes WHERE schemaname='public' AND tablename='dvi_templates' AND indexname='dvi_templates_one_default_per_shop') THEN
@@ -18,7 +22,7 @@ BEGIN
  SELECT string_agg(signature, ', ') INTO bad FROM unnest(ARRAY['public.portal_conversation(text,text,integer)','public.request_replacement_link(text,text)','public.portal_collection(text,timestamp with time zone)','public.portal_billing(text)','public.grant_app_manager(uuid,uuid)']) signature
  WHERE to_regprocedure(signature) IS NULL OR has_function_privilege('anon',to_regprocedure(signature),'EXECUTE') OR has_function_privilege('authenticated',to_regprocedure(signature),'EXECUTE') OR NOT has_function_privilege('service_role',to_regprocedure(signature),'EXECUTE');
  IF bad IS NOT NULL THEN RAISE EXCEPTION 'Missing customer/admin RPC or incorrect service-only grants: %',bad; END IF;
- SELECT string_agg(signature, ', ') INTO bad FROM unnest(ARRAY['public.operations_action(text,uuid,jsonb)','public.available_branches()','public.manage_branch(text,uuid)','public.operations_report(boolean,integer)','public.customer_services(uuid)','public.my_permissions()','public.set_role_permissions(public.app_role,text[])']) signature
+ SELECT string_agg(signature, ', ') INTO bad FROM unnest(ARRAY['public.operations_action(text,uuid,jsonb)','public.available_branches()','public.operations_report(boolean,integer)','public.customer_services(uuid)','public.my_permissions()','public.admin_change(text,jsonb)','public.admin_read(text,uuid)']) signature
  WHERE to_regprocedure(signature) IS NULL OR has_function_privilege('anon',to_regprocedure(signature),'EXECUTE') OR NOT has_function_privilege('authenticated',to_regprocedure(signature),'EXECUTE');
  IF bad IS NOT NULL THEN RAISE EXCEPTION 'Missing staff/customer-account RPC or incorrect grants: %',bad; END IF;
  IF (SELECT count(*) FROM pg_trigger WHERE tgname='archived_inspection_guard'
@@ -43,14 +47,14 @@ BEGIN
 ('invalidate_inspection_review','','51791587e33af6bf3d1fe29ef42c75706768c187fffa3ed74f6cb915b963a2b4'),
 ('assign_advisor','p_order uuid, p_advisor uuid','3f91450708abf85782031bdba5723ff37803902aa1ef7d9e88f034546def4800'),
 ('grant_app_manager','p_user_id uuid, p_shop_id uuid','f38f430c056de67528858c9d22bfc7041d122d1dda84c29eca7c7567f455b100'),
-('has_permission','_perm text','ec09cd7b5706c58eb543e6cb27f903fbbdd064dbe5d2a0d111ca49b4a77cb7e3'),
+('has_permission','_perm text','84dd3352e42f1b2cbc7da69dd49f007ee1376c83a0b628623829d69a3e312232'),
 ('manage_branch','p_name text, p_shop uuid','0cf1dca5c20a6a1e60f3223304b2ae3b4f6823f2a32d7959c2a23adaf6e6ba6f'),
-('my_permissions','','ae490f2078fd1f52fd18ee8ba950447c081571e203093bf140fecc4bac30ac03'),
+('my_permissions','','3d5e8edec4d1f7b28f56b5ecf9e1ed4aebb44739d9dd4c68b3930ea108ca530d'),
 ('operations_action','p_action text, p_order uuid, p_data jsonb','68f2149788faf36c8aa735d3fa163424ceec68ecaebd38c03af7522b3f8556ae'),
 ('post_service_update','p_order uuid, p_message text, p_kind text','6389f4304167cd8499429f35a41b6eeb55594b3dcfe4dad136a6e3a896b3530b'),
 ('role_permissions','_role app_role','0dd33ea39e8ab1ef33e94cede023261b6bb818da101813d839e00c107aa2d0a1'),
 ('set_role_permissions','p_role app_role, p_permissions text[]','dd8d960e9322d131069d452c2876ef91e950bd7f0339dce57a1f6c068ab3c965'),
-('set_staff_active','p_user_id uuid, p_active boolean','56f879dfa98180a678402550eca2a3868a95d656ec12a937b15ac3b407afe1c5'),
+('set_staff_active','p_user_id uuid, p_active boolean','f01620c1951d82bc64160efbac9131449161b886443bbfd4bb9cad4678b26cc2'),
 ('portal_authorize','p_token text, p_decisions jsonb, p_signature_key text, p_ip text, p_ua text, p_consent text','d0a82b7289b0d002f6efb8a8b4dd439741cf7f70ec918ed38136287facc13905'),
 ('portal_billing','p_token text','bda23bd38dff3405ce591e376b63d92b4ea334ccafacffff92d356de2278fedd'),
 ('portal_collection','p_token text, p_start timestamp with time zone','29cee087423577d7e47b99bec80a6b2ee1bd989285cec28c05e448885fc64941'),

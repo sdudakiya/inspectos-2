@@ -10,6 +10,17 @@ vi.mock("@/integrations/supabase/client", () => ({
       getSession: async () => ({ data: { session: { user: { id: "staff" } } } }),
       onAuthStateChange: () => ({ data: { subscription: { unsubscribe: vi.fn() } } }),
     },
+    rpc: async (name: string) =>
+      fixture.failed === name
+        ? { error: new Error("offline") }
+        : {
+            data:
+              name === "current_shop_id"
+                ? "shop"
+                : name === "workspace_role"
+                  ? "owner"
+                  : ["board.view"],
+          },
     from: (table: string) => ({
       select: () => ({
         eq: () => ({
@@ -26,7 +37,7 @@ function Destination() {
   const { loading, me } = useAuth();
   return <p>{loading ? "Loading" : me?.shop ? "Board" : "Customer"}</p>;
 }
-it.each(["profiles", "shops", "user_roles"])(
+it.each(["profiles", "shops", "workspace_role", "my_permissions", "current_shop_id"])(
   "35 failed %s lookup offers retry without customer routing",
   async (table) => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});

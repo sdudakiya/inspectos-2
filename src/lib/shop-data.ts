@@ -1,3 +1,4 @@
+import { scope } from "./workspace";
 import { queryOptions, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -136,19 +137,12 @@ export const vendorsQuery = queryOptions({
 export const staffQuery = queryOptions({
   queryKey: ["staff"],
   queryFn: async () => {
-    const shopId = await currentShopId();
-    const [profiles, roles] = await Promise.all([
-      must(
-        supabase
-          .from("profiles")
-          .select("id,first_name,last_name,email,is_active")
-          .eq("shop_id", shopId)
-          .order("first_name"),
-      ),
-      must(supabase.from("user_roles").select("user_id,role").eq("shop_id", shopId)),
-    ]);
-    const byUser = new Map(roles.map((r) => [r.user_id, r.role]));
-    return profiles.map((p) => ({ ...p, role: byUser.get(p.id) ?? null }));
+    const { data, error } = await supabase.rpc("admin_read", { section: "staff" });
+    if (error) throw error;
+    return data as unknown as (Pick<
+      T["profiles"]["Row"],
+      "id" | "email" | "is_active" | "first_name" | "last_name"
+    > & { role: T["user_roles"]["Row"]["role"] })[];
   },
 });
 export function activeBayOrders(orders: BoardOrder[], statuses: Status[]) {
@@ -288,6 +282,25 @@ export function useBoardRealtime(shopId: string | null | undefined) {
   const qc = useQueryClient();
   useEffect(() => {
     if (!shopId) return;
+    if (scope) {
+      // Realtime cannot carry the per-request branch headers.
+      const timer = setInterval(() => {
+        if (!document.hidden)
+          void qc.invalidateQueries({
+            predicate: (q) =>
+              [
+                "board",
+                "order",
+                "history",
+                "messages",
+                "dvi",
+                "approval-inbox",
+                "dvi-versions",
+              ].includes(String(q.queryKey[0])),
+          });
+      }, 15000);
+      return () => clearInterval(timer);
+    }
     const channel = supabase
       .channel(`shop-live-${shopId}`)
       .on(

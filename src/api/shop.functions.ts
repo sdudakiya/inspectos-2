@@ -29,9 +29,9 @@ function publicAppOrigin(request: Request) {
   return origin.origin;
 }
 
-async function shopOf(supabase: SupabaseClient<Database>, userId: string): Promise<string | null> {
-  const { data } = await supabase.from("profiles").select("shop_id").eq("id", userId).maybeSingle();
-  return data?.shop_id ?? null;
+async function shopOf(supabase: SupabaseClient<Database>): Promise<string | null> {
+  const { data } = await supabase.rpc("current_shop_id");
+  return data ?? null;
 }
 
 const transitionInput = z.object({
@@ -142,7 +142,7 @@ export const recordWhatsAppOpening = createServerFn({ method: "POST" })
       const { callCloudPortal } = await import("./cloud-backend.server");
       return callCloudPortal("opening", data, getRequest());
     }
-    const shopId = await shopOf(context.supabase, context.userId);
+    const shopId = await shopOf(context.supabase);
     if (!shopId) return { ok: false, error: { message: "UNAUTHENTICATED" } };
     // Resolve the order with the caller's RLS before using the admin writer.
     const { data: order, error: orderError } = await context.supabase
@@ -237,13 +237,18 @@ export const inviteStaff = createServerFn({ method: "POST" })
       const { callCloudPortal } = await import("./cloud-backend.server");
       return callCloudPortal("invite", data, getRequest());
     }
-    const shopId = await shopOf(context.supabase, context.userId);
+    const shopId = await shopOf(context.supabase);
     if (!shopId) return { ok: false, error: { message: "UNAUTHENTICATED" } };
     const { data: allowed, error: permissionError } = await context.supabase.rpc("has_permission", {
       _perm: "staff.manage",
     });
     if (permissionError) return fail(permissionError);
     if (!allowed) return { ok: false, error: { message: "FORBIDDEN" } };
+    const communication = await context.supabase.rpc("admin_read", { section: "runtime" });
+    if (communication.error) return fail(communication.error);
+    const policy = communication.data as { settings?: { Communication?: { email?: boolean } } };
+    if (policy?.settings?.Communication?.email === false)
+      return fail({ message: "EMAIL_DISABLED" });
     if (data.resend) {
       const { data: existing, error } = await context.supabase
         .from("staff_invites")

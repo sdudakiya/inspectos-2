@@ -121,7 +121,10 @@ SELECT pg_temp.reject(
 );
 
 -- Globally disable qc.signoff for technician and verify across both Shop One and Shop Two.
-SELECT public.set_role_permissions('technician', ARRAY['board.view','ro.transition','dvi.view','dvi.edit']);
+SELECT pg_temp.reject($$SELECT public.set_role_permissions('technician',ARRAY['board.view'])$$,'unreviewed edits denied');
+SELECT admin_change('draft',jsonb_build_object('base',admin_read('permissions')->'base','value',
+ jsonb_set(admin_read('permissions')->'rules','{roles,technician}','["board.view","ro.transition","dvi.view","dvi.edit"]')));
+SELECT admin_change('publish',jsonb_build_object('reason','Test reviewed change','value',admin_read('permissions')->'draft'->'rules','impact',admin_read('impact_revoke'),'enabled',false));
 SELECT pg_temp.assert_true(
   EXISTS(SELECT 1 FROM audit_events WHERE event_type = 'ROLE_PERMISSIONS_UPDATED' AND payload->>'role' = 'technician'),
   'role permission change is audited'

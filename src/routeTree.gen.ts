@@ -11,8 +11,10 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as AdminRouteImport } from './routes/admin'
 import { Route as CustomerRouteImport } from './routes/customer'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as WorkspacesRouteImport } from './routes/workspaces'
 import { Route as AuthenticatedBaysRouteImport } from './routes/_authenticated/bays'
 import { Route as AuthenticatedBoardRouteImport } from './routes/_authenticated/board'
 import { Route as AuthenticatedBranchesRouteImport } from './routes/_authenticated/branches'
@@ -21,6 +23,8 @@ import { Route as AuthenticatedReportsRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedScheduleRouteImport } from './routes/_authenticated/schedule'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedWorkRouteImport } from './routes/_authenticated/work'
+import { Route as AdminSplatRouteImport } from './routes/admin.$'
+import { Route as InviteInviteIdRouteImport } from './routes/invite.$inviteId'
 import { Route as PortalTokenRouteImport } from './routes/portal.$token'
 import { Route as AuthenticatedRoOrderIdRouteImport } from './routes/_authenticated/ro.$orderId'
 import { Route as ApiPublicWebhooksWhatsappRouteImport } from './routes/api/public/webhooks/whatsapp'
@@ -34,6 +38,11 @@ const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CustomerRoute = CustomerRouteImport.update({
   id: '/customer',
   path: '/customer',
@@ -42,6 +51,11 @@ const CustomerRoute = CustomerRouteImport.update({
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WorkspacesRoute = WorkspacesRouteImport.update({
+  id: '/workspaces',
+  path: '/workspaces',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedBaysRoute = AuthenticatedBaysRouteImport.update({
@@ -84,6 +98,16 @@ const AuthenticatedWorkRoute = AuthenticatedWorkRouteImport.update({
   path: '/work',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AdminSplatRoute = AdminSplatRouteImport.update({
+  id: '/$',
+  path: '/$',
+  getParentRoute: () => AdminRoute,
+} as any)
+const InviteInviteIdRoute = InviteInviteIdRouteImport.update({
+  id: '/invite/$inviteId',
+  path: '/invite/$inviteId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PortalTokenRoute = PortalTokenRouteImport.update({
   id: '/portal/$token',
   path: '/portal/$token',
@@ -103,8 +127,10 @@ const ApiPublicWebhooksWhatsappRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRouteWithChildren
   '/customer': typeof CustomerRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/workspaces': typeof WorkspacesRoute
   '/bays': typeof AuthenticatedBaysRoute
   '/board': typeof AuthenticatedBoardRoute
   '/branches': typeof AuthenticatedBranchesRoute
@@ -113,14 +139,18 @@ export interface FileRoutesByFullPath {
   '/schedule': typeof AuthenticatedScheduleRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/work': typeof AuthenticatedWorkRoute
+  '/admin/$': typeof AdminSplatRoute
+  '/invite/$inviteId': typeof InviteInviteIdRoute
   '/portal/$token': typeof PortalTokenRoute
   '/ro/$orderId': typeof AuthenticatedRoOrderIdRoute
   '/api/public/webhooks/whatsapp': typeof ApiPublicWebhooksWhatsappRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRouteWithChildren
   '/customer': typeof CustomerRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/workspaces': typeof WorkspacesRoute
   '/bays': typeof AuthenticatedBaysRoute
   '/board': typeof AuthenticatedBoardRoute
   '/branches': typeof AuthenticatedBranchesRoute
@@ -129,6 +159,8 @@ export interface FileRoutesByTo {
   '/schedule': typeof AuthenticatedScheduleRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/work': typeof AuthenticatedWorkRoute
+  '/admin/$': typeof AdminSplatRoute
+  '/invite/$inviteId': typeof InviteInviteIdRoute
   '/portal/$token': typeof PortalTokenRoute
   '/ro/$orderId': typeof AuthenticatedRoOrderIdRoute
   '/api/public/webhooks/whatsapp': typeof ApiPublicWebhooksWhatsappRoute
@@ -137,8 +169,10 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/admin': typeof AdminRouteWithChildren
   '/customer': typeof CustomerRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/workspaces': typeof WorkspacesRoute
   '/_authenticated/bays': typeof AuthenticatedBaysRoute
   '/_authenticated/board': typeof AuthenticatedBoardRoute
   '/_authenticated/branches': typeof AuthenticatedBranchesRoute
@@ -147,6 +181,8 @@ export interface FileRoutesById {
   '/_authenticated/schedule': typeof AuthenticatedScheduleRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/work': typeof AuthenticatedWorkRoute
+  '/admin/$': typeof AdminSplatRoute
+  '/invite/$inviteId': typeof InviteInviteIdRoute
   '/portal/$token': typeof PortalTokenRoute
   '/_authenticated/ro/$orderId': typeof AuthenticatedRoOrderIdRoute
   '/api/public/webhooks/whatsapp': typeof ApiPublicWebhooksWhatsappRoute
@@ -155,8 +191,10 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/admin'
     | '/customer'
     | '/reset-password'
+    | '/workspaces'
     | '/bays'
     | '/board'
     | '/branches'
@@ -165,14 +203,18 @@ export interface FileRouteTypes {
     | '/schedule'
     | '/settings'
     | '/work'
+    | '/admin/$'
+    | '/invite/$inviteId'
     | '/portal/$token'
     | '/ro/$orderId'
     | '/api/public/webhooks/whatsapp'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/admin'
     | '/customer'
     | '/reset-password'
+    | '/workspaces'
     | '/bays'
     | '/board'
     | '/branches'
@@ -181,6 +223,8 @@ export interface FileRouteTypes {
     | '/schedule'
     | '/settings'
     | '/work'
+    | '/admin/$'
+    | '/invite/$inviteId'
     | '/portal/$token'
     | '/ro/$orderId'
     | '/api/public/webhooks/whatsapp'
@@ -188,8 +232,10 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/_authenticated'
+    | '/admin'
     | '/customer'
     | '/reset-password'
+    | '/workspaces'
     | '/_authenticated/bays'
     | '/_authenticated/board'
     | '/_authenticated/branches'
@@ -198,6 +244,8 @@ export interface FileRouteTypes {
     | '/_authenticated/schedule'
     | '/_authenticated/settings'
     | '/_authenticated/work'
+    | '/admin/$'
+    | '/invite/$inviteId'
     | '/portal/$token'
     | '/_authenticated/ro/$orderId'
     | '/api/public/webhooks/whatsapp'
@@ -206,8 +254,11 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  AdminRoute: typeof AdminRouteWithChildren
   CustomerRoute: typeof CustomerRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  WorkspacesRoute: typeof WorkspacesRoute
+  InviteInviteIdRoute: typeof InviteInviteIdRoute
   PortalTokenRoute: typeof PortalTokenRoute
   ApiPublicWebhooksWhatsappRoute: typeof ApiPublicWebhooksWhatsappRoute
 }
@@ -228,6 +279,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/customer': {
       id: '/customer'
       path: '/customer'
@@ -240,6 +298,13 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/workspaces': {
+      id: '/workspaces'
+      path: '/workspaces'
+      fullPath: '/workspaces'
+      preLoaderRoute: typeof WorkspacesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/bays': {
@@ -298,6 +363,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedWorkRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/admin/$': {
+      id: '/admin/$'
+      path: '/$'
+      fullPath: '/admin/$'
+      preLoaderRoute: typeof AdminSplatRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/invite/$inviteId': {
+      id: '/invite/$inviteId'
+      path: '/invite/$inviteId'
+      fullPath: '/invite/$inviteId'
+      preLoaderRoute: typeof InviteInviteIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/portal/$token': {
       id: '/portal/$token'
       path: '/portal/$token'
@@ -349,11 +428,24 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
 const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
+interface AdminRouteChildren {
+  AdminSplatRoute: typeof AdminSplatRoute
+}
+
+const AdminRouteChildren: AdminRouteChildren = {
+  AdminSplatRoute: AdminSplatRoute,
+}
+
+const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  AdminRoute: AdminRouteWithChildren,
   CustomerRoute: CustomerRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  WorkspacesRoute: WorkspacesRoute,
+  InviteInviteIdRoute: InviteInviteIdRoute,
   PortalTokenRoute: PortalTokenRoute,
   ApiPublicWebhooksWhatsappRoute: ApiPublicWebhooksWhatsappRoute,
 }

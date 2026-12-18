@@ -65,6 +65,7 @@ vi.mock("@tanstack/react-query", () => ({
   queryOptions: (options: unknown) => options,
   useInfiniteQuery: mock.infinite,
   useQuery: mock.query,
+  useMutation: vi.fn(),
   useQueryClient: () => mock,
 }));
 vi.mock("@tanstack/react-router", () => ({

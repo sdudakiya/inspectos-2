@@ -1,0 +1,334 @@
+.console {
+  height: 100dvh;
+  display: flex;
+  background: #f5f7fa;
+  color: #19283c;
+  font:
+    14px/1.5 system-ui,
+    sans-serif;
+  --rule: #dce3eb;
+  --ink: #526278;
+  --link: #1251ad;
+  color-scheme: light;
+}
+.console > aside {
+  width: 242px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  background: #112137;
+  color: #c4d0e0;
+  padding: 0 12px 14px;
+  overflow-y: auto;
+}
+.console .brand,
+.console header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 64px;
+  border-bottom: 1px solid var(--rule);
+}
+.console .brand {
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  color: white;
+  border-color: #ffffff18;
+  padding: 0 10px;
+}
+.console .brand svg {
+  color: #65dfc4;
+}
+.console small,
+.console h3 {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: #91a5bd;
+  margin: 22px 10px 7px;
+}
+.console nav {
+  flex: 1;
+  padding-bottom: 22px;
+}
+.console aside a {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  padding: 9px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.console aside a:hover {
+  background: #ffffff11;
+}
+.console aside a[aria-current] {
+  background: #234465;
+  color: #fff;
+  box-shadow: inset 3px 0 #65dfc4;
+}
+.console.compact > aside {
+  width: 66px;
+}
+.console.compact aside span,
+.console.compact h3 {
+  display: none;
+}
+.console-body {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+}
+.console header {
+  padding: 0 3%;
+  background: white;
+  position: sticky;
+  top: 0;
+  z-index: 4;
+}
+.console .identity {
+  margin-left: auto;
+  color: var(--ink);
+  font-size: 13px;
+}
+.console .lookup {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  position: relative;
+  width: min(460px, 75%);
+  color: var(--ink);
+}
+.console .lookup input {
+  border: none;
+  flex: 1;
+  min-width: 0;
+}
+.console kbd {
+  font-size: 11px;
+  border: 1px solid var(--rule);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+.console .results {
+  position: absolute;
+  inset: 40px 0 auto;
+  background: white;
+  padding: 8px;
+  border: 1px solid var(--rule);
+  box-shadow: 0 10px 25px #11213718;
+  max-height: 60vh;
+  overflow: auto;
+}
+.console .results a {
+  display: block;
+  padding: 8px;
+}
+.console .results a:hover,
+.console tr:hover {
+  background: #f1f6fc;
+}
+.console main {
+  max-width: 1550px;
+  margin: auto;
+  padding: 26px 3% 80px;
+}
+.console .crumb,
+.console .muted {
+  font-size: 13px;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.console h1 {
+  font-size: 28px;
+  letter-spacing: -0.8px;
+  font-weight: 650;
+  margin: 6px 0 22px;
+}
+.console h2 {
+  font-size: 16px;
+  font-weight: 650;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.console .metrics,
+.console .columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(195px, 100%), 1fr));
+  gap: 16px;
+  margin-bottom: 18px;
+}
+.console .box,
+.console .metrics > a,
+.console .metrics > div {
+  min-width: 0;
+  background: white;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  padding: 20px;
+  box-shadow: 0 2px 4px #0b233705;
+}
+.console .metrics strong {
+  display: block;
+  font-size: 28px;
+  color: #152942;
+  font-weight: 630;
+  margin-top: 8px;
+}
+.console .box + .box:not(.columns *) {
+  margin-top: 18px;
+}
+.console .line {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  border-top: 1px solid #edf1f5;
+  padding: 11px 0;
+}
+.console .line svg {
+  margin-left: auto;
+}
+.console main a,
+.console button {
+  color: var(--link);
+  font-weight: 550;
+  cursor: pointer;
+}
+.console button:hover,
+.console main a:hover {
+  text-decoration: underline;
+}
+.console .tools {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 12px 0;
+}
+.console input:not([type="checkbox"]),
+.console select,
+.console textarea {
+  background: white;
+  border: 1px solid #bdcada;
+  border-radius: 6px;
+  padding: 8px 10px;
+  max-width: 100%;
+  color: #20334d;
+  font-size: 14px;
+}
+.console input[type="checkbox"] {
+  accent-color: #175ab9;
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+  margin-right: 6px;
+}
+.console .primary {
+  background: #1455b3;
+  color: white;
+  border-radius: 6px;
+  padding: 9px 16px;
+}
+.console button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.console .scroll {
+  overflow: auto;
+  margin: 12px 0;
+}
+.console table {
+  width: 100%;
+  text-align: left;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.console td,
+.console th {
+  border-bottom: 1px solid #e6ebf1;
+  padding: 12px 10px;
+}
+.console th,
+.console th button {
+  background: #f5f7fa;
+  font-weight: 600;
+  text-transform: capitalize;
+  color: #475971;
+}
+.console form label,
+.console .field {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+}
+.console dialog {
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  width: min(520px, 100%);
+  height: 100dvh;
+  max-height: 100dvh;
+  background: white;
+  color: #132b45;
+  padding: 26px;
+  overflow: auto;
+  box-shadow: -8px 0 28px #1222381a;
+}
+.console dialog::backdrop {
+  background: #11213766;
+}
+.console p {
+  margin: 12px 0;
+}
+.console pre {
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.console .notice {
+  background: #fff6df;
+  border: 1px solid #f0d9a1;
+  padding: 12px;
+  border-radius: 6px;
+}
+.console .yes {
+  color: #007455;
+}
+.console .no {
+  color: #9f3636;
+}
+@media (max-width: 760px) {
+  .console:not(.compact) > aside {
+    width: 64px;
+  }
+  .console:not(.compact) aside span,
+  .console:not(.compact) aside h3,
+  .console .identity,
+  .console kbd {
+    display: none;
+  }
+  .console.compact > aside {
+    width: 230px;
+    position: fixed;
+    inset: 64px auto 0 0;
+    z-index: 5;
+  }
+  .console.compact aside span,
+  .console.compact h3 {
+    display: block;
+  }
+  .console .box {
+    padding: 12px;
+  }
+  .console h1 {
+    font-size: 23px;
+  }
+}

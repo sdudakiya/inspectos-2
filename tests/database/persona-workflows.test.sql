@@ -120,12 +120,14 @@ SET ROLE authenticated;
 
 SELECT pg_temp.reject(format('UPDATE repair_orders SET qc_status=''passed'' WHERE id=%L',:'ro'),'core orders remain read-only');
 SELECT pg_temp.reject(format('INSERT INTO work_tasks(shop_id,repair_order_id,title) VALUES(%L,%L,''bypass'')',:'shop',:'ro'),'tasks cannot be forged by clients');
-SELECT manage_branch('Second branch',NULL) AS branch \gset
-SELECT pg_temp.assert_true(current_shop_id()=:'branch','branch creation switches scoped context');
+SELECT admin_change('local_branch','{"name":"Second branch"}')->>'shop' AS branch \gset
+SELECT pg_temp.assert_true(current_shop_id()=:'shop','creation leaves home tab intact');
+SELECT set_config('request.headers',jsonb_build_object('x-shop-id',:'branch')::text,true);
+SELECT pg_temp.assert_true(current_shop_id()=:'branch','new tab switches scoped context');
 SELECT pg_temp.assert_true((SELECT count(*)=0 FROM repair_orders WHERE id=:'ro'),'original shop data hidden after switching');
 SELECT pg_temp.assert_true(jsonb_array_length(available_branches())=2,'explicit branch access retained');
-SELECT pg_temp.assert_true(jsonb_array_length(operations_report(true))=2,'branch report compares only accessible shops');
-SELECT manage_branch(NULL,:'shop');
+SELECT pg_temp.reject('SELECT operations_report(true)','branch creation does not promote an owner to MSO admin');
+SELECT set_config('request.headers','{}',true);
 SELECT pg_temp.assert_true((SELECT count(*)=1 FROM repair_orders WHERE id=:'ro'),'switch back restores original shop data');
 RESET ROLE;
 SET request.jwt.claim.sub='20000000-0000-4000-8000-000000000002';

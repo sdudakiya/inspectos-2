@@ -16,10 +16,20 @@ export async function workshop(_ctx: unknown, action: string, args: Record<strin
   try {
     return await db.begin(async (sql) => {
       const user = args.user ?? randomUUID();
-      if (action === "setup")
+      if (action === "setup" || action === "adminSetup")
         await sql`insert into auth.users(id,email,raw_user_meta_data) values(${user},${user + "@example.invalid"},'{"shop_name":"Browser"}')`;
+      if (action === "adminSetup") await sql`select grant_app_manager(${user})`;
       await sql`select set_config('request.jwt.claim.sub',${user},true)`;
       await sql`set local role authenticated`;
+      if (action === "adminSetup") return { user };
+      if (action === "adminRead")
+        return (await sql`select admin_read(${args.section!},${args.target || null}) as result`)[0]!
+          .result;
+      if (action === "adminChange")
+        return (
+          await sql`select admin_change(${args.name!},${sql.json(JSON.parse(args.payload!))}::jsonb) as result`
+        )[0]!.result;
+      if (action === "workspaces") return (await sql`select my_workspaces() as result`)[0]!.result;
       const statuses = await sql`select * from status_pipelines order by step_order`;
       const status = (code: string) => statuses.find((s) => s.status_code === code)!.id;
       let id = args.id;

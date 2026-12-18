@@ -59,7 +59,17 @@ Deno.serve(async (request: Request) => {
         Deno.env.get("SUPABASE_URL")!,
         Deno.env.get("SUPABASE_ANON_KEY")!,
         {
-          global: { headers: { Authorization: authorization } },
+          global: {
+            headers: {
+              Authorization: authorization,
+              ...Object.fromEntries(
+                ["x-shop-id", "x-support-id"].flatMap((key) => {
+                  const v = request.headers.get(key);
+                  return v ? [[key, v]] : [];
+                }),
+              ),
+            },
+          },
           auth: { persistSession: false, autoRefreshToken: false },
         },
       );

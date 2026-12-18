@@ -1,7 +1,9 @@
+import "@/components/admin/admin.css";
+import { Access } from "@/components/admin/Access";
 import { ActionButton } from "@/components/operations/ActionForm";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Fragment, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
   Building2,
@@ -36,14 +38,7 @@ import { useAuth } from "@/lib/auth-context";
 import { parseAppError } from "@/lib/errors";
 import { getCountries, type CountryCode } from "libphonenumber-js";
 import { toE164 } from "@/lib/phone";
-import {
-  CONFIGURABLE_ROLES,
-  PERMISSION_CATALOG,
-  ROLE_LABELS,
-  ROLE_PERMISSIONS,
-  type Permission,
-  type Role,
-} from "@/lib/permissions";
+import { ROLE_LABELS, type Role } from "@/lib/permissions";
 import {
   baysQuery,
   dviTemplatesQuery,
@@ -88,7 +83,7 @@ export const Route = createFileRoute("/_authenticated/settings")({
 const err = (e: unknown) => toast.error(parseAppError(e).message);
 
 function Settings() {
-  const { can } = useAuth();
+  const { can, me } = useAuth();
   const { section } = Route.useSearch();
   const defaultTab =
     section === "access" && can("roles.manage")
@@ -196,6 +191,11 @@ function Settings() {
         {can("staff.manage") && (
           <TabsContent value="staff" className="space-y-4">
             <StaffTab />
+            {(me?.role === "owner" || me?.role === "mso_admin") && (
+              <div className="console" style={{ height: "auto", display: "block" }}>
+                <Access local initial={me.shop?.id} />
+              </div>
+            )}
           </TabsContent>
         )}
         {can("settings.shop") && (
@@ -215,7 +215,9 @@ function Settings() {
         )}
         {can("roles.manage") && (
           <TabsContent value="access" className="space-y-4">
-            <AccessManagementTab />
+            <a className="text-primary" href="/admin/access/roles">
+              Manage global roles in Administration →
+            </a>
           </TabsContent>
         )}
         <TabsContent value="appearance" className="space-y-4">
@@ -1423,6 +1425,8 @@ function StaffTab() {
 
 function StaffRole({ userId, current }: { userId: string; current: Role }) {
   const [role, setRole] = useState(current);
+  const { me } = useAuth();
+  const qc = useQueryClient();
   return (
     <div className="flex gap-2">
       <select
@@ -1439,231 +1443,20 @@ function StaffRole({ userId, current }: { userId: string; current: Role }) {
           ),
         )}
       </select>
-      <ActionButton action="staff_role" data={{ userId, role }} disabled={role === current}>
-        Save role
-      </ActionButton>
-    </div>
-  );
-}
-
-type RolePermRow = {
-  role: Role;
-  permission: Permission;
-  enabled: boolean;
-};
-
-function AccessManagementTab() {
-  const { refresh } = useAuth();
-  const qc = useQueryClient();
-  const [draft, setDraft] = useState<Partial<Record<Role, Set<Permission>>>>({});
-  const [savingRole, setSavingRole] = useState<Role | null>(null);
-
-  const query = useQuery({
-    queryKey: ["app-role-permissions"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("app_role_permissions")
-        .select("role,permission,enabled");
-      if (error) throw error;
-      return (data ?? []) as unknown as RolePermRow[];
-    },
-  });
-
-  const savedByRole = new Map<Role, Set<Permission>>();
-  for (const r of CONFIGURABLE_ROLES) {
-    savedByRole.set(r, new Set<Permission>());
-  }
-  for (const row of query.data ?? []) {
-    if (row.enabled && savedByRole.has(row.role)) {
-      savedByRole.get(row.role)!.add(row.permission);
-    }
-  }
-
-  const currentFor = (role: Role) => draft[role] ?? savedByRole.get(role) ?? new Set<Permission>();
-
-  const isDirty = (role: Role) => {
-    const cur = currentFor(role);
-    const saved = savedByRole.get(role) ?? new Set<Permission>();
-    if (cur.size !== saved.size) return true;
-    for (const p of cur) if (!saved.has(p)) return true;
-    return false;
-  };
-
-  function togglePermission(role: Role, perm: Permission) {
-    const next = new Set(currentFor(role));
-    if (next.has(perm)) next.delete(perm);
-    else next.add(perm);
-    setDraft((prev) => ({ ...prev, [role]: next }));
-  }
-
-  function resetRoleToDefaults(role: Role) {
-    const defaults = new Set([...ROLE_PERMISSIONS[role]].filter((p) => p !== "roles.manage"));
-    setDraft((prev) => ({ ...prev, [role]: defaults }));
-  }
-
-  async function saveRole(role: Role) {
-    setSavingRole(role);
-    try {
-      const perms = [...currentFor(role)].filter((p) => p !== "roles.manage");
-      const { error } = await supabase.rpc("set_role_permissions", {
-        p_role: role,
-        p_permissions: perms,
-      });
-      if (error) return err(error);
-      setDraft((prev) => {
-        const copy = { ...prev };
-        delete copy[role];
-        return copy;
-      });
-      await qc.invalidateQueries({ queryKey: ["app-role-permissions"] });
-      await refresh();
-      toast.success(`Updated permissions for ${ROLE_LABELS[role]}`);
-    } finally {
-      setSavingRole(null);
-    }
-  }
-
-  const groups = [...new Set(PERMISSION_CATALOG.map((p) => p.group))];
-
-  return (
-    <div className="space-y-5">
-      <div className="rounded-xl border border-primary/30 bg-primary/5 p-4 text-xs leading-relaxed">
-        <div className="flex items-center gap-2 font-semibold text-foreground">
-          <ShieldCheck className="h-4 w-4 text-primary" />
-          <span>Platform-wide Role Access Management</span>
-        </div>
-        <p className="mt-1 text-muted-foreground">
-          Changes here apply globally across all shops. Only the{" "}
-          <strong>Application manager</strong> role can access these settings, and{" "}
-          <code>roles.manage</code> cannot be granted to other roles.
-        </p>
-      </div>
-
-      {query.isError ? (
-        <div
-          role="alert"
-          className="flex items-center justify-between gap-3 rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-xs text-destructive"
-        >
-          <span>Could not load role permissions.</span>
-          <Button size="sm" variant="secondary" onClick={() => void query.refetch()}>
-            Retry
-          </Button>
-        </div>
-      ) : query.isPending ? (
-        <p className="text-xs text-muted-foreground">Loading global role permissions…</p>
-      ) : (
-        <>
-          <div className="flex flex-wrap gap-2">
-            {CONFIGURABLE_ROLES.map((role) => {
-              const dirty = isDirty(role);
-              const busy = savingRole === role;
-              return (
-                <div
-                  key={role}
-                  className="flex items-center gap-2 rounded-xl border border-border/60 bg-card/60 px-3 py-2 text-xs"
-                >
-                  <span className="font-semibold">{ROLE_LABELS[role]}</span>
-                  <span className="font-mono text-muted-foreground">{currentFor(role).size}</span>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-7 px-2 text-[11px]"
-                    disabled={busy}
-                    onClick={() => resetRoleToDefaults(role)}
-                  >
-                    Defaults
-                  </Button>
-                  <Button
-                    size="sm"
-                    className="h-7 px-2.5 text-[11px]"
-                    disabled={!dirty || busy}
-                    onClick={() => void saveRole(role)}
-                  >
-                    {busy ? "Saving…" : "Save"}
-                  </Button>
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="overflow-x-auto rounded-xl border border-border/60 bg-card/40">
-            <table className="w-full border-collapse text-left text-xs">
-              <thead>
-                <tr className="border-b border-border/60 bg-muted/40">
-                  <th className="min-w-[260px] p-3 font-semibold">Permission</th>
-                  {CONFIGURABLE_ROLES.map((role) => (
-                    <th key={role} className="p-3 text-center font-semibold whitespace-nowrap">
-                      {ROLE_LABELS[role]}
-                    </th>
-                  ))}
-                  <th className="p-3 text-center font-semibold whitespace-nowrap text-primary">
-                    {ROLE_LABELS.app_manager}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {groups.map((group) => (
-                  <Fragment key={group}>
-                    <tr className="border-b border-border/40 bg-muted/20">
-                      <td
-                        colSpan={CONFIGURABLE_ROLES.length + 2}
-                        className="px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-primary"
-                      >
-                        {group}
-                      </td>
-                    </tr>
-                    {PERMISSION_CATALOG.filter((p) => p.group === group).map((perm) => (
-                      <tr
-                        key={perm.key}
-                        className="border-b border-border/30 last:border-b-0 hover:bg-muted/20"
-                      >
-                        <td className="p-3">
-                          <div className="font-medium text-foreground">{perm.label}</div>
-                          <div className="text-[11px] text-muted-foreground">
-                            <code>{perm.key}</code> · {perm.description}
-                          </div>
-                        </td>
-                        {CONFIGURABLE_ROLES.map((role) => {
-                          const checked = currentFor(role).has(perm.key);
-                          return (
-                            <td key={role} className="p-3 text-center">
-                              {perm.appManagerOnly ? (
-                                <span
-                                  className="text-[11px] text-muted-foreground"
-                                  title="Locked to Application manager"
-                                >
-                                  —
-                                </span>
-                              ) : (
-                                <input
-                                  type="checkbox"
-                                  aria-label={`${ROLE_LABELS[role]} — ${perm.label}`}
-                                  checked={checked}
-                                  disabled={savingRole === role}
-                                  onChange={() => togglePermission(role, perm.key)}
-                                  className="h-4 w-4 accent-primary cursor-pointer"
-                                />
-                              )}
-                            </td>
-                          );
-                        })}
-                        <td className="p-3 text-center">
-                          <span
-                            className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary/15 text-[11px] font-bold text-primary"
-                            title="Always enabled for Application manager"
-                          >
-                            ✓
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </Fragment>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
-      )}
+      <Button
+        size="sm"
+        disabled={role === current}
+        onClick={async () => {
+          const { error } = await supabase.rpc("admin_change", {
+            action_name: "branch_role",
+            payload: { shop: me?.shop?.id, user: userId, role },
+          });
+          if (error) return err(error);
+          await qc.invalidateQueries({ queryKey: ["staff"] });
+        }}
+      >
+        Save branch role
+      </Button>
     </div>
   );
 }

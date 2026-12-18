@@ -4,6 +4,7 @@ import type { Permission, Role } from "./permissions";
 
 export interface Me {
   userId: string;
+  staff?: boolean;
   email: string;
   firstName: string;
   lastName: string;

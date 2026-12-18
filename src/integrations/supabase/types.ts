@@ -1916,6 +1916,8 @@ export type Database = {
     };
     Functions: {
       acknowledge_approval: { Args: { p_dvi: string }; Returns: undefined };
+      admin_change: { Args: { action_name: string; payload: Json }; Returns: Json };
+      admin_read: { Args: { section: string; target?: string }; Returns: Json };
       archive_order: { Args: { p_order: string }; Returns: undefined };
       assign_advisor: { Args: { p_order: string; p_advisor: string }; Returns: undefined };
       assign_bay: {
@@ -1971,6 +1973,7 @@ export type Database = {
       };
       manage_branch: { Args: { p_name?: string; p_shop?: string }; Returns: string };
       my_permissions: { Args: Record<PropertyKey, never>; Returns: string[] };
+      my_workspaces: { Args: Record<PropertyKey, never>; Returns: Json };
       operations_action: {
         Args: { p_action: string; p_order?: string; p_data?: Json };
         Returns: Json;
@@ -2108,6 +2111,10 @@ export type Database = {
       update_profile_name: {
         Args: { p_first_name: string; p_last_name?: string };
         Returns: undefined;
+      };
+      workspace_role: {
+        Args: Record<PropertyKey, never>;
+        Returns: Database["public"]["Enums"]["app_role"];
       };
     };
     Enums: {
