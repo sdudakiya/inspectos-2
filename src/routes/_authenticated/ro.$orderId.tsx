@@ -298,17 +298,22 @@ function OrderPage() {
 
           {/* Action CTAs */}
           <div className="flex flex-wrap items-center gap-2">
-            {can("ro.transition") && (
-              <Button
-                onClick={() => setMoving(true)}
-                className="h-9 gap-1.5 rounded-xl bg-primary px-4 text-xs font-semibold text-primary-foreground shadow-glow-primary transition-all active:scale-95"
-              >
-                <span>Move Status</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Button>
+            {order.is_archived && (
+              <span className="rounded border px-3 py-1 text-sm">Archived</span>
             )}
+            {!order.is_archived &&
+              (!status?.is_terminal || can("ro.reopen")) &&
+              can("ro.transition") && (
+                <Button
+                  onClick={() => setMoving(true)}
+                  className="h-9 gap-1.5 rounded-xl bg-primary px-4 text-xs font-semibold text-primary-foreground shadow-glow-primary transition-all active:scale-95"
+                >
+                  <span>Move Status</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Button>
+              )}
 
-            {can("ro.archive") && (
+            {!order.is_archived && can("ro.archive") && (
               <Button
                 variant="secondary"
                 size="sm"
@@ -317,6 +322,8 @@ function OrderPage() {
                   const { error } = await supabase.rpc("archive_order", { p_order: order.id! });
                   if (error) return toast.error(parseAppError(error).message);
                   qc.invalidateQueries({ queryKey: ["board"] });
+                  qc.invalidateQueries({ queryKey: ["order", orderId] });
+                  qc.invalidateQueries({ queryKey: ["history", orderId] });
                   navigate({ to: "/board" });
                 }}
                 className="h-9 gap-1.5 rounded-xl border border-border/50 text-xs font-medium text-muted-foreground hover:text-foreground"
@@ -371,7 +378,7 @@ function OrderPage() {
         <Stat label="Service Advisor">
           <Select
             value={order.service_advisor_id ?? "none"}
-            disabled={!can("ro.transition")}
+            disabled={!!order.is_archived || !can("ro.transition")}
             onValueChange={async (v) => {
               const advisorId = v === "none" ? null : v;
               // 1. Try direct RPC first (SECURITY DEFINER, no serverless service-role secret needed)
@@ -415,8 +422,8 @@ function OrderPage() {
         {/* Assigned Bay */}
         <Stat label="Assigned Bay">
           <Select
-            value={order.bay_id ?? "none"}
-            disabled={!can("ro.assign_bay")}
+            value={status?.is_terminal ? "none" : (order.bay_id ?? "none")}
+            disabled={!can("ro.assign_bay") || !!order.is_archived || !!status?.is_terminal}
             onValueChange={async (v) => {
               const { error } = await supabase.rpc("assign_bay", {
                 p_order: order.id!,
@@ -445,7 +452,7 @@ function OrderPage() {
         <Stat label="Technician">
           <Select
             value={order.assigned_technician_id ?? "none"}
-            disabled={!can("ro.assign_bay")}
+            disabled={!!order.is_archived || !can("ro.assign_bay")}
             onValueChange={async (v) => {
               const { error } = await supabase.rpc("assign_technician", {
                 p_order: order.id!,
@@ -588,7 +595,7 @@ function OrderPage() {
         </TabsContent>
 
         <TabsContent value="work" className="mt-4">
-          <RepairWorkPanel order={order} />
+          <RepairWorkPanel order={order} completed={!!status?.is_terminal} />
         </TabsContent>
 
         <TabsContent value="parts" className="mt-4">
@@ -683,7 +690,10 @@ function OrderPage() {
         </TabsContent>
       </Tabs>
 
-      <TransitionDialog order={moving ? order : null} onClose={() => setMoving(false)} />
+      <TransitionDialog
+        order={moving && !order.is_archived ? order : null}
+        onClose={() => setMoving(false)}
+      />
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { PartsPanel } from "@/components/operations/PartsPanel";
 import { Route as boardRoute } from "@/routes/_authenticated/board";
 import { Route as portalRoute } from "@/routes/portal.$token";
 import { QuickAddDialog } from "@/components/board/QuickAddDialog";
@@ -692,4 +693,84 @@ it("archived published inspections keep recorded decisions without acknowledgmen
       name: /Acknowledge customer decisions|Create revised estimate/,
     }),
   ).toBeNull();
+});
+
+it.each(["completed", "archived"])(
+  "%s orders preserve work history without unreachable edits",
+  (state) => {
+    mock.query.mockImplementation(({ queryKey: k }) =>
+      k[1] === "work_tasks" ? { data: [{ id: "t", title: "QA repair", state: "done" }] } : empty,
+    );
+    render(
+      <RepairWorkPanel
+        order={{ ...order, is_archived: state === "archived", qc_status: "passed" }}
+        completed={state === "completed"}
+      />,
+    );
+    expect(screen.getByText("QA repair")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Quality control: passed");
+    expect(
+      screen.queryByRole("button", {
+        name: /Return for rework|Start labor clock|Record QC outcome/,
+      }),
+    ).toBeNull();
+  },
+);
+it("a technician can stop an existing clock on an archived order", () => {
+  mock.query.mockImplementation(({ queryKey: k }) =>
+    k[1] === "labor_entries"
+      ? { data: [{ id: "e", user_id: "user", started_at: new Date().toISOString() }] }
+      : empty,
+  );
+  render(<RepairWorkPanel order={{ ...order, is_archived: true }} />);
+  expect(screen.getByRole("button", { name: "Stop labor clock" })).toBeEnabled();
+});
+
+it("archived parts remain visible without order or update controls", () => {
+  mock.query.mockImplementation(({ queryKey: k }) =>
+    k[1] === "part_requests"
+      ? { data: [{ id: "part", title: "QA filter", quantity: 1, state: "requested" }] }
+      : empty,
+  );
+  render(<PartsPanel order={{ ...order, is_archived: true }} />);
+  expect(screen.getByText(/QA filter/)).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Request part" })).toBeNull();
+  expect(screen.queryByLabelText("Supplier")).toBeNull();
+});
+
+it("a voided invoice keeps its number reserved and a new draft requires a unique one", async () => {
+  const invoice = {
+    lines: [],
+    state: "void",
+    currency: "INR",
+    total_cents: 100,
+    subtotal_cents: 100,
+    tax_cents: 0,
+  };
+  mock.query.mockImplementation(({ queryKey: k }) =>
+    k[1] === "invoices"
+      ? {
+          data: [
+            { ...invoice, id: "a", number: "INV-1021" },
+            { ...invoice, id: "b", number: "INV-1021-2" },
+          ],
+        }
+      : k[0] === "service-totals"
+        ? { data: { entryCurrency: "INR" } }
+        : empty,
+  );
+  render(<BillingPanel order={{ ...order, ro_number: "1021" }} />);
+  const number = screen.getByLabelText("Invoice number");
+  expect(number).toHaveValue("INV-1021-3");
+  input(screen.getByLabelText("Description"), "QA repair");
+  input(screen.getByLabelText("Unit amount"), "1");
+  await click("Add line");
+  input(screen.getByLabelText("Invoice / difference explanation"), "QA replacement");
+  const issue = screen.getByRole("button", { name: "Issue invoice" });
+  expect(issue).toBeEnabled();
+  input(number, " INV-1021 ");
+  expect(issue).toBeDisabled();
+  expect(screen.getByRole("alert")).toHaveTextContent("already used");
+  input(number, "INV-1021-3");
+  expect(issue).toBeEnabled();
 });

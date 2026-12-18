@@ -14,7 +14,11 @@ export function PartsPanel({ order }: { order: BoardOrder }) {
   return (
     <Panel
       title="Parts requests"
-      description="Request, order, receive and return parts against this repair order."
+      description={
+        order.is_archived
+          ? "Parts history for this archived order is read-only."
+          : "Request, order, receive and return parts against this repair order."
+      }
     >
       {parts.isError && (
         <p role="alert">
@@ -24,7 +28,7 @@ export function PartsPanel({ order }: { order: BoardOrder }) {
           </button>
         </p>
       )}
-      {!parts.isPending && !parts.data?.length && (
+      {!parts.isError && !parts.isPending && !parts.data?.length && (
         <p className="text-sm text-muted-foreground">No parts requested.</p>
       )}
       {parts.data?.map((part) => (
@@ -32,10 +36,10 @@ export function PartsPanel({ order }: { order: BoardOrder }) {
           key={part.id}
           part={part}
           vendors={vendors.data ?? []}
-          editable={can("parts.manage")}
+          editable={!order.is_archived && can("parts.manage")}
         />
       ))}
-      {can("ro.transition") && (
+      {!order.is_archived && can("ro.transition") && (
         <div className="grid gap-3 border-t pt-4 sm:grid-cols-3">
           <Field label="Part description">
             <input

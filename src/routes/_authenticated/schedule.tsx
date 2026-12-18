@@ -298,8 +298,11 @@ function Schedule() {
             Appointments & Schedule
           </h1>
           <p className="mt-1.5 text-xs text-muted-foreground">
-            Scheduled customer arrivals, drop-offs, and vehicle collections (
+            Appointments use your device time zone (
             {Intl.DateTimeFormat().resolvedOptions().timeZone}).
+            {me?.shop?.timezone &&
+              me.shop.timezone !== Intl.DateTimeFormat().resolvedOptions().timeZone &&
+              ` Customer pickup slots use the shop time zone (${me.shop.timezone}).`}
           </p>
         </div>
 

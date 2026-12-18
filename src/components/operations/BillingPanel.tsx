@@ -19,7 +19,13 @@ export function BillingPanel({ order }: { order: BoardOrder }) {
   const payments = useQuery(
     operationsQuery("payment_records", can("reports.shop") ? me?.shop?.id : undefined),
   );
-  const [number, setNumber] = useState(`INV-${order.ro_number}`);
+  const [customNumber, setNumber] = useState<string>();
+  const usedNumbers = new Set(invoices.data?.map((invoice) => invoice.number));
+  const base = `INV-${order.ro_number}`;
+  let suggested = base;
+  for (let suffix = 2; usedNumbers.has(suggested); suffix++) suggested = `${base}-${suffix}`;
+  const number = customNumber ?? suggested;
+  const duplicate = usedNumbers.has(number.trim());
   const [description, setDescription] = useState("");
   const [quantity, setQuantity] = useState("1");
   const [unit, setUnit] = useState("");
@@ -83,10 +89,16 @@ export function BillingPanel({ order }: { order: BoardOrder }) {
               <input
                 className={inputClass}
                 value={number}
+                aria-invalid={duplicate}
                 maxLength={100}
                 onChange={(e) => setNumber(e.target.value)}
               />
             </Field>
+            {duplicate && (
+              <p role="alert">
+                This invoice number was already used on this order. Enter a new number.
+              </p>
+            )}
             <div className="grid gap-3 sm:grid-cols-3">
               <Field label="Description">
                 <input
@@ -189,7 +201,7 @@ export function BillingPanel({ order }: { order: BoardOrder }) {
               orderId={order.id}
               data={{
                 expectedCurrency: currency,
-                number,
+                number: number.trim(),
                 lines,
                 taxCents: validTax ? cents(tax) : 0,
                 note,
@@ -198,13 +210,19 @@ export function BillingPanel({ order }: { order: BoardOrder }) {
                 !lines.length ||
                 !!description.trim() ||
                 !!unit.trim() ||
+                duplicate ||
                 !number.trim() ||
                 note.trim().length < 3 ||
                 !validTax ||
                 !currency ||
                 totals.isFetching
               }
-              onDone={() => setLines([])}
+              onDone={() => {
+                setLines([]);
+                setNumber(undefined);
+                setTax("0");
+                setNote("");
+              }}
             >
               Issue invoice
             </ActionButton>

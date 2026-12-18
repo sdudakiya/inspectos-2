@@ -5,7 +5,18 @@ import { operationsQuery, taskStateLabel } from "@/lib/operations";
 import type { BoardOrder } from "@/lib/shop-data";
 import { ActionButton, Field, Panel, inputClass } from "./ActionForm";
 
-export function RepairWorkPanel({ order }: { order: BoardOrder }) {
+function laborDuration(start: string, stop: string) {
+  const minutes = Math.ceil((Date.parse(stop) - Date.parse(start)) / 60000);
+  return minutes === 1 ? "1 minute" : `${minutes} minutes`;
+}
+
+export function RepairWorkPanel({
+  order,
+  completed = false,
+}: {
+  order: BoardOrder;
+  completed?: boolean;
+}) {
   const { me, can } = useAuth();
   const tasks = useQuery(operationsQuery("work_tasks", me?.shop?.id, order.id!));
   const inspections = useQuery(operationsQuery("dvi_inspections", me?.shop?.id, order.id!));
@@ -15,8 +26,11 @@ export function RepairWorkPanel({ order }: { order: BoardOrder }) {
   const [roadTest, setRoadTest] = useState(false);
   const [repairCheck, setRepairCheck] = useState(false);
   const [passed, setPassed] = useState(true);
+  const closed = completed || !!order.is_archived;
   const editable =
-    can("dvi.edit") && (can("ro.assign_bay") || order.assigned_technician_id === me?.userId);
+    !closed &&
+    can("dvi.edit") &&
+    (can("ro.assign_bay") || order.assigned_technician_id === me?.userId);
   const running = labor.data?.find((entry) => entry.user_id === me?.userId && !entry.stopped_at);
   const inspection = inspections.data?.reduce<
     NonNullable<typeof inspections.data>[number] | undefined
@@ -62,7 +76,15 @@ export function RepairWorkPanel({ order }: { order: BoardOrder }) {
             <Task key={task.id} task={task} orderId={order.id!} editable={editable} />
           ))
         )}
-        {!editable && !running && can("dvi.edit") && (
+        {closed && (
+          <p role="status" className="text-sm text-muted-foreground">
+            {order.is_archived
+              ? "This order is archived."
+              : "Reopen this completed order before recording more work."}{" "}
+            Quality control: {order.qc_status}.
+          </p>
+        )}
+        {!closed && !editable && !running && can("dvi.edit") && (
           <p className="text-sm text-muted-foreground">
             Ask an advisor to assign this vehicle to you before recording work.
           </p>
@@ -79,7 +101,7 @@ export function RepairWorkPanel({ order }: { order: BoardOrder }) {
                 action={running ? "clock_stop" : "clock_start"}
                 orderId={order.id}
                 data={{ note: laborNote }}
-                disabled={!!order.is_archived || (!running && !canStart)}
+                disabled={!running && !canStart}
               >
                 {running ? "Stop labor clock" : "Start labor clock"}
               </ActionButton>
@@ -104,9 +126,7 @@ export function RepairWorkPanel({ order }: { order: BoardOrder }) {
             {labor.data?.map((entry) => (
               <li key={entry.id}>
                 {new Date(entry.started_at).toLocaleString()} ·{" "}
-                {entry.stopped_at
-                  ? `${Math.ceil((new Date(entry.stopped_at).getTime() - new Date(entry.started_at).getTime()) / 60000)} minutes`
-                  : "Running"}
+                {entry.stopped_at ? laborDuration(entry.started_at, entry.stopped_at) : "Running"}
                 {entry.note && ` · ${entry.note}`}
               </li>
             ))}
@@ -124,7 +144,7 @@ export function RepairWorkPanel({ order }: { order: BoardOrder }) {
                 : "The current estimate has no approved repair work."}
         </p>
       )}
-      {can("qc.signoff") && (
+      {!closed && can("qc.signoff") && (
         <Panel
           title="Quality control"
           description={`Current outcome: ${order.qc_status}. Verify repairs and the road test, then record a pass or failure.`}
@@ -172,7 +192,7 @@ export function RepairWorkPanel({ order }: { order: BoardOrder }) {
             action="qc"
             orderId={order.id}
             data={{ roadTest, repairCheck, passed, note }}
-            disabled={!roadTest || !repairCheck || note.trim().length < 3 || !!order.is_archived}
+            disabled={!roadTest || !repairCheck || note.trim().length < 3}
           >
             Record QC outcome
           </ActionButton>

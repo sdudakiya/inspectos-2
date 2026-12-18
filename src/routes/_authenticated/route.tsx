@@ -299,6 +299,8 @@ function AppShell() {
                 <Link
                   key={n.to}
                   to={n.to}
+                  aria-label={n.label}
+                  aria-current={isActive ? "page" : undefined}
                   className={cn(
                     "group flex h-10 items-center gap-3 rounded-lg px-2.5 text-sm font-medium transition-colors",
                     isActive
@@ -313,7 +315,6 @@ function AppShell() {
                     )}
                   />
                   {sidebarOpen && <span className="truncate animate-fade-in">{n.label}</span>}
-                  {isActive && !sidebarOpen && <span className="sr-only">{n.label} (current)</span>}
                 </Link>
               );
 
