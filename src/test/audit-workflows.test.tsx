@@ -18,6 +18,7 @@ import {
   CustomerBillingAndCollection,
 } from "@/components/portal/CustomerConversation";
 import { DocumentsPanel } from "@/components/ro/DocumentsPanel";
+import { invoiceStatus } from "@/lib/invoice-status";
 import { BillingPanel } from "@/components/operations/BillingPanel";
 import { InspectionPanel } from "@/components/ro/InspectionPanel";
 import { InspectionItem } from "@/components/ro/InspectionItem";
@@ -738,6 +739,13 @@ it("archived parts remain visible without order or update controls", () => {
   expect(screen.queryByLabelText("Supplier")).toBeNull();
 });
 
+it("distinguishes pending billing, void history and a replacement invoice", () => {
+  const history = [{ state: "void" }];
+  expect(invoiceStatus([])).toBe("Pending");
+  expect(invoiceStatus(history)).toBe("Voided");
+  expect(invoiceStatus([...history, { state: "issued" }])).toBe("Issued");
+});
+
 it("a voided invoice keeps its number reserved and a new draft requires a unique one", async () => {
   const invoice = {
     lines: [],
@@ -757,9 +765,11 @@ it("a voided invoice keeps its number reserved and a new draft requires a unique
         }
       : k[0] === "service-totals"
         ? { data: { entryCurrency: "INR" } }
-        : empty,
+        : { ...empty, isSuccess: true },
   );
   render(<BillingPanel order={{ ...order, ro_number: "1021" }} />);
+  expect(screen.getAllByText(/Nothing due/)).toHaveLength(2);
+  expect(screen.queryByText(/Balance/)).toBeNull();
   const number = screen.getByLabelText("Invoice number");
   expect(number).toHaveValue("INV-1021-3");
   input(screen.getByLabelText("Description"), "QA repair");

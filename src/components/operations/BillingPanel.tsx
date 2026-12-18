@@ -281,7 +281,10 @@ function Invoice({
         {paymentsReady && (
           <>
             {" "}
-            · Net collected {money(net)} · Balance {money(invoice.total_cents - net)}
+            · Net collected {money(net)} ·{" "}
+            {invoice.state === "void"
+              ? "Nothing due"
+              : `Balance ${money(invoice.total_cents - net)}`}
           </>
         )}
       </p>

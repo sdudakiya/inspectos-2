@@ -3,6 +3,7 @@ import { CorrectOrderIdentity } from "@/components/operations/CorrectOrderIdenti
 import { RepairWorkPanel } from "@/components/operations/RepairWorkPanel";
 import { PartsPanel } from "@/components/operations/PartsPanel";
 import { CoordinationPanel } from "@/components/operations/CoordinationPanel";
+import { invoiceStatus } from "@/lib/invoice-status";
 import { BillingPanel } from "@/components/operations/BillingPanel";
 import { createFileRoute, Link, useNavigate, useBlocker } from "@tanstack/react-router";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -547,11 +548,7 @@ function OrderPage() {
               >
                 <Receipt className="h-3.5 w-3.5" />
                 Billing
-                {status?.is_terminal &&
-                  invoices.isSuccess &&
-                  (invoices.data.some((invoice) => invoice.state === "issued")
-                    ? " · Issued"
-                    : " · Pending")}
+                {status?.is_terminal && invoices.isSuccess && ` · ${invoiceStatus(invoices.data)}`}
               </TabsTrigger>
             )}
             <TabsTrigger
