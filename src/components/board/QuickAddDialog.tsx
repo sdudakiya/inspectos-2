@@ -478,7 +478,7 @@ export function QuickAddDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !busy && !o && onClose()}>
-      <DialogContent className="max-h-[92dvh] max-w-2xl overflow-y-auto">
+      <DialogContent className="checkin-sheet max-h-[92dvh] max-w-2xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="font-display text-2xl">Check in a vehicle</DialogTitle>
         </DialogHeader>

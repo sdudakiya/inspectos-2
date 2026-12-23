@@ -18,7 +18,7 @@
   padding: calc(16px + env(safe-area-inset-top)) var(--inset) max(8px, env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
-  background: linear-gradient(180deg, #fff 18%, #f5f8ff 54%, #fff 84%);
+  background: var(--glacier);
 }
 .hero-layout {
   flex: 1;
@@ -33,7 +33,7 @@
   font-size: clamp(2.7rem, min(13.9vw, 7.5svh), 5.5rem);
   letter-spacing: -0.06em;
   line-height: 0.99;
-  font-weight: 800;
+  font-weight: 700;
 }
 .hero-copy p {
   margin: clamp(12px, 1.8svh, 20px) auto 0;
@@ -53,20 +53,12 @@
   position: relative;
   aspect-ratio: 4 / 3;
 }
-.explorer-scene::before {
-  content: "";
-  position: absolute;
-  inset: -3% 0;
-  background-image: radial-gradient(#a5b9dc 0.85px, transparent 1px);
-  background-size: 16px 16px;
-  mask-image: radial-gradient(ellipse, #0009 38%, transparent 78%);
-}
 .vehicle {
   width: 100%;
   height: 100%;
   display: block;
   mix-blend-mode: multiply;
-  filter: brightness(1.015);
+  filter: grayscale(1) brightness(1.13);
   user-select: none;
 }
 .part-marker {
@@ -84,7 +76,7 @@
   width: clamp(26px, 6vw, 34px);
   aspect-ratio: 1;
   border-radius: 50%;
-  background: var(--primary);
+  background: #ec5037;
   color: white;
   border: 2px solid white;
   box-shadow:
@@ -106,7 +98,7 @@
   border-radius: 40px;
   padding: 3px;
   margin-top: clamp(10px, 2svh, 24px);
-  background: #e9eef8;
+  background: #ffffffa6;
 }
 .view-switch button {
   display: inline-flex;
@@ -128,7 +120,7 @@
   height: 44px;
   margin: 0 5px;
   cursor: ew-resize;
-  accent-color: var(--primary);
+  accent-color: #d54024;
   touch-action: pan-y;
 }
 .view-switch [aria-pressed="true"] {
@@ -251,5 +243,58 @@
   }
   .estimate-link {
     margin-top: 10px;
+  }
+}
+.hero-line:after {
+  content: "";
+  display: inline-block;
+  width: 0.18em;
+  height: 0.18em;
+  background: var(--coral);
+  border-radius: 50%;
+  margin-left: 0.045em;
+}
+.hero-actions button {
+  box-shadow: 0 10px 20px -12px #962f1f70;
+}
+.landing-hero {
+  overflow: clip;
+}
+.hero-actions {
+  position: relative;
+}
+.hero-actions:before {
+  content: "";
+  position: absolute;
+  top: -14px;
+  bottom: -50vh;
+  left: 50%;
+  width: min(100vw, 1024px);
+  transform: translateX(-50%);
+  border-radius: 32px 32px 0 0;
+  background: white;
+  z-index: -1;
+}
+.estimate-link {
+  position: relative;
+}
+.landing-hero nav button {
+  border: none;
+  background: #ffffffad;
+}
+.estimate-demo {
+  background: var(--glacier);
+}
+.view-switch button[aria-pressed="true"] {
+  color: #142333;
+}
+@media (min-width: 640px) and (orientation: landscape) {
+  .hero-actions:before {
+    display: none;
+  }
+}
+@media (max-height: 750px) {
+  .hero-actions:before {
+    top: -8px;
   }
 }

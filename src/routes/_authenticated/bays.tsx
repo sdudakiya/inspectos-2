@@ -99,15 +99,11 @@ function BayWatch() {
   });
 
   return (
-    <div className="page max-w-6xl space-y-6 animate-fade-in">
+    <div className="bays-page page max-w-6xl space-y-6 animate-fade-in">
       {/* ── Page Header & Floor Utilization ── */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <p className="label-caps text-primary">Floor Management</p>
-          <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-foreground">BayWatch</h1>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Live status of physical shop stalls, vehicle assignments, and floor occupancy.
-          </p>
+          <h1>Service bays</h1>
         </div>
 
         {/* Utilization chip & progress bar */}
@@ -175,7 +171,7 @@ function BayWatch() {
                 className={cn(
                   "relative overflow-hidden rounded-2xl border glass p-4 shadow-glass transition-all duration-200 flex flex-col justify-between",
                   o
-                    ? "border-primary/50 shadow-glow-primary/10"
+                    ? "occupied-bay border-primary/50 shadow-glow-primary/10"
                     : "border-border/40 border-dashed hover:border-secondary/50",
                 )}
               >
@@ -242,7 +238,7 @@ function BayWatch() {
                     </div>
                   ) : (
                     <div className="mt-4 py-4 rounded-xl border border-dashed border-border/30 bg-card/20 text-center">
-                      <p className="text-xs font-medium text-secondary">Available / Open</p>
+                      <p className="text-xs font-medium text-secondary">Available</p>
                     </div>
                   )}
                 </div>

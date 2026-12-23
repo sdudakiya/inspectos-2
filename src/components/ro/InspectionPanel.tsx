@@ -1,3 +1,4 @@
+import { VehicleGuide } from "./VehicleGuide";
 import { pendingInspections } from "@/lib/offline-inspections";
 import { ActionButton } from "@/components/operations/ActionForm";
 import { useEffect, useState, useCallback, useMemo } from "react";
@@ -51,6 +52,7 @@ export function InspectionPanel({
     if (info.code === "ORDER_ARCHIVED") markArchived();
     toast.error(info.message);
   }
+  const [guideStep, setGuideStep] = useState<number | null>(null);
   const [selectedId, setSelectedId] = useState(initialInspectionId ?? "latest");
   const inspection = useQuery(
     dviQuery(order.id!, selectedId === "latest" ? undefined : selectedId),
@@ -205,6 +207,15 @@ export function InspectionPanel({
   const categories = normalizeDviCategories(template?.categories);
   const findItem = (cat: string, title: string) =>
     items.find((i) => i.category === cat && i.title === title);
+  const steps = categories.flatMap((category) =>
+    category.items.map((title) => ({
+      title,
+      category: category.name,
+      checked: !!findItem(category.name, title),
+    })),
+  );
+  const guided = guideStep !== null && guideStep < steps.length;
+  const current = guided ? steps[guideStep] : undefined;
   const customItems = items.filter(
     (i) => !categories.some((c) => c.name === i.category && c.items.includes(i.title)),
   );
@@ -253,6 +264,7 @@ export function InspectionPanel({
             onChange={(e) => {
               if (pending && !confirm("Discard unsaved changes and switch estimate versions?"))
                 return;
+              setGuideStep(null);
               setSelectedId(e.target.value);
               setPortalUrl(null);
             }}
@@ -493,33 +505,62 @@ export function InspectionPanel({
         </div>
       )}
 
-      {categories.map((cat) => (
-        <details key={cat.name} open>
-          <summary className="mb-2 text-lg font-bold">
-            {cat.name}{" "}
-            <span className="ml-2 text-sm font-semibold text-primary">
-              {cat.items.filter((title) => findItem(cat.name, title)).length}/{cat.items.length}{" "}
-              checked
-            </span>
-          </summary>
-          <div className="space-y-3">
-            {cat.items.map((title) => (
-              <InspectionItem
-                key={`${dvi.id}:${title}`}
-                dviId={dvi.id}
-                shopId={me?.shop?.id ?? ""}
-                category={cat.name}
-                title={title}
-                item={findItem(cat.name, title)}
-                locked={locked || !can("dvi.edit")}
-                onArchived={markArchived}
-                onSaved={refresh}
-                onPendingChange={trackPending}
-              />
-            ))}
+      {steps.length > 0 && (
+        <section className={guided ? "guided-checks" : "all-checks"}>
+          <div className="check-mode" role="group" aria-label="Inspection mode">
+            <button aria-pressed={!guided} onClick={() => setGuideStep(null)}>
+              Checklist
+            </button>
+            <button
+              aria-pressed={guided}
+              onClick={(e) => {
+                e.currentTarget
+                  .closest("section")
+                  ?.querySelectorAll("details")
+                  .forEach((row) => (row.open = true));
+                setGuideStep(
+                  Math.max(
+                    0,
+                    steps.findIndex((step) => !step.checked),
+                  ),
+                );
+              }}
+            >
+              Guided inspection
+            </button>
           </div>
-        </details>
-      ))}
+          {guided && <VehicleGuide steps={steps} index={guideStep} onSelect={setGuideStep} />}
+          {categories.map((cat) => (
+            <details key={cat.name} hidden={guided && current?.category !== cat.name} open>
+              <summary hidden={guided} className="mb-2 text-lg font-bold">
+                {cat.name}{" "}
+                <span className="ml-2 text-sm font-semibold text-primary">
+                  {cat.items.filter((title) => findItem(cat.name, title)).length}/{cat.items.length}{" "}
+                  checked
+                </span>
+              </summary>
+              <div className="space-y-3">
+                {cat.items.map((title) => (
+                  <div key={`${dvi.id}:${title}`} hidden={guided && current?.title !== title}>
+                    <InspectionItem
+                      guided={guided}
+                      dviId={dvi.id}
+                      shopId={me?.shop?.id ?? ""}
+                      category={cat.name}
+                      title={title}
+                      item={findItem(cat.name, title)}
+                      locked={locked || !can("dvi.edit")}
+                      onArchived={markArchived}
+                      onSaved={refresh}
+                      onPendingChange={trackPending}
+                    />
+                  </div>
+                ))}
+              </div>
+            </details>
+          ))}
+        </section>
+      )}
       {Object.entries(customItemsByCategory).map(([categoryName, categoryItems]) => (
         <details key={categoryName} open>
           <summary className="mb-2 text-lg font-bold">{categoryName}</summary>

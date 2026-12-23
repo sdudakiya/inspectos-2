@@ -54,16 +54,12 @@ function Branches() {
   }
 
   return (
-    <div className="page max-w-3xl space-y-6 animate-fade-in">
+    <div className="branches-page page max-w-3xl space-y-6 animate-fade-in">
       {/* ── Page Header ── */}
       <div>
-        <p className="label-caps text-primary">Multi-Shop Operations</p>
-        <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-foreground">
-          Shop Locations & Branches
-        </h1>
+        <h1>Locations</h1>
         <p className="mt-1.5 text-sm text-muted-foreground leading-relaxed">
-          Switch active branch context. Staff permissions and customer data stay isolated per
-          location.
+          Choose the shop you want to work in.
         </p>
       </div>
 
@@ -115,7 +111,7 @@ function Branches() {
                   <div>
                     {isCurrent ? (
                       <span className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/15 px-3 py-1 font-semibold text-xs text-primary">
-                        <Check className="h-3.5 w-3.5" /> Current Active
+                        <Check className="h-3.5 w-3.5" /> Current
                       </span>
                     ) : (
                       <Button

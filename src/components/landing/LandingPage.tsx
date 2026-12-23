@@ -133,7 +133,7 @@ export function LandingPage({ onStart, onSignIn }: { onStart: () => void; onSign
               <h1 id="intro">
                 Every repair,
                 <br />
-                <span className="text-primary">in plain view.</span>
+                <span className="hero-line">in plain view</span>
               </h1>
               <p>Share inspection photos and get repairs approved from any phone.</p>
             </div>
@@ -168,7 +168,7 @@ export function LandingPage({ onStart, onSignIn }: { onStart: () => void; onSign
               </div>
             </figure>
             <div className="hero-actions">
-              <Button size="lg" className="w-full gap-3 rounded-full" onClick={onStart}>
+              <Button size="lg" className="w-full gap-3 rounded-2xl" onClick={onStart}>
                 Set up your shop <ArrowRight />
               </Button>
               <Link

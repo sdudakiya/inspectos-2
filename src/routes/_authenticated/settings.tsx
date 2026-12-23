@@ -94,16 +94,9 @@ function Settings() {
           ? "shop"
           : "profile";
   return (
-    <div className="page max-w-5xl space-y-6 animate-fade-in">
+    <div className="settings-page page max-w-5xl space-y-6 animate-fade-in">
       <div>
-        <p className="label-caps text-primary">System Configuration</p>
-        <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-foreground">
-          Shop Settings
-        </h1>
-        <p className="mt-1.5 text-sm text-muted-foreground leading-relaxed">
-          Configure workshop identity, pipeline statuses, inspection checklists, stalls, and staff
-          access.
-        </p>
+        <h1>Settings</h1>
       </div>
 
       <Tabs key={`${section ?? ""}:${defaultTab}`} defaultValue={defaultTab} className="space-y-6">
@@ -735,50 +728,51 @@ function PipelineTab() {
         </p>
       )}
       {statuses.map((s) => (
-        <div
-          key={s.id}
-          className="grid grid-cols-[2rem_1fr_6rem_6rem] items-center gap-3 rounded-md border bg-card p-3 text-sm"
-        >
-          <input
-            type="color"
-            aria-label="Color"
-            value={s.color_hex}
-            onChange={(e) => update(s, { color_hex: e.target.value })}
-            className="h-7 w-7 cursor-pointer rounded bg-transparent"
-          />
-          <div>
+        <div key={s.id} className="ticket grid grid-cols-2 items-center gap-3 text-sm">
+          <div className="col-span-full flex gap-3 items-center">
+            <input
+              type="color"
+              aria-label="Color"
+              value={s.color_hex}
+              onChange={(e) => update(s, { color_hex: e.target.value })}
+              className="size-12 shrink-0 cursor-pointer p-1.5"
+            />
             <Input
+              aria-label="Stage name"
               defaultValue={s.label}
               onBlur={(e) => e.target.value !== s.label && update(s, { label: e.target.value })}
             />
-            <div className="mt-2 flex flex-wrap gap-4 text-xs text-muted-foreground">
-              <Toggle
-                label="Needs vendor"
-                on={s.requires_parts_vendor}
-                set={(v) => update(s, { requires_parts_vendor: v })}
-              />
-              <Toggle
-                label="Needs QC"
-                on={s.requires_qc_signoff}
-                set={(v) => update(s, { requires_qc_signoff: v })}
-              />
-              <Toggle
-                label="Needs approved DVI"
-                on={s.requires_dvi_complete}
-                set={(v) => update(s, { requires_dvi_complete: v })}
-              />
-              <Toggle
-                label="Final step"
-                on={s.is_terminal}
-                set={(v) => update(s, { is_terminal: v })}
-              />
-            </div>
+          </div>
+          <div className="col-span-full grid sm:grid-cols-2 gap-x-6">
+            <Toggle
+              label="Needs vendor"
+              on={s.requires_parts_vendor}
+              set={(v) => update(s, { requires_parts_vendor: v })}
+            />
+            <Toggle
+              label="Needs QC"
+              on={s.requires_qc_signoff}
+              set={(v) => update(s, { requires_qc_signoff: v })}
+            />
+            <Toggle
+              label="Needs approved DVI"
+              on={s.requires_dvi_complete}
+              set={(v) => update(s, { requires_dvi_complete: v })}
+            />
+            <Toggle
+              label="Final step"
+              on={s.is_terminal}
+              set={(v) => update(s, { is_terminal: v })}
+            />
           </div>
           <div>
-            <Label className="text-xs">Cooldown s</Label>
+            <Label htmlFor={s.id + "-cooldown"} className="text-xs">
+              Cooldown (sec)
+            </Label>
             <Input
               type="number"
               min={0}
+              id={s.id + "-cooldown"}
               defaultValue={s.cooldown_seconds}
               onBlur={(e) =>
                 Number(e.target.value) !== s.cooldown_seconds &&
@@ -787,10 +781,13 @@ function PipelineTab() {
             />
           </div>
           <div>
-            <Label className="text-xs">Default min</Label>
+            <Label htmlFor={s.id + "-duration"} className="text-xs">
+              Duration (min)
+            </Label>
             <Input
               type="number"
               min={0}
+              id={s.id + "-duration"}
               defaultValue={s.default_duration_minutes}
               onBlur={(e) =>
                 Number(e.target.value) !== s.default_duration_minutes &&
@@ -806,8 +803,8 @@ function PipelineTab() {
 
 function Toggle({ label, on, set }: { label: string; on: boolean; set: (v: boolean) => void }) {
   return (
-    <label className="flex items-center gap-1.5">
-      <Switch checked={on} onCheckedChange={set} className="scale-75" /> {label}
+    <label className="flex min-h-12 justify-between items-center gap-2 border-b">
+      {label} <Switch checked={on} onCheckedChange={set} />
     </label>
   );
 }

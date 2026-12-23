@@ -85,17 +85,11 @@ function Reports() {
   ];
 
   return (
-    <div className="page max-w-6xl space-y-6 animate-fade-in">
+    <div className="reports-page page max-w-6xl space-y-6 animate-fade-in">
       {/* ── Page Header & Period Selector ── */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <p className="label-caps text-primary">Executive Intelligence</p>
-          <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-foreground">
-            Shop Performance
-          </h1>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Floor throughput, estimate approval velocity, and financial production metrics.
-          </p>
+          <h1>Shop performance</h1>
         </div>
 
         {/* Period Selector Tabs */}

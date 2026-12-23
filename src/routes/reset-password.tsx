@@ -45,8 +45,8 @@ function ResetPassword() {
   }
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-glow px-4 py-8 safe-top safe-bottom">
-      <div className="w-full max-w-sm rounded-2xl border border-border/60 glass p-6 shadow-glass space-y-5 animate-slide-up">
+    <div className="entry-screen flex min-h-dvh flex-col items-center justify-center">
+      <div className="entry-sheet w-full max-w-sm rounded-2xl border border-border/60 glass p-6 shadow-glass space-y-5 animate-slide-up">
         <Brand />
         <div>
           <h1 className="font-display text-2xl font-bold tracking-tight text-foreground">

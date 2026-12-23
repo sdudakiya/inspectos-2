@@ -128,7 +128,7 @@ function InspectionReview({
   return (
     <div className="space-y-6 pb-20 animate-fade-in">
       {/* ── Vehicle hero summary ── */}
-      <section className="relative overflow-hidden rounded-2xl border border-border/60 glass p-5 shadow-glass">
+      <section className="portal-cover relative overflow-hidden rounded-2xl p-5">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
@@ -182,7 +182,7 @@ function InspectionReview({
         aria-label="Service progress"
       >
         <div className="flex items-center justify-between">
-          <p className="label-caps text-primary">Floor Status</p>
+          <p className="label-caps text-primary">Service status</p>
           <Button
             size="sm"
             variant="ghost"

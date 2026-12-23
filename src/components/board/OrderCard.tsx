@@ -15,8 +15,8 @@ const WAIT_LABEL: Record<string, string> = {
 const DVI_LABEL: Record<string, string> = {
   not_started: "Inspection not started",
   in_progress: "Inspection in progress",
-  sent: "Share action recorded",
-  approved: "Customer decisions recorded",
+  sent: "Inspection shared",
+  approved: "Decisions recorded",
 };
 
 export function OrderCard({
@@ -43,11 +43,11 @@ export function OrderCard({
   return (
     <article
       className={cn(
-        "ticket flex flex-col gap-3",
+        "vehicle-card ticket flex flex-col gap-3",
         eta?.tone === "late" && "ring-1 ring-destructive/45",
       )}
     >
-      <Link to="/ro/$orderId" params={{ orderId: order.id }} className="block flex-1">
+      <Link to="/ro/$orderId" params={{ orderId: order.id }} className="card-link block flex-1">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-mono text-xs font-semibold text-muted-foreground">
             RO #{order.ro_number}
@@ -67,7 +67,7 @@ export function OrderCard({
             {eta && " · " + eta.label}
           </span>
         </div>
-        <div className="mt-2 flex items-center justify-between gap-3">
+        <div className="car-name flex items-center justify-between gap-3">
           <h3 className="text-xl font-bold">{vehicleLabel(order) || "Vehicle details pending"}</h3>
           <ChevronRight size={20} className="shrink-0 text-primary" />
         </div>

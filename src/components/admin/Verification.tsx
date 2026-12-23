@@ -36,7 +36,7 @@ export function Verification() {
     }
   }
   return (
-    <section className="mx-auto max-w-md p-6">
+    <section className="access-page mx-auto max-w-md p-6">
       <h2 className="font-semibold">Authenticator verification</h2>
       {factor ? (
         <form

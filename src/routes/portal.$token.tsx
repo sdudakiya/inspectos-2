@@ -75,7 +75,7 @@ function Portal() {
   }
 
   return (
-    <div className="min-h-dvh bg-background text-foreground flex flex-col safe-top">
+    <div className="driver-portal min-h-dvh bg-background text-foreground flex flex-col safe-top">
       {/* ── Fixed / Sticky App Header ── */}
       <header className="sticky top-0 z-30 shrink-0 border-b border-border/60 bg-sidebar/90 backdrop-blur-xl">
         <div className="mx-auto max-w-3xl px-4 py-2.5 flex items-center justify-between">

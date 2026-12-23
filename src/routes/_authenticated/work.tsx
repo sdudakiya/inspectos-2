@@ -143,19 +143,15 @@ function Work() {
   );
 
   return (
-    <div className="page max-w-5xl space-y-6 animate-fade-in">
+    <div className="work-page page max-w-5xl space-y-6 animate-fade-in">
       {/* ── Page Header ── */}
       <div>
-        <p className="label-caps text-primary">Floor Dispatch & Coordination</p>
-        <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-foreground">Work Queues</h1>
-        <p className="mt-1.5 text-sm text-muted-foreground leading-relaxed">
-          Actionable task streams for technicians, service advisors, and parts specialists.
-        </p>
+        <h1>Work queue</h1>
       </div>
 
       {/* ── Queue Selection (Segmented Pills) ── */}
-      <div className="overflow-x-auto pb-1 scrollbar-none">
-        <div className="flex items-center gap-1.5 rounded-2xl border border-border/60 bg-card/40 p-1.5 w-max min-w-full sm:min-w-0">
+      <div className="queue-chooser">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {QUEUES.map((q) => {
             const active = queue === q.id;
             const Icon = q.icon;
@@ -165,10 +161,10 @@ function Work() {
                 onClick={() => setQueue(q.id)}
                 aria-pressed={active}
                 className={cn(
-                  "flex min-h-11 items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition-all shrink-0 active:scale-95",
+                  "flex text-left min-h-14 items-center gap-2 rounded-xl px-3 py-2 text-[13px] leading-tight font-semibold transition-all active:scale-95 [&_svg]:shrink-0",
                   active
-                    ? "bg-primary text-primary-foreground shadow-glow-primary/30"
-                    : "text-muted-foreground hover:bg-card/70 hover:text-foreground",
+                    ? "bg-foreground text-background"
+                    : "text-muted-foreground bg-card hover:text-foreground",
                 )}
               >
                 <Icon className="h-3.5 w-3.5" />

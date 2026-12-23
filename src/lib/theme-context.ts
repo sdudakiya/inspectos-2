@@ -24,12 +24,12 @@ export const THEMES: ThemeOption[] = [
   },
   {
     id: "daylight-clean",
-    name: "Daylight Workshop",
-    tagline: "High-contrast clean light theme for bright shops & sunlight",
+    name: "Glacier",
+    tagline: "Silver, glacier blue and coral",
     mode: "light",
-    primaryColor: "#1949da",
-    bgColor: "#f3f6fc",
-    accentColor: "#163fae",
+    primaryColor: "#be4029",
+    bgColor: "#f6f8fa",
+    accentColor: "#233947",
   },
   {
     id: "midnight-navy",

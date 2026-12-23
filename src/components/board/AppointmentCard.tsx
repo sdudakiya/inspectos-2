@@ -41,7 +41,7 @@ export const AppointmentCard = memo(function AppointmentCard({
   });
 
   return (
-    <article className="group relative rounded-xl border border-primary/30 bg-card/60 p-3 shadow-glass transition-all hover:border-primary/60 hover:bg-card/80 hover:shadow-glow-primary/10">
+    <article className="arrival group relative rounded-xl border border-primary/30 bg-card/60 p-3 shadow-glass transition-all hover:border-primary/60 hover:bg-card/80 hover:shadow-glow-primary/10">
       {/* Top badges row */}
       <div className="flex items-center justify-between gap-1.5 pb-2 border-b border-border/40">
         <span className="inline-flex items-center gap-1 rounded-md bg-primary/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-primary">

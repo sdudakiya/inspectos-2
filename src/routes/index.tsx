@@ -178,7 +178,7 @@ function SignIn() {
   }
 
   return (
-    <div className="min-h-dvh bg-card">
+    <div className="entry-screen min-h-dvh">
       <header className="flex items-center justify-between px-5 pb-3 pt-[calc(12px+env(safe-area-inset-top))]">
         <Brand />
         <Button
@@ -191,7 +191,7 @@ function SignIn() {
           <ArrowLeft /> Home
         </Button>
       </header>
-      <div className="mx-auto max-w-lg px-6 py-5 sm:py-12">
+      <div className="entry-sheet mx-auto max-w-lg px-6 py-7">
         <div>
           <div className="mb-5 flex size-14 items-center justify-center rounded-2xl bg-secondary text-primary">
             {mode === "signin" ? <Store /> : mode === "signup" ? <UserRoundPlus /> : <KeyRound />}

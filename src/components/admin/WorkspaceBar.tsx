@@ -51,16 +51,9 @@ export function WorkspaceBar() {
       )}
       <button onClick={() => act("exit")}>Exit support</button>
     </div>
-  ) : (
-    <div className="flex items-center gap-4 px-4 py-2 border-b text-xs">
-      <a href="/workspaces" className="font-medium hover:underline">
-        {me?.shop?.name} · Switch workspace
-      </a>
-      {me?.role === "app_manager" && (
-        <a className="text-primary" href="/admin">
-          Administration →
-        </a>
-      )}
+  ) : me?.role === "app_manager" ? (
+    <div className="workspace-bar px-4 text-sm">
+      <a href="/admin">Administration →</a>
     </div>
-  );
+  ) : null;
 }

@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import coupe from "@/assets/coupe.jpg";
+
 import { Brand } from "@/components/Brand";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -92,7 +92,7 @@ function Customer() {
     }
   }
   return (
-    <div className="mx-auto min-h-dvh max-w-xl space-y-6 px-5 pt-[calc(20px+env(safe-area-inset-top))] pb-10">
+    <div className="customer-access mx-auto min-h-dvh max-w-xl space-y-6 px-5 pt-[calc(20px+env(safe-area-inset-top))] pb-10">
       <Link to="/" className="inline-flex">
         <Brand />
       </Link>
@@ -110,7 +110,6 @@ function Customer() {
         <p>Loading…</p>
       ) : !session ? (
         <section className="ticket">
-          <img src={coupe} alt="" className="mx-auto mb-5 w-48" />
           <h2 className="mb-4 text-xl font-bold">
             {reset ? "Reset password" : signup ? "Create a customer account" : "Customer sign in"}
           </h2>
@@ -219,7 +218,7 @@ function Customer() {
             </p>
           ) : (
             records.data.map((r) => (
-              <article className="ticket space-y-3" key={r.id}>
+              <article className="owner-car ticket space-y-3" key={r.id}>
                 <div className="flex flex-wrap justify-between gap-1 text-sm font-semibold text-muted-foreground">
                   <span>{r.shop}</span>
                   <span>RO #{r.roNumber}</span>

@@ -78,7 +78,7 @@ export function CustomerConversation({ token, complete }: { token: string; compl
       )}
 
       {/* ── Message Thread (WhatsApp / iMessage bubbles) ── */}
-      <div className="space-y-3 rounded-2xl border border-border/40 bg-card/40 p-4 max-h-96 overflow-y-auto">
+      <div className="conversation space-y-3 rounded-2xl p-4 max-h-96 overflow-y-auto">
         {!messages.data?.length && (
           <p className="py-6 text-center text-xs text-muted-foreground/70">
             No messages yet. Send a note below to reach your service advisor.

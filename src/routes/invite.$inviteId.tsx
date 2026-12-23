@@ -16,7 +16,7 @@ function Invite() {
   const m = useChange();
   if (loading) return null;
   return (
-    <main className="p-8 mx-auto max-w-lg">
+    <main className="access-page p-6 mx-auto max-w-lg">
       <h1 className="font-semibold text-xl">Shop invitation</h1>
       {session ? (
         <button

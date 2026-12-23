@@ -304,14 +304,11 @@ function Schedule() {
   }
 
   return (
-    <div className="page max-w-5xl space-y-6 animate-fade-in">
+    <div className="schedule-page page max-w-5xl space-y-6 animate-fade-in">
       {/* ── Page Header ── */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <p className="label-caps text-primary">Floor Planning & Handoffs</p>
-          <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-foreground">
-            Appointments & Schedule
-          </h1>
+          <h1>Schedule</h1>
           <p className="mt-1.5 text-xs text-muted-foreground">
             Appointments use your device time zone (
             {Intl.DateTimeFormat().resolvedOptions().timeZone}).

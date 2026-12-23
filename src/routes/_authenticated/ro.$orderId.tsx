@@ -262,7 +262,7 @@ function OrderPage() {
       </div>
 
       {/* ── RO Header Hero Card ── */}
-      <section className="relative overflow-hidden ticket">
+      <section className="order-cover relative overflow-hidden ticket">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
@@ -280,11 +280,11 @@ function OrderPage() {
             </div>
 
             <h1 className="text-3xl font-extrabold tracking-tight text-foreground">
-              {customerLabel(order)}
+              {vehicleLabel(order) || "Vehicle details pending"}
             </h1>
 
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-              <span className="font-semibold text-foreground">{vehicleLabel(order)}</span>
+              <span className="font-semibold text-foreground">{customerLabel(order)}</span>
               {order.license_plate && (
                 <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground/90">
                   {order.license_plate}

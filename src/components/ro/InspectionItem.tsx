@@ -40,6 +40,7 @@ type Item = NonNullable<
 >["items"][number];
 
 export function InspectionItem({
+  guided = false,
   dviId,
   shopId,
   category,
@@ -50,6 +51,7 @@ export function InspectionItem({
   onArchived,
   onPendingChange,
 }: {
+  guided?: boolean;
   dviId: string;
   shopId: string;
   category: string;
@@ -295,7 +297,7 @@ export function InspectionItem({
   return (
     <div
       className={cn(
-        "rounded-xl border bg-card p-4 shadow-raised",
+        "inspection-item rounded-xl border bg-card p-4 shadow-raised",
         cond === "red" && "border-destructive/50",
         cond === "yellow" && "border-warning/50",
       )}
@@ -316,7 +318,13 @@ export function InspectionItem({
                   : "bg-secondary text-secondary-foreground opacity-70 hover:opacity-100",
               )}
             >
-              {COND[c].label}
+              {guided
+                ? {
+                    green: "Good condition",
+                    yellow: "Service recommended soon",
+                    red: "Needs attention now",
+                  }[c]
+                : COND[c].label}
             </button>
           ))}
         </div>

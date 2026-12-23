@@ -66,20 +66,16 @@ function History() {
   const total = result.data?.pages[0]?.total ?? 0;
 
   return (
-    <div className="page max-w-5xl space-y-6 animate-fade-in">
+    <div className="history-page page max-w-5xl space-y-6 animate-fade-in">
       {/* ── Page Header ── */}
       <div>
-        <p className="label-caps text-primary">Service Audit & Records</p>
         <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-foreground">
           {filters.vehicleId
-            ? "Vehicle Service History"
+            ? "Vehicle history"
             : filters.customerId
-              ? "Customer Service History"
-              : "All Service Records"}
+              ? "Customer history"
+              : "Service history"}
         </h1>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Historical lookup across all active and completed repair orders.
-        </p>
       </div>
 
       {/* ── Search & Filter Controls ── */}

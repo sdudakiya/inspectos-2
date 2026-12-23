@@ -160,7 +160,7 @@ function Board() {
   };
 
   return (
-    <div className="flex min-h-full flex-col animate-fade-in">
+    <div className="service-board flex min-h-full flex-col animate-fade-in">
       {/* ── Control bar ─────────────────────────────────── */}
       <div className="shrink-0 border-b border-border/60 bg-sidebar/50 px-4 py-3 backdrop-blur-md">
         <div className="flex flex-col gap-3">
@@ -168,14 +168,14 @@ function Board() {
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-3xl font-extrabold tracking-tight text-foreground">
-                  Live Board
+                  Service station
                 </h1>
                 <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 font-mono text-xs font-semibold text-primary">
                   {appointmentsUnknown ? "Appointments unavailable" : totalMatching + " active"}
                 </span>
               </div>
               <p className="hidden text-xs text-muted-foreground sm:block">
-                {orders.length} vehicles loaded · Realtime floor sync active
+                {orders.length} vehicles loaded
               </p>
             </div>
 
@@ -238,7 +238,7 @@ function Board() {
               <ArrowDownWideNarrow />
             </Button>
           </div>
-          <div className="rail gap-4" role="group" aria-label="Filter by stage">
+          <div className="rail stage-rail gap-4" role="group" aria-label="Filter by stage">
             {[{ id: "", label: "All" }, ...statuses].map((s) => (
               <button
                 key={s.id}
@@ -316,11 +316,11 @@ function Board() {
       {/* ── Kanban Columns / Responsive View ────────────── */}
       <div className="flex-1 p-3 sm:p-4">
         {ls || lo ? (
-          <div className="flex gap-4">
+          <div className="grid gap-4 sm:grid-cols-2">
             {Array.from({ length: 4 }).map((_, i) => (
               <div
                 key={i}
-                className="flex w-72 shrink-0 flex-col gap-3 rounded-2xl border border-border/40 bg-card/30 p-3"
+                className="flex w-full flex-col gap-3 rounded-2xl border border-border/40 bg-card/30 p-3"
               >
                 <Skeleton className="h-8 w-full rounded-lg" />
                 <Skeleton className="h-28 w-full rounded-xl" />
@@ -386,7 +386,7 @@ function Board() {
                   <div
                     id={"lane-" + s.id}
                     className={cn(
-                      "grid gap-3 sm:grid-cols-2 [&:has(>:only-child)]:grid-cols-1",
+                      "vehicle-lane grid gap-4 sm:grid-cols-2 [&:has(>:only-child)]:grid-cols-1",
                       isCollapsed && "hidden",
                     )}
                   >

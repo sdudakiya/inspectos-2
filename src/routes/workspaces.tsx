@@ -16,7 +16,7 @@ function Workspaces() {
   const { session, loading, signOut } = useAuth();
   const q = useQuery({ queryKey: ["workspaces"], queryFn: workspaces, enabled: !!session });
   return (
-    <main className="max-w-xl mx-auto p-8 space-y-4">
+    <main className="access-page max-w-xl mx-auto p-6 space-y-4">
       <h1 className="text-2xl font-semibold">Choose a workspace</h1>
       {loading ? (
         "Loading…"
@@ -35,11 +35,7 @@ function Workspaces() {
           )}
           {!q.data.shops.length && <p>No active shop memberships. Contact your administrator.</p>}
           {q.data.shops.map((w) => (
-            <a
-              key={w.id}
-              className="block border p-4 rounded-xl hover:bg-accent"
-              href={"/app/" + w.id + "/board"}
-            >
+            <a key={w.id} className="ticket block hover:bg-accent" href={"/app/" + w.id + "/board"}>
               <span className="float-right text-muted-foreground">
                 {ROLE_LABELS[w.role] ?? "Application manager"}
               </span>

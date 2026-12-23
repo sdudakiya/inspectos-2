@@ -1,6 +1,7 @@
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
+@import "./glacier.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -75,27 +76,29 @@ html[data-theme="daylight-clean"],
 .sample-finding {
   color-scheme: light;
   --shadow-glass: var(--shadow-raised);
-  --shadow-glow-primary: 0 4px 14px -6px #1949da66;
-  --gradient-hazard: repeating-linear-gradient(135deg, #1949da 0 10px, #e8eeff 10px 20px);
+  --shadow-glow-primary: 0 4px 14px -6px #c541283d;
+  --gradient-hazard: repeating-linear-gradient(135deg, #be4029 0 10px, #e0e9ef 10px 20px);
   --gradient-glow: none;
   --gradient-glass: none;
-  --radius: 0.85rem;
-  --background: #f3f6fc;
-  --foreground: #101f40;
+  --radius: 0.95rem;
+  --glacier: #dbe6ed;
+  --coral: #ff7055;
+  --background: #f6f8fa;
+  --foreground: #0b1622;
   --surface: #fff;
   --surface-raised: #fff;
   --card: #fff;
   --card-foreground: var(--foreground);
   --popover: #fff;
   --popover-foreground: var(--foreground);
-  --primary: #1949da;
+  --primary: #be4029;
   --primary-foreground: #fff;
-  --secondary: #e8eeff;
-  --secondary-foreground: #163fae;
-  --muted: #edf1f8;
-  --muted-foreground: #546580;
-  --accent: #dee8ff;
-  --accent-foreground: #123db8;
+  --secondary: #e0e9ef;
+  --secondary-foreground: #233947;
+  --muted: #f2f4f6;
+  --muted-foreground: #526371;
+  --accent: #ffe7df;
+  --accent-foreground: #862e1d;
   --destructive: #ba2a36;
   --destructive-foreground: #fff;
   --success: #00694e;
@@ -103,8 +106,8 @@ html[data-theme="daylight-clean"],
   --warning: #915100;
   --warning-foreground: #fff;
   --info: #005d85;
-  --border: #dae2ef;
-  --input: #bcc9dd;
+  --border: #e0e6eb;
+  --input: #cad4dc;
   --ring: var(--primary);
   --chart-1: var(--primary);
   --chart-2: var(--success);
@@ -119,7 +122,7 @@ html[data-theme="daylight-clean"],
   --sidebar-accent-foreground: var(--secondary-foreground);
   --sidebar-border: var(--border);
   --sidebar-ring: var(--ring);
-  --shadow-raised: 0 2px 3px #1a365508, 0 8px 20px -12px #1a365522;
+  --shadow-raised: 0 10px 26px -14px #172c4430;
 }
 
 .landing,
@@ -470,7 +473,7 @@ html[data-theme="stealth-titanium"] {
 
 @keyframes pulse-ring {
   0% {
-    box-shadow: 0 0 0 0 #1949da44;
+    box-shadow: 0 0 0 0 #be402944;
   }
   100% {
     box-shadow: 0 0 0 10px transparent;
