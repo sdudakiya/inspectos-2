@@ -147,9 +147,18 @@ export function RepairWorkPanel({
       )}
       {!closed && can("qc.signoff") && (
         <Panel
+          className="quality-check"
           title="Quality control"
           description={`Current outcome: ${order.qc_status}. Verify repairs and the road test, then record a pass or failure.`}
         >
+          <div className="flex items-center gap-3 text-sm font-semibold" role="status">
+            <div className="progress-track flex-1" aria-hidden="true">
+              <span
+                style={{ transform: `scaleX(${(Number(roadTest) + Number(repairCheck)) / 2})` }}
+              />
+            </div>
+            {Number(roadTest) + Number(repairCheck)} of 2 verified
+          </div>
           <label className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"
@@ -181,7 +190,7 @@ export function RepairWorkPanel({
               <option value="false">Fail — record outcome</option>
             </select>
           </Field>
-          <Field label="QC findings">
+          <Field label="QC findings (at least 3 characters)">
             <textarea
               className={inputClass}
               value={note}
@@ -216,7 +225,9 @@ function Task({
     <article className="space-y-3 border-t pt-3">
       <div className="flex flex-wrap justify-between gap-2">
         <strong>{task.title}</strong>
-        <span className="text-sm text-muted-foreground">{taskStateLabel[task.state]}</span>
+        <span key={task.state} className="amount-change text-sm text-muted-foreground">
+          {taskStateLabel[task.state]}
+        </span>
       </div>
       {task.completed_at && (
         <p className="text-xs text-muted-foreground">

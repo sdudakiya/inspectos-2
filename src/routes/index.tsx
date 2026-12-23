@@ -191,7 +191,7 @@ function SignIn() {
           <ArrowLeft /> Home
         </Button>
       </header>
-      <div className="entry-sheet mx-auto max-w-lg px-6 py-7">
+      <div key={mode} className="entry-sheet mx-auto max-w-lg px-6 py-7">
         <div>
           <div className="mb-5 flex size-14 items-center justify-center rounded-2xl bg-secondary text-primary">
             {mode === "signin" ? <Store /> : mode === "signup" ? <UserRoundPlus /> : <KeyRound />}

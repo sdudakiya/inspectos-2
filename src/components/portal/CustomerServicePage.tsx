@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { formatMoney, formatShopDate } from "@/lib/locale";
 import { estimateChanges } from "@/lib/estimate-changes";
 import { printServiceReport } from "@/lib/print-service-report";
@@ -49,6 +49,16 @@ const CONDITION_CONFIG = {
 export function CustomerServicePage(props: Parameters<typeof InspectionReview>[0]) {
   return <InspectionReview key={props.data.inspectionId} {...props} />;
 }
+function revealReviewStep(target: HTMLElement | null | undefined) {
+  target?.focus({ preventScroll: true });
+  target?.scrollIntoView?.({
+    block: "center",
+    behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+      ? "instant"
+      : "smooth",
+  });
+}
+
 function InspectionReview({
   data,
   refreshing,
@@ -94,6 +104,11 @@ function InspectionReview({
     (sum, i) => sum + (i.customerApproved ? (i.estimatedCostCents ?? 0) : 0),
     0,
   );
+  const receipt = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (submitted) revealReviewStep(receipt.current);
+  }, [submitted]);
+  const results = useRef<HTMLElement>(null);
   const closed = data.isComplete || data.isArchived;
   const authorized = !!data.authorizedAt;
   const previousVersion = data.versions.find((version) => version.version < (data.version ?? 0));
@@ -254,7 +269,7 @@ function InspectionReview({
 
       {/* ── Inspection & Estimate list ── */}
       {data.inspectionId ? (
-        <section className="space-y-4">
+        <section ref={results} className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 border-b border-border/50 pb-3">
             <div>
               <h2 className="font-display text-xl font-bold">
@@ -274,6 +289,8 @@ function InspectionReview({
           {/* Decision receipt alert */}
           {(authorized || submitted) && (
             <div
+              ref={receipt}
+              tabIndex={-1}
               className="rounded-2xl border border-success/40 bg-success/10 p-4 shadow-glass animate-slide-up"
               role="status"
             >
@@ -348,6 +365,36 @@ function InspectionReview({
                 }
               />
             ))}
+            {!closed &&
+              !authorized &&
+              !submitted &&
+              !data.revisionPending &&
+              recommended.length > 0 && (
+                <div className="decision-summary">
+                  <div role="status" aria-atomic="true">
+                    <strong className="amount-change block" key={total}>
+                      {money(total)} selected
+                    </strong>
+                    <span>
+                      {recommended.length - undecided} of {recommended.length} reviewed
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = results.current?.querySelector<HTMLElement>(
+                        undecided ? '[data-undecided="true"]' : "[data-review]",
+                      );
+                      revealReviewStep(target);
+                    }}
+                  >
+                    {undecided ? "Next choice" : "Review"} <ChevronDown size={16} />
+                  </button>
+                  <div aria-hidden="true" className="progress-track">
+                    <span style={{ transform: `scaleX(${1 - undecided / recommended.length})` }} />
+                  </div>
+                </div>
+              )}
           </div>
 
           {/* ── Authorization Card (when not yet authorized) ── */}
@@ -358,11 +405,13 @@ function InspectionReview({
             recommended.length > 0 && (
               <section
                 className="mt-6 space-y-4 rounded-2xl border border-primary/30 glass p-5 shadow-glass animate-slide-up"
+                tabIndex={-1}
+                data-review
                 aria-label="Review and authorize"
               >
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap gap-2 items-center justify-between">
                   <h3 className="font-display text-lg font-bold text-foreground">
-                    Authorize Recommendations
+                    Review your choices
                   </h3>
                   <span
                     className={cn(
@@ -379,8 +428,8 @@ function InspectionReview({
                 </div>
 
                 <div className="rounded-xl border border-border/40 bg-card/60 p-3">
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">Estimated Approval Total:</span>
+                  <div className="flex flex-wrap gap-1 items-center justify-between text-sm">
+                    <span className="text-muted-foreground">Selected total</span>
                     <span className="font-mono text-base font-bold text-primary">
                       {money(total)}
                     </span>
@@ -396,7 +445,7 @@ function InspectionReview({
                     id="approval-name"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g. Jane Doe"
+                    placeholder="Full name"
                     maxLength={100}
                     className="h-10 rounded-xl bg-card/60 text-sm"
                     autoComplete="name"
@@ -420,7 +469,7 @@ function InspectionReview({
                 )}
 
                 <Button
-                  className="h-11 w-full rounded-xl bg-primary text-sm font-semibold text-primary-foreground shadow-glow-primary transition-all active:scale-[0.99]"
+                  className="min-h-12 w-full rounded-xl max-[380px]:px-2 max-[380px]:text-xs"
                   onClick={submit}
                   disabled={busy || undecided > 0 || !agree || name.trim().length < 3}
                 >
@@ -468,6 +517,9 @@ function FindingCard({
 
   return (
     <article
+      tabIndex={-1}
+      aria-label={item.title}
+      data-undecided={!!onDecide && decision === undefined}
       className={cn(
         "rounded-2xl border glass p-4 shadow-glass transition-all duration-200",
         config.borderClass,

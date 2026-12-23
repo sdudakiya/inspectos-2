@@ -337,6 +337,7 @@ function Schedule() {
           <input
             className="h-8 rounded-lg border border-border/50 bg-card/60 px-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary font-mono"
             type="date"
+            aria-label="Appointment date"
             value={day}
             onChange={(e) => {
               setDay(e.target.value);
@@ -351,6 +352,7 @@ function Schedule() {
 
         <div className="flex items-center gap-1.5">
           <button
+            aria-pressed={day === todayStr}
             onClick={() => {
               setDay(todayStr);
               if (showBooking) {
@@ -369,6 +371,7 @@ function Schedule() {
             Today
           </button>
           <button
+            aria-pressed={day === tomorrowStr}
             onClick={() => {
               setDay(tomorrowStr);
               if (showBooking) {
@@ -388,7 +391,11 @@ function Schedule() {
           </button>
         </div>
 
-        <span className="ml-auto text-xs font-mono text-muted-foreground">
+        <span
+          key={day}
+          role="status"
+          className="amount-change ml-auto text-xs font-mono text-muted-foreground"
+        >
           {list.length} booked for{" "}
           {new Date(day + "T00:00:00").toLocaleDateString(undefined, {
             month: "short",

@@ -97,6 +97,7 @@ function History() {
           {(["all", "active", "archived"] as const).map((s) => (
             <button
               key={s}
+              aria-pressed={scope === s}
               onClick={() => setScope(s)}
               className={cn(
                 "rounded-full px-3 py-1 text-xs font-semibold capitalize transition-all",

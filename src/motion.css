@@ -1,0 +1,347 @@
+/* Feedback remains legible with all motion switched off. */
+.queue-count {
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  min-width: 1.55rem;
+  line-height: 1.55rem;
+  text-align: center;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  border-radius: 1rem;
+}
+.queue-chooser button {
+  min-width: 0;
+}
+@media (max-width: 380px) {
+  .queue-chooser button {
+    padding-inline: 10px;
+  }
+  .queue-chooser button svg {
+    display: none;
+  }
+}
+.workshop [data-bottombar] a {
+  position: relative;
+}
+.workshop [data-bottombar] a[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  width: 28px;
+  height: 3px;
+  background: var(--coral);
+  border-radius: 5px;
+  top: -7px;
+}
+.service-board [aria-expanded="false"] .lane-arrow {
+  rotate: -90deg;
+}
+.check-in[aria-expanded="true"] svg {
+  rotate: 45deg;
+}
+.guide-position {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.guide-position .guide-pin {
+  left: 0;
+  top: 0;
+}
+.guide-head .next-unchecked {
+  display: flex;
+  width: auto;
+  gap: 6px;
+  background: transparent;
+  color: var(--primary);
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+.quality-check > label:has(input[type="checkbox"]) {
+  min-height: 52px;
+  padding: 10px 12px;
+  background: var(--background);
+  border-radius: 14px;
+  cursor: pointer;
+}
+.quality-check > label:has(input:checked) {
+  background: color-mix(in srgb, var(--success) 12%, var(--card));
+}
+.progress-track {
+  height: 5px;
+  background: var(--muted);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.progress-track span {
+  display: block;
+  height: 100%;
+  background: var(--coral);
+  transform-origin: left;
+}
+.decision-summary {
+  position: sticky;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--background);
+  background: var(--foreground);
+  box-shadow: 0 6px 20px #10293826;
+  border-radius: 20px;
+  padding: 14px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.decision-summary [role="status"] span {
+  font-size: 12px;
+}
+.decision-summary button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex: none;
+  min-height: 44px;
+  padding-inline: 12px;
+  font-weight: 700;
+  border-radius: 14px;
+  background: var(--coral);
+  color: #24130f;
+}
+.decision-summary .progress-track {
+  position: absolute;
+  inset: auto 20px 5px;
+  height: 3px;
+  background: color-mix(in srgb, var(--background) 25%, transparent);
+}
+[data-undecided] {
+  scroll-margin-bottom: 96px;
+}
+.driver-portal :is([data-undecided], [data-review]) {
+  scroll-margin-top: 150px;
+}
+@media (max-height: 560px) {
+  .decision-summary,
+  .driver-portal > header {
+    position: relative;
+    bottom: auto;
+  }
+  .driver-portal :is([data-undecided], [data-review]) {
+    scroll-margin: 0;
+  }
+}
+@media print {
+  .decision-summary {
+    display: none;
+  }
+}
+@keyframes scene-in {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
+@keyframes confirm-pop {
+  0% {
+    scale: 0.72;
+  }
+  55% {
+    scale: 1.12;
+  }
+  100% {
+    scale: 1;
+  }
+}
+@keyframes readout {
+  from {
+    opacity: 0.35;
+    translate: 0 0.28em;
+  }
+}
+@keyframes grow-line {
+  from {
+    scale: 0 1;
+  }
+}
+@keyframes lift-sheet {
+  from {
+    opacity: 0;
+    transform: translateY(36px);
+  }
+}
+@keyframes settle-pin {
+  from {
+    opacity: 0;
+    scale: 2.3;
+  }
+  64% {
+    scale: 0.85;
+  }
+  to {
+    scale: 1;
+    opacity: 1;
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: 14% 0;
+  }
+}
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    translate: 9px 0;
+  }
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root {
+    --settle: cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  /* Use individual translate/scale so rotation and dialog positioning survive. */
+  .scene-in,
+  .entry-sheet,
+  .customer-access form,
+  .customer-access section,
+  .access-page,
+  .console-body main,
+  .conversation > div:last-child,
+  .vehicle-lane:not(.hidden),
+  .schedule-page .ticket,
+  .bays-page .ticket,
+  .history-page .ticket,
+  .branches-page .ticket,
+  .workshop > main > .page,
+  .workshop > main > .service-board,
+  .decision-summary,
+  .all-checks details[open] > div {
+    animation: scene-in 0.28s var(--settle) backwards;
+  }
+  [role="tabpanel"][data-state="active"],
+  .guided-checks details:not([hidden]) .inspection-item,
+  .driver-portal main > div:not([hidden]) {
+    animation: panel-in 0.23s var(--settle) backwards;
+  }
+  .reports-page .ticket,
+  .vehicle-lane > .vehicle-card {
+    animation: scene-in 0.3s var(--settle) backwards;
+  }
+  :is(.reports-page .ticket, .vehicle-lane > .vehicle-card):nth-child(2) {
+    animation-delay: 45ms;
+  }
+  .reports-page .ticket:nth-child(3) {
+    animation-delay: 90ms;
+  }
+  .reports-page .ticket:nth-child(4) {
+    animation-delay: 135ms;
+  }
+  .order-cover:before,
+  .portal-cover:before,
+  .occupied-bay:before,
+  .owner-car:before,
+  .entry-screen:before {
+    animation: arrive 0.52s var(--settle) backwards;
+  }
+  .workshop [data-bottombar] a[aria-current="page"]::before {
+    animation: grow-line 0.28s var(--settle);
+  }
+  :is(.workshop, .driver-portal, .quality-check, [data-undecided]) [aria-pressed="true"] svg,
+  [role="tab"][aria-selected="true"] svg,
+  [data-bottombar] [aria-current="page"] svg,
+  .quality-check input:checked,
+  .guided-checks [aria-pressed="true"]::before,
+  [data-sonner-toast][data-type="success"] [data-icon] svg,
+  [role="status"] .lucide-circle-check {
+    animation: confirm-pop 0.32s var(--settle);
+  }
+  .amount-change {
+    animation: readout 0.24s var(--settle);
+  }
+  .guide-position {
+    transition: transform 0.42s var(--settle);
+  }
+  .guide-pin {
+    animation: settle-pin 0.46s var(--settle);
+  }
+  .progress-track span {
+    transition: transform 0.36s var(--settle);
+  }
+  .guide-head progress::-webkit-progress-value {
+    transition: width 0.36s var(--settle);
+  }
+  .lane-arrow,
+  .check-in svg {
+    transition: rotate 0.24s var(--settle);
+  }
+  .quality-check > label,
+  .check-mode button,
+  .inspection-item button[aria-pressed] {
+    transition:
+      color 0.15s,
+      background-color 0.18s,
+      box-shadow 0.2s;
+  }
+  :where(button:not(:disabled), a, summary):active {
+    scale: 0.975;
+  }
+  :where(button, a, summary) {
+    transition:
+      scale 0.14s var(--settle),
+      opacity 0.14s;
+  }
+  .card-link:after {
+    transition: translate 0.3s var(--settle);
+  }
+  .card-link:active:after {
+    translate: 0 -7px;
+  }
+  .touch-tabs,
+  .stage-rail {
+    scroll-behavior: smooth;
+  }
+  @media (max-width: 639px) {
+    .touch-dialog[data-state="open"] {
+      animation: lift-sheet 0.26s var(--settle);
+    }
+    .touch-dialog[data-state="closed"] {
+      animation: lift-sheet 0.16s ease-in reverse;
+    }
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stage-rail [aria-pressed="true"],
+  .order-tabs [aria-selected="true"] {
+    position: relative;
+    border-bottom-color: transparent;
+  }
+  .stage-rail [aria-pressed="true"]::after,
+  .order-tabs [aria-selected="true"]::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 -2px;
+    height: 3px;
+    background: var(--coral);
+    border-radius: 4px;
+    animation: grow-line 0.26s var(--settle);
+  }
+  @supports (animation-timeline: view(inline)) {
+    @media (max-width: 639px) {
+      .vehicle-lane:has(> article:nth-child(2)) .vehicle-card {
+        animation: lane-entry linear both;
+        animation-timeline: view(inline);
+        animation-range: entry 0% entry 95%;
+      }
+    }
+  }
+}
+@keyframes lane-entry {
+  from {
+    scale: 0.95;
+    opacity: 0.68;
+  }
+  to {
+    scale: 1;
+    opacity: 1;
+  }
+}

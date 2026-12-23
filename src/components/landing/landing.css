@@ -129,9 +129,7 @@
   box-shadow: 0 2px 6px #10296018;
 }
 .hero-actions {
-  width: min(100%, 370px);
   display: grid;
-  gap: 4px;
   justify-items: center;
 }
 .estimate-link {
@@ -296,5 +294,227 @@
 @media (max-height: 750px) {
   .hero-actions:before {
     top: -8px;
+  }
+}
+.hero-actions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: min(100%, 430px);
+}
+.hero-actions > :is(button, a) {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  text-align: left;
+  gap: 8px;
+  padding: 15px;
+  width: 100%;
+  font-size: clamp(14px, 3.8vw, 17px);
+  font-weight: 700;
+  background: #dfebf3;
+  color: #0b1622;
+  border-radius: 19px;
+}
+.hero-actions > button {
+  background: var(--coral);
+  color: #24130f;
+}
+.hero-actions span {
+  grid-row: 2;
+  grid-column: span 2;
+}
+.hero-actions:before {
+  background: var(--card);
+}
+.landing-hero nav button,
+.view-switch button {
+  color: #142333;
+}
+@media (max-height: 660px), (max-width: 365px) {
+  .hero-actions > :is(button, a) {
+    padding: 10px;
+    gap: 4px;
+  }
+}
+@media (min-width: 640px) and (orientation: landscape) {
+  .hero-actions {
+    width: 98%;
+    gap: 6px;
+  }
+  .hero-actions > :is(button, a) {
+    padding: 10px;
+    font-size: 14px;
+  }
+}
+.repair-tour {
+  padding: clamp(32px, 6vw, 62px) 5% max(48px, env(safe-area-inset-bottom));
+}
+.repair-tour h2 {
+  font-size: clamp(2rem, 6vw, 3rem);
+  font-weight: 700;
+  letter-spacing: -0.055em;
+  line-height: 1.06;
+  text-wrap: balance;
+  margin-bottom: 28px;
+}
+.tour-scene {
+  border-radius: 28px;
+  background: var(--glacier);
+  padding: 16px 0 0;
+  overflow: hidden;
+}
+.tour-pin {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.tour-pin span {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: var(--coral);
+  color: #24130f;
+  box-shadow:
+    0 0 0 6px #ffffff80,
+    0 6px 18px #05153144;
+}
+.tour-copy {
+  display: grid;
+  gap: 20px;
+  position: relative;
+  background: var(--background);
+  border-radius: 26px;
+  padding: clamp(14px, 4vw, 32px);
+}
+.tour-track {
+  display: flex;
+  position: relative;
+  isolation: isolate;
+  background: var(--card);
+  border-radius: 16px;
+}
+.tour-track button {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  height: 48px;
+  color: var(--muted-foreground);
+}
+.tour-track span {
+  pointer-events: none;
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(100% / 6);
+  border-radius: 16px;
+  background: var(--foreground);
+  z-index: -1;
+}
+.tour-track [aria-pressed="true"] {
+  color: var(--card);
+}
+.tour-copy [aria-live] {
+  min-height: 10rem;
+}
+.tour-copy > div:last-child button {
+  min-width: 46px;
+  min-height: 46px;
+  background: var(--card);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 15px;
+  font-weight: 650;
+  gap: 8px;
+}
+.tour-copy > div:last-child button:last-child {
+  background: var(--coral);
+  color: #24130f;
+  padding: 0 16px;
+  font-size: 14px;
+}
+.tour-copy button:disabled {
+  opacity: 0.45;
+}
+@media (min-width: 720px) {
+  .tour-scene {
+    display: grid;
+    grid-template-columns: 1fr 1.1fr;
+    align-items: center;
+    padding: 0;
+  }
+  .tour-scene .guide-art {
+    grid-area: auto;
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tour-track span,
+  .tour-pin {
+    transition: transform 0.44s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .tour-track button {
+    transition: color 0.2s;
+  }
+  .part-marker span,
+  .tour-pin span {
+    animation: confirm-pop 0.38s both;
+  }
+  .part-marker:nth-of-type(2) span {
+    animation-delay: 60ms;
+  }
+  .part-marker:nth-of-type(3) span {
+    animation-delay: 120ms;
+  }
+  .hero-copy,
+  .hero-actions {
+    animation: scene-in 0.46s both;
+  }
+  .hero-actions {
+    animation-delay: 110ms;
+  }
+  .vehicle {
+    animation: park 0.68s cubic-bezier(0.15, 0.7, 0.2, 1) both;
+  }
+  .estimate-demo label {
+    transition: background-color 0.2s;
+  }
+  .estimate-demo label:has(:checked) {
+    background: color-mix(in srgb, var(--coral) 10%, transparent);
+  }
+  .estimate-demo input:checked {
+    animation: confirm-pop 0.32s;
+  }
+}
+@keyframes park {
+  from {
+    opacity: 0;
+    translate: 10% -2%;
+  }
+  to {
+    opacity: 1;
+    translate: 0;
+  }
+}
+/* Preserve contrast for the multiply-blended vehicle in night themes. */
+.dark .vehicle {
+  mix-blend-mode: normal;
+  border-radius: 26px;
+}
+@media (max-height: 600px) and (orientation: portrait) {
+  .hero-layout {
+    padding-block: 8px 0;
+    gap: 8px;
+  }
+  .hero-copy p {
+    font-size: 13px;
+  }
+  .explorer {
+    max-width: 42svh;
+  }
+  .hero-actions > :is(button, a) {
+    padding-block: 7px;
   }
 }

@@ -6,6 +6,23 @@ import { operate } from "@/lib/operations";
 import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+const confirmations: Record<string, string> = {
+  task: "Repair task saved",
+  qc: "Quality check recorded",
+  clock_start: "Labor clock started",
+  clock_stop: "Labor clock stopped",
+  part_create: "Part requested",
+  part_update: "Parts request updated",
+  stock_adjust: "Stock updated",
+  vendor: "Supplier added",
+  invoice: "Invoice saved",
+  invoice_void: "Invoice voided",
+  customer_email: "Customer email updated",
+  reply: "Reply saved",
+  followup: "Follow-up saved",
+  followup_done: "Follow-up completed",
+};
+
 export function ActionButton({
   primary = false,
   action,
@@ -32,6 +49,7 @@ export function ActionButton({
     <Button
       size="sm"
       variant={primary ? "default" : "secondary"}
+      aria-busy={busy}
       disabled={busy || disabled}
       className={cn(
         "min-h-11 rounded-xl text-sm font-semibold shadow-xs transition-all active:scale-95",
@@ -53,7 +71,7 @@ export function ActionButton({
             qc.invalidateQueries({ queryKey: ["reports"] }),
             qc.invalidateQueries({ queryKey: ["vendors"] }),
           ]);
-          toast.success("Saved");
+          toast.success(confirmations[action] ?? "Saved");
         } catch (error) {
           if (action === "invoice")
             void qc.invalidateQueries({ queryKey: ["service-totals", orderId] });

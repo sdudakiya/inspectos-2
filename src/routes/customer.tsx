@@ -114,6 +114,7 @@ function Customer() {
             {reset ? "Reset password" : signup ? "Create a customer account" : "Customer sign in"}
           </h2>
           <form
+            key={reset ? "reset" : signup ? "register" : "login"}
             className="space-y-4"
             onSubmit={(e) => {
               e.preventDefault();

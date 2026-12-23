@@ -98,6 +98,7 @@ function Reports() {
             {PERIODS.map((p) => (
               <button
                 key={p.value}
+                aria-pressed={days === p.value}
                 onClick={() => setDays(p.value)}
                 className={cn(
                   "rounded-lg px-3 py-1.5 text-xs font-semibold transition-all",
@@ -162,7 +163,7 @@ function Reports() {
               )}
 
               {/* KPI Dashboard Grid */}
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              <div key={days} className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                 {/* Active Vehicles */}
                 <KpiCard
                   label="Active Vehicles"

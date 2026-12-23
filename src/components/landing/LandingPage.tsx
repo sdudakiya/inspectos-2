@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, ArrowUpRight, CarFront, Check, ChevronDown, Plus } from "lucide-react";
+import { ArrowRight, ArrowUpRight, CarFront, Check, ChevronDown, Plus, Store } from "lucide-react";
+import { RepairTour } from "./RepairTour";
 import { Vehicle } from "./Vehicle";
 import { useExplosion } from "./useExplosion";
 import { Brand } from "@/components/Brand";
@@ -125,7 +126,7 @@ export function LandingPage({ onStart, onSignIn }: { onStart: () => void; onSign
               className="rounded-full bg-white px-4 shadow-none"
               onClick={onSignIn}
             >
-              Sign in <ArrowUpRight />
+              Staff sign in <ArrowUpRight />
             </Button>
           </nav>
           <div className="hero-layout">
@@ -135,7 +136,7 @@ export function LandingPage({ onStart, onSignIn }: { onStart: () => void; onSign
                 <br />
                 <span className="hero-line">in plain view</span>
               </h1>
-              <p>Share inspection photos and get repairs approved from any phone.</p>
+              <p>Workshops share photos and estimates. Drivers choose which repairs to approve.</p>
             </div>
             <figure className="explorer">
               <div className="explorer-scene">
@@ -168,16 +169,16 @@ export function LandingPage({ onStart, onSignIn }: { onStart: () => void; onSign
               </div>
             </figure>
             <div className="hero-actions">
-              <Button size="lg" className="w-full gap-3 rounded-2xl" onClick={onStart}>
-                Set up your shop <ArrowRight />
-              </Button>
-              <Link
-                to="/customer"
-                className="inline-flex min-h-12 items-center gap-2 text-sm font-semibold"
-              >
-                <CarFront size={18} />
-                View my service history
+              <Link to="/customer">
+                <CarFront size={22} />
+                <span>My vehicles</span>
+                <ArrowUpRight size={16} />
               </Link>
+              <button onClick={onStart}>
+                <Store size={22} />
+                <span>Set up shop</span>
+                <ArrowUpRight size={16} />
+              </button>
             </div>
           </div>
           {progress === 0 ? (
@@ -209,7 +210,7 @@ export function LandingPage({ onStart, onSignIn }: { onStart: () => void; onSign
             see the total change.
           </p>
         </div>
-        <div className="rounded-2xl bg-white px-5 shadow-raised">
+        <div className="rounded-2xl bg-card px-5 shadow-raised">
           {findings.map((finding) => (
             <label
               key={finding.part}
@@ -228,7 +229,10 @@ export function LandingPage({ onStart, onSignIn }: { onStart: () => void; onSign
             </label>
           ))}
           <div className="flex items-center justify-between py-5 font-bold" aria-live="polite">
-            Total (USD) <span className="text-2xl tabular-nums text-primary">${total}</span>
+            Total (USD){" "}
+            <span key={total} className="amount-change text-2xl tabular-nums text-primary">
+              ${total}
+            </span>
           </div>
         </div>
         <a
@@ -238,6 +242,7 @@ export function LandingPage({ onStart, onSignIn }: { onStart: () => void; onSign
           <ChevronDown size={16} className="rotate-180" /> Back to the car
         </a>
       </section>
+      <RepairTour />
     </main>
   );
 }

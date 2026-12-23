@@ -24,3 +24,10 @@ it("leaves unmapped checks unmarked and allows direct navigation", () => {
   fireEvent.change(screen.getByRole("combobox"), { target: { value: "0" } });
   expect(onSelect).toHaveBeenCalledWith(0);
 });
+
+it("skips completed checks and wraps to the first unanswered check", () => {
+  const onSelect = vi.fn();
+  render(<VehicleGuide steps={[...steps, steps[0]!]} index={2} onSelect={onSelect} />);
+  fireEvent.click(screen.getByRole("button", { name: "Next unchecked item" }));
+  expect(onSelect).toHaveBeenCalledWith(1);
+});

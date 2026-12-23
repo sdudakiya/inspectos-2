@@ -403,3 +403,19 @@
     flex: 1;
   }
 }
+@media (max-width: 374px) {
+  .console .metrics {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .console dialog[open] {
+    animation: panel-in 0.24s ease-out;
+  }
+  .console .results {
+    animation: scene-in 0.18s ease-out;
+  }
+  .console .metrics > a:active {
+    scale: 0.98;
+  }
+}

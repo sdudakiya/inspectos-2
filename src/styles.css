@@ -2,6 +2,7 @@
 @source "../src";
 @import "tw-animate-css";
 @import "./glacier.css";
+@import "./motion.css";
 
 @custom-variant dark (&:is(.dark *));
 

@@ -42,6 +42,7 @@ describe("customer choices and durable service record", () => {
       }),
     );
     expect(await screen.findByText("Your decisions are recorded")).toBeVisible();
+    expect(screen.getByText("Your decisions are recorded").closest("[role=status]")).toHaveFocus();
   });
   it("preserves choices on progress refresh, but resets consent when a different estimate version arrives", () => {
     const { rerender, props } = setup();
@@ -99,4 +100,19 @@ describe("customer choices and durable service record", () => {
     expect(screen.getByText(/shop is preparing an estimate/)).toBeVisible();
     expect(screen.queryByRole("button", { name: "Confirm & Authorize Selected Work" })).toBeNull();
   });
+});
+
+it("navigates remaining choices and review without submitting", () => {
+  const { onAuthorize } = setup();
+  const next = screen.getByRole("article", { name: "Rear tire" });
+  const review = screen.getByRole("region", { name: "Review and authorize" });
+  next.scrollIntoView = review.scrollIntoView = vi.fn();
+  fireEvent.click(screen.getByRole("button", { name: "Approve Front brakes" }));
+  expect(screen.getByText("1 of 2 reviewed")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Next choice" }));
+  expect(next).toHaveFocus();
+  fireEvent.click(screen.getByRole("button", { name: "Decline Rear tire" }));
+  fireEvent.click(screen.getByRole("button", { name: "Review" }));
+  expect(review).toHaveFocus();
+  expect(onAuthorize).not.toHaveBeenCalled();
 });

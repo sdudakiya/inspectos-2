@@ -58,10 +58,11 @@ export function VehicleGuide({
         />
         {area && (
           <span
-            className="guide-pin"
-            title={area.label}
-            style={{ left: area.x + "%", top: area.y + "%" }}
-          />
+            className="guide-position"
+            style={{ transform: `translate(${area.x}%,${area.y}%)` }}
+          >
+            <span key={index} className="guide-pin" title={area.label} />
+          </span>
         )}
       </div>
       <div className="guide-head">
@@ -100,11 +101,30 @@ export function VehicleGuide({
             value={completed}
             max={steps.length}
           />
-          {completed} of {steps.length} checked
+          <span role="status">
+            <span key={completed} className="amount-change inline-block">
+              {completed}
+            </span>{" "}
+            of {steps.length} checked
+          </span>
         </div>
-        <h3 aria-live="polite" className="mt-5 text-xl font-bold">
-          {current.category}
-        </h3>
+        <div className="flex items-center justify-between gap-2 mt-3 min-h-11">
+          <h3 aria-live="polite" className="text-xl font-bold">
+            {current.category}
+          </h3>
+          {completed < steps.length && current.checked && (
+            <button
+              type="button"
+              className="next-unchecked"
+              onClick={() => {
+                const next = steps.findIndex((step, i) => i > index && !step.checked);
+                onSelect(next < 0 ? steps.findIndex((step) => !step.checked) : next);
+              }}
+            >
+              Next unchecked item <ArrowRight size={16} />
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

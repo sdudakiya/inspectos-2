@@ -78,7 +78,11 @@ export function CustomerConversation({ token, complete }: { token: string; compl
       )}
 
       {/* ── Message Thread (WhatsApp / iMessage bubbles) ── */}
-      <div className="conversation space-y-3 rounded-2xl p-4 max-h-96 overflow-y-auto">
+      <div
+        role="log"
+        aria-label="Shop messages"
+        className="conversation space-y-3 rounded-2xl p-4 max-h-96 overflow-y-auto"
+      >
         {!messages.data?.length && (
           <p className="py-6 text-center text-xs text-muted-foreground/70">
             No messages yet. Send a note below to reach your service advisor.
@@ -135,7 +139,8 @@ export function CustomerConversation({ token, complete }: { token: string; compl
                   key={star}
                   disabled={busy}
                   onClick={() => setRating(rating === star ? 0 : star)}
-                  className="p-1 rounded-md transition-transform hover:scale-110 active:scale-95"
+                  aria-pressed={rating === star}
+                  className="grid min-h-11 flex-1 place-items-center p-1 rounded-md transition-transform hover:scale-110 active:scale-95"
                   aria-label={`${star} star`}
                 >
                   <Star
@@ -156,6 +161,7 @@ export function CustomerConversation({ token, complete }: { token: string; compl
         <div className="relative">
           <textarea
             className="w-full min-h-[80px] rounded-xl border border-border/60 bg-card/60 p-3 text-xs text-foreground placeholder:text-muted-foreground/70 focus:outline-none focus:ring-1 focus:ring-primary resize-none"
+            aria-label="Message to service advisor"
             placeholder="Write a message to your service advisor..."
             disabled={busy}
             value={body}

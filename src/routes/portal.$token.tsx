@@ -102,6 +102,7 @@ function Portal() {
         <div className="mx-auto max-w-3xl px-4 pb-2">
           <div className="flex rounded-xl bg-card/60 p-1 border border-border/50">
             <button
+              aria-pressed={activeTab === "inspection"}
               onClick={() => setActiveTab("inspection")}
               className={cn(
                 "flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition-all",
@@ -115,6 +116,7 @@ function Portal() {
             </button>
 
             <button
+              aria-pressed={activeTab === "billing"}
               onClick={() => setActiveTab("billing")}
               className={cn(
                 "flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition-all",
@@ -128,6 +130,7 @@ function Portal() {
             </button>
 
             <button
+              aria-pressed={activeTab === "chat"}
               onClick={() => setActiveTab("chat")}
               className={cn(
                 "flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition-all",

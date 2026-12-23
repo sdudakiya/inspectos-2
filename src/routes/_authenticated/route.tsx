@@ -23,7 +23,6 @@ import {
   TrendingUp,
   Warehouse,
   Wrench,
-  X,
 } from "lucide-react";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -36,6 +35,7 @@ import { QuickAddDialog } from "@/components/board/QuickAddDialog";
 import { ThemeSwitcher } from "@/components/ui/ThemeSwitcher";
 import { EditProfileDialog } from "@/components/profile/EditProfileDialog";
 
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Palette } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated")({
@@ -218,6 +218,7 @@ function AppShell() {
           {can("ro.create") && (
             <button
               aria-label="Check in a vehicle"
+              aria-expanded={quickAdd}
               className="check-in relative grid size-13 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-glow-primary transition-transform active:scale-95"
               onClick={() => setQuickAdd(true)}
             >
@@ -231,64 +232,41 @@ function AppShell() {
 
           {/* More button */}
           {overflowNav.length > 0 && (
-            <button
-              aria-label="More pages"
-              className={cn(
-                "flex min-h-[44px] min-w-[44px] flex-col items-center justify-center gap-0.5 rounded-lg text-muted-foreground transition-colors active:text-foreground",
-                moreOpen && "text-primary",
-              )}
-              onClick={() => setMoreOpen(true)}
-            >
-              <MoreHorizontal className="h-5 w-5" />
-              <span className="text-[11px] font-semibold leading-none">More</span>
-            </button>
+            <Dialog open={moreOpen} onOpenChange={setMoreOpen}>
+              <DialogTrigger
+                aria-label="More pages"
+                className={cn(
+                  "flex min-h-11 min-w-11 flex-col items-center justify-center gap-1 rounded-lg text-muted-foreground",
+                  (moreOpen || overflowNav.some((n) => activePath.startsWith(n.to))) &&
+                    "text-primary",
+                )}
+              >
+                <MoreHorizontal className="h-5 w-5" />
+                <span className="text-[11px] font-semibold leading-none">More</span>
+              </DialogTrigger>
+              <DialogContent aria-describedby={undefined}>
+                <DialogTitle>More</DialogTitle>
+                <div className="grid grid-cols-3 gap-2">
+                  {overflowNav.map((n) => (
+                    <Link
+                      key={n.to}
+                      to={n.to}
+                      className={cn(
+                        "flex flex-col items-center gap-2 rounded-xl p-4 text-muted-foreground transition-colors active:bg-accent",
+                        activePath.startsWith(n.to) && "bg-accent text-foreground",
+                      )}
+                      onClick={() => setMoreOpen(false)}
+                    >
+                      <n.icon className="h-6 w-6" />
+                      <span className="text-xs font-medium">{n.label}</span>
+                    </Link>
+                  ))}
+                </div>
+              </DialogContent>
+            </Dialog>
           )}
         </div>
       </nav>
-
-      {/* ── More drawer (bottom sheet) ── */}
-      {moreOpen && (
-        <div
-          className="fixed inset-0 z-50 flex flex-col justify-end"
-          onClick={() => setMoreOpen(false)}
-        >
-          <div className="absolute inset-0 bg-black/60 animate-fade-in" />
-          <div
-            className="relative z-10 max-h-[90dvh] overflow-auto glass-raised rounded-t-2xl pb-6 safe-bottom animate-slide-up"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="mx-auto my-3 h-1 w-10 rounded-full bg-muted-foreground/30" />
-            <div className="px-4 pb-2">
-              <div className="mb-3 flex items-center justify-between">
-                <h2 className="font-display text-lg font-bold">More</h2>
-                <button
-                  aria-label="Close"
-                  className="rounded-lg p-2 text-muted-foreground active:bg-accent"
-                  onClick={() => setMoreOpen(false)}
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-              <div className="grid grid-cols-3 gap-2">
-                {overflowNav.map((n) => (
-                  <Link
-                    key={n.to}
-                    to={n.to}
-                    className={cn(
-                      "flex flex-col items-center gap-2 rounded-xl p-4 text-muted-foreground transition-colors active:bg-accent",
-                      activePath.startsWith(n.to) && "bg-accent text-foreground",
-                    )}
-                    onClick={() => setMoreOpen(false)}
-                  >
-                    <n.icon className="h-6 w-6" />
-                    <span className="text-xs font-medium">{n.label}</span>
-                  </Link>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
 
       {can("ro.create") && quickAdd && <QuickAddDialog open onClose={() => setQuickAdd(false)} />}
     </div>
@@ -322,6 +300,7 @@ function BottomTab({ item, active }: { item: (typeof NAV_ITEMS)[number]; active:
   return (
     <Link
       to={item.to}
+      aria-current={active ? "page" : undefined}
       className={cn(
         "flex min-h-[44px] min-w-[44px] flex-col items-center justify-center gap-0.5 rounded-lg transition-colors",
         active ? "text-primary" : "text-muted-foreground active:text-foreground",

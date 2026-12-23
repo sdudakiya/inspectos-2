@@ -1125,7 +1125,7 @@ function BaysTab() {
           ))}
         </div>
         <form
-          className="mt-3 flex gap-2"
+          className="mt-3 grid grid-cols-[1fr_auto] gap-2"
           onSubmit={async (e) => {
             e.preventDefault();
             const { error } = await supabase.from("bays").insert({
@@ -1141,12 +1141,14 @@ function BaysTab() {
         >
           <Input
             required
+            className="col-span-full"
+            aria-label="New bay name"
             placeholder="New bay name"
             value={bayName}
             onChange={(e) => setBayName(e.target.value)}
           />
           <Select value={bayType} onValueChange={setBayType}>
-            <SelectTrigger className="w-32">
+            <SelectTrigger aria-label="Bay type" className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -1185,7 +1187,7 @@ function BaysTab() {
           ))}
         </div>
         <form
-          className="mt-3 flex gap-2"
+          className="mt-3 grid grid-cols-[1fr_auto] gap-2"
           onSubmit={async (e) => {
             e.preventDefault();
             const { error } = await supabase
@@ -1198,6 +1200,7 @@ function BaysTab() {
         >
           <Input
             required
+            aria-label="Vendor name"
             placeholder="Vendor name"
             value={vendorName}
             onChange={(e) => setVendorName(e.target.value)}

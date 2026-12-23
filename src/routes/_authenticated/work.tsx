@@ -123,25 +123,27 @@ function Work() {
       ?.filter((m) => m.repair_order_id === id)
       .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
 
-  const visible = (
-    ["followups", "questions"].includes(queue) ? (historical.data ?? []) : active
-  ).filter((o) =>
-    queue === "mine"
-      ? o.assigned_technician_id === me?.userId
-      : queue === "parts"
-        ? openParts(o.id!).length > 0
-        : queue === "qc"
-          ? statuses.data?.find((s) => s.id === o.current_status_id)?.status_code ===
-            "QUALITY_CONTROL"
-          : queue === "followups"
-            ? waiting(o.id!).length > 0
-            : queue === "questions"
-              ? !!lastQuestion(o.id!) && lastQuestion(o.id!)?.direction !== "shop"
-              : (!!latest(o.id!)?.submitted_at && !latest(o.id!)?.sent_at) ||
-                (!!latest(o.id!)?.customer_authorized_at &&
-                  !latest(o.id!)?.advisor_acknowledged_at),
-  );
+  const queueItems = (queue: string) =>
+    (["followups", "questions"].includes(queue) ? (historical.data ?? []) : active).filter((o) =>
+      queue === "mine"
+        ? o.assigned_technician_id === me?.userId
+        : queue === "parts"
+          ? openParts(o.id!).length > 0
+          : queue === "qc"
+            ? statuses.data?.find((s) => s.id === o.current_status_id)?.status_code ===
+              "QUALITY_CONTROL"
+            : queue === "followups"
+              ? waiting(o.id!).length > 0
+              : queue === "questions"
+                ? !!lastQuestion(o.id!) && lastQuestion(o.id!)?.direction !== "shop"
+                : (!!latest(o.id!)?.submitted_at && !latest(o.id!)?.sent_at) ||
+                  (!!latest(o.id!)?.customer_authorized_at &&
+                    !latest(o.id!)?.advisor_acknowledged_at),
+    );
 
+  const visible = queueItems(queue);
+  const pending = qs.some((q) => q.isPending && q.fetchStatus !== "idle");
+  const ready = !pending && !qs.some((q) => q.isError);
   return (
     <div className="work-page page max-w-5xl space-y-6 animate-fade-in">
       {/* ── Page Header ── */}
@@ -155,9 +157,13 @@ function Work() {
           {QUEUES.map((q) => {
             const active = queue === q.id;
             const Icon = q.icon;
+            // Historical records are only fetched when a history-backed queue is open.
+            const showCount = ready && (!["followups", "questions"].includes(q.id) || active);
             return (
               <button
                 key={q.id}
+                aria-label={q.label}
+                aria-describedby={showCount ? "count-" + q.id : undefined}
                 onClick={() => setQueue(q.id)}
                 aria-pressed={active}
                 className={cn(
@@ -168,7 +174,12 @@ function Work() {
                 )}
               >
                 <Icon className="h-3.5 w-3.5" />
-                <span>{q.label}</span>
+                <span className="flex-1">{q.label}</span>
+                {showCount && (
+                  <span id={"count-" + q.id} className="queue-count">
+                    {active ? visible.length : queueItems(q.id).length}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -192,15 +203,18 @@ function Work() {
       )}
 
       {/* ── Queue Content ── */}
-      {qs.some((q) => q.isPending && q.fetchStatus !== "idle") ? (
+      {pending ? (
         <div className="space-y-3">
           {Array.from({ length: 3 }).map((_, i) => (
             <Skeleton key={i} className="h-28 rounded-2xl" />
           ))}
         </div>
       ) : (
-        <div className="space-y-3">
-          <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
+        <div key={queue} className="scene-in space-y-3">
+          <div
+            role="status"
+            className="flex items-center justify-between text-xs text-muted-foreground px-1"
+          >
             <span>
               {visible.length} repair order{visible.length === 1 ? "" : "s"} in queue
             </span>
@@ -322,7 +336,7 @@ function Work() {
 
           {!visible.length && !qs.some((q) => q.isError) && (
             <div className="rounded-2xl border border-dashed border-border/60 glass p-10 text-center text-xs text-muted-foreground">
-              No pending orders in this queue. Everything is currently dispatched or completed.
+              No pending orders in this queue.
             </div>
           )}
         </div>

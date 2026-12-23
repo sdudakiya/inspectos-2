@@ -5,7 +5,6 @@ import { useEffect, useMemo, useState } from "react";
 import {
   Calendar,
   ChevronDown,
-  ChevronRight,
   Filter,
   Layers,
   Plus,
@@ -244,7 +243,20 @@ function Board() {
                 key={s.id}
                 aria-label={`Filter by stage, ${s.label}`}
                 aria-pressed={(selected?.id ?? "") === s.id}
-                onClick={() => setStage(s.id)}
+                onClick={(event) => {
+                  setStage(s.id);
+                  const target = event.currentTarget;
+                  const rail = target.parentElement!;
+                  rail.scrollBy({
+                    left:
+                      target.getBoundingClientRect().left -
+                      rail.getBoundingClientRect().left -
+                      (rail.clientWidth - target.offsetWidth) / 2,
+                    behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+                      ? "instant"
+                      : "smooth",
+                  });
+                }}
                 className="min-h-11 border-b-2 border-transparent text-sm font-semibold text-muted-foreground aria-pressed:border-primary aria-pressed:text-primary"
               >
                 {s.label}
@@ -335,7 +347,7 @@ function Board() {
             </p>
           </div>
         ) : (
-          <div className="space-y-4 pb-12">
+          <div key={stage} className="scene-in space-y-4 pb-12">
             {(selected ? [selected] : statuses).map((s) => {
               const isApptColumn = s.status_code === "APPT" || s.step_order === 1;
               const list = byStatus.get(s.id) ?? [];
@@ -360,7 +372,7 @@ function Board() {
                         onClick={() => toggleSwimlane(s.id)}
                       >
                         {s.label}
-                        {isCollapsed ? <ChevronRight /> : <ChevronDown />}
+                        <ChevronDown className="lane-arrow" />
                       </button>
                     </h2>
 
