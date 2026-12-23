@@ -30,6 +30,7 @@ import {
   advance,
   summary,
   nextStage,
+  rehearse,
   person,
   sequence,
   blocked,
@@ -49,9 +50,9 @@ const icons = {
   qc: ClipboardCheck,
 };
 const storageKey = "claritauto:practice-visit:1";
-function restore(): Visit {
+function restore(mode: Role | null): Visit {
   try {
-    const raw = sessionStorage.getItem(storageKey);
+    const raw = sessionStorage.getItem(mode ? storageKey + mode : storageKey);
     if (raw) {
       const visit = JSON.parse(raw) as Visit;
       if (
@@ -64,7 +65,7 @@ function restore(): Visit {
   } catch {
     /* Local files and private browsing may block storage. */
   }
-  return newVisit();
+  return mode ? rehearse(newVisit(), mode) : newVisit();
 }
 function Toggle({
   checked,
@@ -218,14 +219,34 @@ function Overview({ visit: v }: { visit: Visit }) {
   );
 }
 
+const desks = {
+  owner: "Shop performance",
+  tech: "My workbench",
+  advisor: "Service desk",
+  driver: "My garage",
+  parts: "Parts counter",
+  qc: "Quality review",
+};
 export function WorkshopDemo() {
-  const [v, set] = useState(restore);
+  const [mode, choose] = useState<Role | null>(() => {
+    try {
+      const r = sessionStorage.getItem(storageKey + ":mode");
+      if (r && Object.hasOwn(roles, r)) return r as Role;
+    } catch {
+      return null;
+    }
+    return null;
+  });
+  return <Workspace key={mode ?? "team"} mode={mode} choose={choose} />;
+}
+function Workspace({ mode, choose }: { mode: Role | null; choose: (r: Role | null) => void }) {
+  const [v, set] = useState(() => restore(mode));
   const [panel, open] = useState<"roles" | "history" | "reset" | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
   const { role, stage, lines } = v;
   const [owner, heading, action] = stages[stage];
-  const current = role === owner;
+  const current = role === owner || (!!mode && stage === "done");
   const Icon = icons[role];
   const { total, estimate, approved, quoted } = summary(v);
   const step = sequence.indexOf(stage);
@@ -241,11 +262,12 @@ export function WorkshopDemo() {
     }));
   useEffect(() => {
     try {
-      sessionStorage.setItem(storageKey, JSON.stringify(v));
+      sessionStorage.setItem(storageKey + ":mode", mode ?? "");
+      sessionStorage.setItem(mode ? storageKey + mode : storageKey, JSON.stringify(v));
     } catch {
       /* Remain usable in memory. */
     }
-  }, [v]);
+  }, [v, mode]);
   useEffect(() => {
     if (panel) {
       dialog.current?.showModal();
@@ -255,6 +277,10 @@ export function WorkshopDemo() {
   useEffect(() => {
     scroll.current?.scrollTo(0, 0);
   }, [role, stage]);
+  function commit(fail = false) {
+    const result = advance(v, fail);
+    set(mode ? rehearse(result, mode) : result);
+  }
   function switchRole(r: Role) {
     patch({ role: r });
     open(null);
@@ -545,11 +571,7 @@ export function WorkshopDemo() {
                   onChange={(e) => patch({ rework: e.target.value })}
                 />
               </label>
-              <button
-                className="wd-text"
-                disabled={!v.rework.trim()}
-                onClick={() => set(advance(v, true))}
-              >
+              <button className="wd-text" disabled={!v.rework.trim()} onClick={() => commit(true)}>
                 Return to {v.tech} <ArrowLeft size={16} />
               </button>
             </details>
@@ -624,6 +646,14 @@ export function WorkshopDemo() {
           </>
         );
       case "done":
+        if (mode && role !== "driver")
+          return (
+            <>
+              <p>Vehicle collected. Your work on this visit is complete.</p>
+              <Roadmap visit={v} forRole={role} />
+              {role === "owner" ? <Overview visit={v} /> : <Trail visit={v} />}
+            </>
+          );
         return (
           <>
             <p>
@@ -631,8 +661,11 @@ export function WorkshopDemo() {
             </p>
             <Receipt visit={v} />
             {!!v.rating && <p>Your rating · {v.rating} of 5 stars</p>}
-            <button className="wd-text" onClick={() => switchRole("owner")}>
-              View owner summary <ArrowRight size={18} />
+            <button
+              className="wd-text"
+              onClick={() => (mode ? open("roles") : switchRole("owner"))}
+            >
+              {mode ? "Explore another role" : "View owner summary"} <ArrowRight size={18} />
             </button>
             <Trail visit={v} />
           </>
@@ -681,14 +714,52 @@ export function WorkshopDemo() {
               {stage === "done" ? "Collected" : step + 1 + " / 12"}
             </button>
           </div>
-          <div className="wd-car" data-done={stage === "done"}>
-            <img src={car} alt="Silver Porsche 911 seen from above" />
-            {inspecting && (
-              <div className="wd-spot" style={{ left: area.x + "%", top: area.y + "%" }}>
-                <i key={v.check} />
-              </div>
-            )}
-          </div>
+          {mode && role !== "tech" && role !== "driver" ? (
+            <div className="desk" data-role={role}>
+              <h2>
+                <Icon />
+                {desks[role]}
+              </h2>
+              {role === "owner" ? (
+                <div className="wd-stats">
+                  <div>
+                    Open bays<b>{atLeast(v, "inspect") && stage !== "done" ? 2 : 3} / 3</b>
+                  </div>
+                  <div>
+                    Collected<b>{atLeast(v, "keys") ? money(total) : "$0"}</b>
+                  </div>
+                </div>
+              ) : role === "advisor" ? (
+                <div className="wd-between">
+                  <b>{v.customer}</b>
+                  <span>
+                    {atLeast(v, "keys") ? v.pickup : atLeast(v, "inspect") ? v.tech : "New arrival"}
+                  </span>
+                </div>
+              ) : (
+                lines.map(
+                  (l, i) =>
+                    l.decision === "yes" && (
+                      <div className="wd-between" key={i}>
+                        <b>{role === "parts" ? checks[i]!.part : checks[i]!.name}</b>
+                        <span>
+                          {role === "parts" ? (l.issued ? "Reserved" : "1 needed") : v.bay}
+                        </span>
+                      </div>
+                    ),
+                )
+              )}
+            </div>
+          ) : (
+            <div className="wd-car" data-done={stage === "done"}>
+              <img src={car} alt="Silver Porsche 911 seen from above" />
+              {inspecting && (
+                <div className="wd-spot" style={{ left: area.x + "%", top: area.y + "%" }}>
+                  <i key={v.check} />
+                </div>
+              )}
+            </div>
+          )}
           <div className="wd-meter" aria-label={"Current stage: " + heading} role="group">
             {sequence.slice(0, -1).map((s, i) => (
               <i
@@ -719,7 +790,7 @@ export function WorkshopDemo() {
           <div className="wd-between wd-person">
             <span>{person(v, role)}</span>
             <button onClick={() => open("roles")}>
-              Switch persona <ChevronDown size={14} />
+              {mode ? "Change journey" : "Switch persona"} <ChevronDown size={14} />
             </button>
           </div>
           <h1 aria-live="polite">
@@ -736,6 +807,16 @@ export function WorkshopDemo() {
             <div className="wd-last" role="status">
               <Check size={15} />
               {last.note} · {last.by}
+            </div>
+          )}
+          {mode && (
+            <div className="wd-focus">
+              <b>{desks[role]}</b> · Other roles simulated
+              <details>
+                <summary>My journey</summary>
+                <Roadmap visit={v} forRole={role} />
+                <Trail visit={v} />
+              </details>
             </div>
           )}
           {work()}
@@ -757,7 +838,7 @@ export function WorkshopDemo() {
               if (inProgress) patch({ check: pendingCheck });
               else if (!current) switchRole(owner);
               else if (stage === "done") open("reset");
-              else set(advance(v));
+              else commit();
             }}
           >
             <span>
@@ -772,7 +853,8 @@ export function WorkshopDemo() {
                     ? line.status
                       ? "Continue inspection"
                       : "Choose a finding above"
-                    : issue || "Next · " + roles[next][0]}
+                    : issue ||
+                      (mode ? "Simulate handoffs · " + roles[next][0] : "Next · " + roles[next][0])}
                 </small>
               )}
             </span>
@@ -803,26 +885,54 @@ export function WorkshopDemo() {
           </div>
           {panel === "roles" ? (
             <>
-              <p>Follow the same repair order from any point of view.</p>
+              <p>
+                Stay in one role from your first task through pickup. Other people’s steps are
+                simulated. Each journey saves separately.
+              </p>
+              <button
+                className="wd-option"
+                aria-pressed={!mode}
+                onClick={() => {
+                  choose(null);
+                  open(null);
+                }}
+              >
+                <Store size={20} />
+                <span>
+                  Shared walkthrough<small>Play all roles on one visit</small>
+                </span>
+              </button>
               {(Object.keys(roles) as Role[]).map((r) => {
                 const Symbol = icons[r];
                 return (
                   <button
                     key={r}
                     className="wd-option"
-                    aria-pressed={r === role}
-                    onClick={() => switchRole(r)}
+                    aria-pressed={r === mode}
+                    onClick={() => {
+                      choose(r);
+                      open(null);
+                    }}
                   >
                     <Symbol size={20} />
                     <span>
                       {roles[r][0]}
-                      <small>{person(v, r)}</small>
+                      <small>{roles[r][2]}</small>
                     </span>
-                    {r === owner && <em>{stage === "done" ? "Collected" : "Up now"}</em>}
-                    {r === role ? <Check size={17} /> : <ChevronRight size={17} />}
+                    {r === mode ? <Check size={17} /> : <ChevronRight size={17} />}
                   </button>
                 );
               })}
+              {!mode && (
+                <details>
+                  <summary>View this shared visit as…</summary>
+                  {(Object.keys(roles) as Role[]).map((r) => (
+                    <button className="wd-text" key={r} onClick={() => switchRole(r)}>
+                      {roles[r][0]}
+                    </button>
+                  ))}
+                </details>
+              )}
             </>
           ) : panel === "reset" ? (
             <>
@@ -830,7 +940,7 @@ export function WorkshopDemo() {
               <button
                 className="wd-action"
                 onClick={() => {
-                  set(newVisit());
+                  set(mode ? rehearse(newVisit(), mode) : newVisit());
                   open(null);
                   scroll.current?.scrollTo(0, 0);
                 }}

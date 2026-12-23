@@ -1,3 +1,4 @@
+import { rehearse } from "@/components/demo/visit";
 import { expect, it } from "vitest";
 import { advance, newVisit, summary, type Visit } from "@/components/demo/visit";
 
@@ -52,4 +53,18 @@ it("retains the approved amount through QC failure, rework and pickup", () => {
   expect(summary(bill).total).toBe(240);
   const keys = run(advance(bill), { pickup: "4:30 PM" });
   expect(run(run(keys, { keys: true }), { collected: true }).stage).toBe("done");
+});
+
+it("keeps the chosen persona across handoffs and skips declined work", () => {
+  const driver = rehearse(newVisit(), "driver");
+  expect(driver.stage).toBe("consent");
+  driver.lines.forEach((l) => (l.decision = "no"));
+  const pay = rehearse(advance(driver), "driver");
+  expect(pay.stage).toBe("pay");
+  expect(summary(pay).total).toBe(0);
+  const pickup = rehearse(run(pay, { pickup: "4:30 PM" }), "driver");
+  expect(pickup.stage).toBe("pickup");
+  const owner = rehearse(newVisit(), "owner");
+  expect(owner.stage).toBe("dispatch");
+  expect(rehearse(advance(owner), "owner")).toMatchObject({ role: "owner", stage: "done" });
 });

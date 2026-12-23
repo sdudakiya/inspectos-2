@@ -170,3 +170,46 @@ export function advance(v: Visit, fail = false): Visit {
     log: [...v.log, { stage: v.stage, note: notes[v.stage], by: person(v, v.role) }],
   };
 }
+
+// A role rehearsal uses its own sample order. All handoffs pass through the
+// same validation and audit log as the shared walkthrough.
+export function rehearse(v: Visit, role: Role): Visit {
+  let job = v;
+  while (job.stage !== "done" && stages[job.stage][0] !== role) {
+    const actor = stages[job.stage][0];
+    const draft = { ...job, role: actor };
+    switch (job.stage) {
+      case "inspect":
+        draft.lines = job.lines.map((l, i) => ({ ...l, status: i === 2 ? "good" : "service" }));
+        break;
+      case "consent":
+        draft.lines = job.lines.map((l) => ({
+          ...l,
+          decision: l.status === "service" ? "yes" : "",
+        }));
+        break;
+      case "stock":
+        draft.lines = job.lines.map((l) => ({ ...l, issued: l.decision === "yes" }));
+        break;
+      case "repair":
+        draft.lines = job.lines.map((l) => ({ ...l, finished: l.decision === "yes" }));
+        break;
+      case "verify":
+        draft.roadTest = draft.repairCheck = true;
+        break;
+      case "pay":
+        draft.pickup = "4:30 PM";
+        break;
+      case "keys":
+        draft.keys = true;
+        break;
+      case "pickup":
+        draft.collected = true;
+        break;
+    }
+    const next = advance(draft);
+    if (next === draft) throw new Error("Incomplete demo handoff");
+    job = next;
+  }
+  return { ...job, role };
+}

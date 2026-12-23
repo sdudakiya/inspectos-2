@@ -126,8 +126,11 @@ export function LandingPage({ onStart, onSignIn }: { onStart: () => void; onSign
               className="rounded-full bg-white px-4 shadow-none"
               onClick={onSignIn}
             >
-              Staff sign in <ArrowUpRight />
+              Staff sign in
             </Button>
+            <Link to="/demo" className="try-demo">
+              Try Demo <ArrowRight size={16} />
+            </Link>
           </nav>
           <div className="hero-layout">
             <div className="hero-copy">

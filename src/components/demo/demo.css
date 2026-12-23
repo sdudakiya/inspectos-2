@@ -717,3 +717,36 @@
     gap: 12px;
   }
 }
+.wd .desk {
+  background: #14283a;
+  color: white;
+  border-radius: 20px;
+  padding: 18px;
+  margin: 14px 0;
+  display: grid;
+  gap: 12px;
+}
+.wd .desk h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 21px;
+}
+.wd .desk .wd-stats > div {
+  color: var(--ink);
+  padding: 12px;
+}
+.wd .desk b {
+  display: block;
+}
+.wd .desk[data-role="qc"] {
+  background: #185449;
+}
+.wd .desk[data-role="parts"] {
+  background: #71361f;
+}
+.wd .wd-focus {
+  font-size: 13px;
+  color: var(--sub);
+  border-bottom: 1px solid var(--ice);
+}
