@@ -295,21 +295,22 @@ export function InspectionItem({
   return (
     <div
       className={cn(
-        "rounded-md border bg-card p-3",
+        "rounded-xl border bg-card p-4 shadow-raised",
         cond === "red" && "border-destructive/50",
         cond === "yellow" && "border-warning/50",
       )}
     >
       <div className="flex flex-wrap items-center gap-3">
-        <span className="flex-1 font-medium">{title}</span>
-        <div className="flex gap-1">
+        <span className="basis-48 grow font-semibold">{title}</span>
+        <div className="flex flex-wrap gap-1">
           {(Object.keys(COND) as Condition[]).map((c) => (
             <button
               key={c}
+              aria-pressed={cond === c}
               disabled={locked || saveState === "saving" || saveState === "conflict"}
               onClick={() => save({ condition: c })}
               className={cn(
-                "rounded px-2.5 py-1 text-xs font-semibold transition-opacity",
+                "min-h-11 rounded-md px-3 py-2 text-sm font-semibold transition-opacity",
                 cond === c
                   ? COND[c].cls
                   : "bg-secondary text-secondary-foreground opacity-70 hover:opacity-100",

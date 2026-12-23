@@ -279,7 +279,7 @@ export function InspectionPanel({
         </p>
       )}
       <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-surface p-4">
-        <div className="flex-1">
+        <div className="basis-56 grow">
           <div className="label-caps">Inspection · version {dvi.version}</div>
           <div className="font-medium">{template?.title}</div>
           <div className="text-xs text-muted-foreground">
@@ -494,12 +494,15 @@ export function InspectionPanel({
       )}
 
       {categories.map((cat) => (
-        <section key={cat.name}>
-          <div className="mb-2 rounded-md border bg-primary/5 px-3 py-2">
-            <div className="label-caps text-primary">Category</div>
-            <h3 className="text-lg font-semibold uppercase tracking-wide">{cat.name}</h3>
-          </div>
-          <div className="space-y-2 border-l-2 border-muted pl-3">
+        <details key={cat.name} open>
+          <summary className="mb-2 text-lg font-bold">
+            {cat.name}{" "}
+            <span className="ml-2 text-sm font-semibold text-primary">
+              {cat.items.filter((title) => findItem(cat.name, title)).length}/{cat.items.length}{" "}
+              checked
+            </span>
+          </summary>
+          <div className="space-y-3">
             {cat.items.map((title) => (
               <InspectionItem
                 key={`${dvi.id}:${title}`}
@@ -515,15 +518,12 @@ export function InspectionPanel({
               />
             ))}
           </div>
-        </section>
+        </details>
       ))}
       {Object.entries(customItemsByCategory).map(([categoryName, categoryItems]) => (
-        <section key={categoryName}>
-          <div className="mb-2 rounded-md border bg-primary/5 px-3 py-2">
-            <div className="label-caps text-primary">Category</div>
-            <h3 className="text-lg font-semibold uppercase tracking-wide">{categoryName}</h3>
-          </div>
-          <div className="space-y-2 border-l-2 border-muted pl-3">
+        <details key={categoryName} open>
+          <summary className="mb-2 text-lg font-bold">{categoryName}</summary>
+          <div className="space-y-3">
             {categoryItems.map((i) => (
               <InspectionItem
                 key={i.id}
@@ -539,7 +539,7 @@ export function InspectionPanel({
               />
             ))}
           </div>
-        </section>
+        </details>
       ))}
     </div>
   );

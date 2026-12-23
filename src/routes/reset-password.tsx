@@ -1,3 +1,4 @@
+import { Brand } from "@/components/Brand";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useAuth } from "@/lib/auth-context";
 import { useState } from "react";
@@ -44,19 +45,12 @@ function ResetPassword() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-glow px-4 py-8 safe-top safe-bottom">
+    <div className="flex min-h-dvh items-center justify-center bg-glow px-4 py-8 safe-top safe-bottom">
       <div className="w-full max-w-sm rounded-2xl border border-border/60 glass p-6 shadow-glass space-y-5 animate-slide-up">
-        {/* Branding */}
-        <div className="flex items-center gap-2.5">
-          <div className="grid h-8 w-8 place-items-center rounded-lg bg-primary font-display font-bold text-sm text-primary-foreground shadow-glow-primary">
-            C
-          </div>
-          <span className="font-display text-base font-bold text-foreground">ClaritAuto</span>
-        </div>
-
+        <Brand />
         <div>
           <h1 className="font-display text-2xl font-bold tracking-tight text-foreground">
-            Set New Password
+            Set a new password
           </h1>
           <p className="mt-1 text-xs text-muted-foreground">
             {passwordLink

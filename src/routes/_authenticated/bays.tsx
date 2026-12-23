@@ -99,14 +99,12 @@ function BayWatch() {
   });
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6 pb-20 animate-fade-in">
+    <div className="page max-w-6xl space-y-6 animate-fade-in">
       {/* ── Page Header & Floor Utilization ── */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <p className="label-caps text-primary">Floor Management</p>
-          <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-            BayWatch
-          </h1>
+          <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-foreground">BayWatch</h1>
           <p className="mt-1 text-xs text-muted-foreground">
             Live status of physical shop stalls, vehicle assignments, and floor occupancy.
           </p>

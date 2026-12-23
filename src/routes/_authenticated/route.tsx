@@ -210,7 +210,7 @@ function AppShell() {
           aria-label="Primary navigation"
           className="z-30 shrink-0 border-t border-border/60 bg-sidebar/95 backdrop-blur-xl safe-bottom"
         >
-          <div className="mx-auto flex max-w-lg items-end justify-around px-1 pb-1 pt-1.5">
+          <div className="mx-auto flex max-w-2xl items-end justify-around px-1 pb-1 pt-1.5">
             {bottomNav.slice(0, 2).map((n) => (
               <BottomTab key={n.to} item={n} active={activePath.startsWith(n.to)} />
             ))}
@@ -219,7 +219,7 @@ function AppShell() {
             {can("ro.create") && (
               <button
                 aria-label="Check in a vehicle"
-                className="relative -mt-4 grid h-12 w-12 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-glow-primary transition-transform active:scale-95"
+                className="relative -mt-4 grid h-12 w-12 place-items-center rounded-full bg-primary text-primary-foreground shadow-glow-primary transition-transform active:scale-95"
                 onClick={() => setQuickAdd(true)}
               >
                 <Plus className="h-5 w-5" strokeWidth={2.5} />
@@ -241,7 +241,7 @@ function AppShell() {
                 onClick={() => setMoreOpen(true)}
               >
                 <MoreHorizontal className="h-5 w-5" />
-                <span className="text-[10px] font-medium leading-none">More</span>
+                <span className="text-[11px] font-semibold leading-none">More</span>
               </button>
             )}
           </div>
@@ -574,7 +574,7 @@ function BottomTab({ item, active }: { item: (typeof NAV_ITEMS)[number]; active:
       <item.icon
         className={cn("h-5 w-5", active && "drop-shadow-[0_0_6px_oklch(0.82_0.165_75/40%)]")}
       />
-      <span className={cn("text-[10px] font-medium leading-none", active && "font-semibold")}>
+      <span className={cn("text-[11px] font-semibold leading-none", active && "font-semibold")}>
         {item.label}
       </span>
     </Link>

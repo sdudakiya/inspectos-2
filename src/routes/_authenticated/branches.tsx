@@ -54,14 +54,14 @@ function Branches() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 p-4 sm:p-6 pb-20 animate-fade-in">
+    <div className="page max-w-3xl space-y-6 animate-fade-in">
       {/* ── Page Header ── */}
       <div>
         <p className="label-caps text-primary">Multi-Shop Operations</p>
-        <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+        <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-foreground">
           Shop Locations & Branches
         </h1>
-        <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed">
+        <p className="mt-1.5 text-sm text-muted-foreground leading-relaxed">
           Switch active branch context. Staff permissions and customer data stay isolated per
           location.
         </p>

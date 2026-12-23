@@ -83,7 +83,7 @@ export function MessagesPanel({ order }: { order: BoardOrder }) {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between rounded-lg border bg-surface p-4">
+      <div className="flex flex-wrap items-center gap-3 justify-between rounded-lg border bg-surface p-4">
         <div>
           <div className="font-medium">WhatsApp updates</div>
           <div className="text-xs text-muted-foreground">

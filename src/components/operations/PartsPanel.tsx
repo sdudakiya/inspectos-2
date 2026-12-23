@@ -41,6 +41,7 @@ export function PartsPanel({ order }: { order: BoardOrder }) {
       ))}
       {!order.is_archived && can("ro.transition") && (
         <div className="grid gap-3 border-t pt-4 sm:grid-cols-3">
+          <h3 className="col-span-full font-semibold">New request</h3>
           <Field label="Part description">
             <input
               className={inputClass}
@@ -68,6 +69,7 @@ export function PartsPanel({ order }: { order: BoardOrder }) {
             />
           </Field>
           <ActionButton
+            primary
             action="part_create"
             orderId={order.id}
             data={{ title, sku, quantity: Number(quantity) }}

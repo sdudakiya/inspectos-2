@@ -98,6 +98,7 @@ export function RepairWorkPanel({
           {(editable || running) && (
             <div className="flex flex-wrap items-center gap-3">
               <ActionButton
+                primary
                 action={running ? "clock_stop" : "clock_start"}
                 orderId={order.id}
                 data={{ note: laborNote }}
@@ -246,6 +247,7 @@ function Task({
               .filter((state) => state !== task.state)
               .map((state) => (
                 <ActionButton
+                  primary={state === "working"}
                   key={state}
                   action="task"
                   orderId={orderId}

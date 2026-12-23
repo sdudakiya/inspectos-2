@@ -1,0 +1,240 @@
+import { useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { ArrowRight, ArrowUpRight, CarFront, Check, ChevronDown, Layers, Plus } from "lucide-react";
+import assembled from "@/assets/fastback.jpg";
+import exploded from "@/assets/fastback-exploded.jpg";
+import { Brand } from "@/components/Brand";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import "./landing.css";
+
+const findings = [
+  {
+    part: "Engine",
+    title: "Replace the drive belt",
+    note: "The belt has cracks along the ribs. The estimate includes a new belt and installation.",
+    price: 115,
+    x: 20,
+    y: 26,
+  },
+  {
+    part: "Side mirror",
+    title: "Replace the mirror glass",
+    note: "The glass is chipped. The housing is intact, so only the glass needs replacing.",
+    price: 85,
+    x: 84,
+    y: 42,
+  },
+  {
+    part: "Front brakes",
+    title: "Fit new front brake pads",
+    note: "The front pads have worn down to 3 mm. The price covers both front wheels.",
+    price: 240,
+    x: 43,
+    y: 81,
+  },
+];
+
+type Finding = (typeof findings)[number];
+
+function PartMarker({
+  finding,
+  selected,
+  toggle,
+}: {
+  finding: Finding;
+  selected: boolean;
+  toggle: () => void;
+}) {
+  const [review, setReview] = useState(false);
+  return (
+    <Dialog>
+      <DialogTrigger
+        className="part-marker"
+        style={{ left: finding.x + "%", top: finding.y + "%" }}
+        aria-label={`Inspect ${finding.part.toLowerCase()}${selected ? ", added to estimate" : ""}`}
+      >
+        <span>{selected ? <Check /> : <Plus />}</span>
+      </DialogTrigger>
+      <DialogContent
+        className="sample-finding gap-5 p-6 pb-[calc(24px+env(safe-area-inset-bottom))]"
+        onCloseAutoFocus={(event) => {
+          if (review) {
+            event.preventDefault();
+            document.getElementById("estimate-title")?.focus({ preventScroll: true });
+            document.getElementById("how-it-works")?.scrollIntoView();
+            setReview(false);
+          }
+        }}
+      >
+        <DialogHeader>
+          <span className="label-caps">Sample inspection</span>
+          <DialogTitle className="text-3xl font-bold">{finding.part}</DialogTitle>
+          <DialogDescription className="text-base">{finding.note}</DialogDescription>
+        </DialogHeader>
+        <div className="flex justify-between gap-3 border-y py-4 font-bold">
+          {finding.title} <span>${finding.price}</span>
+        </div>
+        <div className="grid gap-1">
+          <Button onClick={toggle} variant={selected ? "secondary" : "default"}>
+            {selected ? "Remove from estimate" : "Add to estimate"}
+          </Button>
+          <span className="sr-only" role="status">
+            {selected ? "Added to estimate" : "Not in estimate"}
+          </span>
+          <DialogClose asChild>
+            <Button variant="ghost" onClick={() => setReview(true)}>
+              View sample estimate <ArrowRight />
+            </Button>
+          </DialogClose>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function LandingPage({ onStart, onSignIn }: { onStart: () => void; onSignIn: () => void }) {
+  const [expanded, setExpanded] = useState(true);
+  const [selected, setSelected] = useState<Finding[]>([]);
+  const total = selected.reduce((sum, finding) => sum + finding.price, 0);
+  function toggle(finding: Finding) {
+    setSelected((previous) =>
+      previous.includes(finding)
+        ? previous.filter((item) => item !== finding)
+        : [...previous, finding],
+    );
+  }
+
+  return (
+    <main className="landing bg-card">
+      <section className="landing-hero" id="overview" aria-labelledby="intro">
+        <nav className="flex items-center justify-between">
+          <Brand />
+          <Button
+            variant="outline"
+            size="sm"
+            className="rounded-full bg-white px-4 shadow-none"
+            onClick={onSignIn}
+          >
+            Sign in <ArrowUpRight />
+          </Button>
+        </nav>
+        <div className="hero-layout">
+          <div className="hero-copy">
+            <h1 id="intro">
+              Every repair,
+              <br />
+              <span className="text-primary">in plain view.</span>
+            </h1>
+            <p>Share inspection photos and get repairs approved from any phone.</p>
+          </div>
+          <figure className="explorer">
+            <div className="explorer-scene">
+              <img
+                alt="Assembled blue coupe"
+                aria-hidden={expanded}
+                width="1448"
+                height="1086"
+                src={assembled}
+                fetchPriority="low"
+              />
+              <img
+                alt="Exploded view of a blue coupe with its engine, door, chassis and wheels separated"
+                aria-hidden={!expanded}
+                width="1448"
+                height="1086"
+                src={exploded}
+                fetchPriority="high"
+              />
+              {expanded &&
+                findings.map((finding) => (
+                  <PartMarker
+                    key={finding.part}
+                    finding={finding}
+                    selected={selected.includes(finding)}
+                    toggle={() => toggle(finding)}
+                  />
+                ))}
+            </div>
+            <div role="group" aria-label="Vehicle view" className="view-switch">
+              <button aria-pressed={expanded} onClick={() => setExpanded(true)}>
+                <Layers /> Exploded
+              </button>
+              <button aria-pressed={!expanded} onClick={() => setExpanded(false)}>
+                <CarFront /> Assembled
+              </button>
+            </div>
+          </figure>
+          <div className="hero-actions">
+            <Button size="lg" className="w-full gap-3 rounded-full" onClick={onStart}>
+              Set up your shop <ArrowRight />
+            </Button>
+            <Link
+              to="/customer"
+              className="inline-flex min-h-12 items-center gap-2 text-sm font-semibold"
+            >
+              <CarFront size={18} />
+              View my service history
+            </Link>
+          </div>
+        </div>
+        <a href="#how-it-works" className="estimate-link">
+          {selected.length ? `Sample estimate · $${total}` : "Try a sample estimate"}{" "}
+          <ChevronDown size={16} />
+        </a>
+      </section>
+      <section id="how-it-works" className="estimate-demo" aria-labelledby="estimate-title">
+        <div>
+          <p className="label-caps text-primary">Sample estimate</p>
+          <h2
+            id="estimate-title"
+            tabIndex={-1}
+            className="mt-3 text-4xl font-bold tracking-[-.055em]"
+          >
+            What would you approve?
+          </h2>
+          <p className="mt-4 text-muted-foreground">
+            Drivers can review each finding and choose the work they want. Try selecting repairs to
+            see the total change.
+          </p>
+        </div>
+        <div className="rounded-2xl bg-white px-5 shadow-raised">
+          {findings.map((finding) => (
+            <label
+              key={finding.part}
+              className="flex cursor-pointer items-center gap-3 border-b py-5"
+            >
+              <input
+                type="checkbox"
+                checked={selected.includes(finding)}
+                onChange={() => toggle(finding)}
+              />
+              <span className="flex-1">
+                <strong className="block">{finding.part}</strong>
+                <span className="text-sm text-muted-foreground">{finding.title}</span>
+              </span>
+              <span className="font-semibold tabular-nums">${finding.price}</span>
+            </label>
+          ))}
+          <div className="flex items-center justify-between py-5 font-bold" aria-live="polite">
+            Total (USD) <span className="text-2xl tabular-nums text-primary">${total}</span>
+          </div>
+        </div>
+        <a
+          href="#overview"
+          className="inline-flex min-h-11 items-center justify-self-start gap-1 font-semibold text-primary"
+        >
+          <ChevronDown size={16} className="rotate-180" /> Back to the car
+        </a>
+      </section>
+    </main>
+  );
+}

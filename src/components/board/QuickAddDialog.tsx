@@ -478,13 +478,13 @@ export function QuickAddDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !busy && !o && onClose()}>
-      <DialogContent className="max-h-[92vh] max-w-2xl overflow-y-auto">
+      <DialogContent className="max-h-[92dvh] max-w-2xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="font-display text-2xl">Check in a vehicle</DialogTitle>
         </DialogHeader>
         <form onSubmit={submit} noValidate className="space-y-5">
-          <fieldset disabled={busy} className="space-y-3">
-            <legend className="label-caps mb-2">Customer</legend>
+          <fieldset disabled={busy} className="space-y-3 border-b pb-5">
+            <legend className="mb-3 text-base font-bold text-primary">Customer</legend>
             {customer ? (
               <div className="flex items-center gap-3 rounded-md border border-primary/40 bg-primary/5 px-3 py-2">
                 <UserRound className="h-4 w-4 text-primary" />
@@ -512,7 +512,7 @@ export function QuickAddDialog({
             ) : (
               <>
                 <div className="relative">
-                  <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                  <Search className="pointer-events-none absolute left-2.5 top-4 h-4 w-4 text-muted-foreground" />
                   <Input
                     aria-label="Find returning customer"
                     placeholder="Returning customer? Search name or phone"
@@ -577,7 +577,7 @@ export function QuickAddDialog({
                     <Input {...inp("lastName")} />
                   </Field>
                   <Field id="qa-phone" label="Mobile phone" error={show("phone")}>
-                    <Input {...inp("phone")} inputMode="tel" placeholder="(555) 123-4567" />
+                    <Input {...inp("phone")} inputMode="tel" autoComplete="tel" />
                   </Field>
                   <Field id="qa-email" label="Email (optional)" error={show("email")}>
                     <Input {...inp("email")} type="email" />
@@ -594,8 +594,8 @@ export function QuickAddDialog({
             )}
           </fieldset>
 
-          <fieldset disabled={busy} className="space-y-3">
-            <legend className="label-caps mb-2">Vehicle</legend>
+          <fieldset disabled={busy} className="space-y-3 border-b pb-5">
+            <legend className="mb-3 text-base font-bold text-primary">Vehicle</legend>
             {customer && garageQuery.isError ? (
               <p role="alert">
                 Could not load vehicles.{" "}
@@ -675,7 +675,7 @@ export function QuickAddDialog({
                 </div>
               </div>
             )}
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {vehicleId === "new" && (
                 <>
                   <Field id="qa-year" label="Year" error={show("year")}>
@@ -709,9 +709,9 @@ export function QuickAddDialog({
             </div>
           </fieldset>
 
-          <fieldset disabled={busy} className="grid grid-cols-3 gap-3">
-            <legend className="label-caps mb-2">Visit</legend>
-            <div className="col-span-3">
+          <fieldset disabled={busy} className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <legend className="mb-3 text-base font-bold text-primary">Visit</legend>
+            <div className="col-span-full">
               <Label htmlFor="qa-c">Concern</Label>
               <Textarea id="qa-c" rows={2} value={f.concern} onChange={set("concern")} />
             </div>
@@ -734,7 +734,7 @@ export function QuickAddDialog({
               <Label htmlFor="qa-k">Key tag</Label>
               <Input id="qa-k" value={f.keytag} onChange={set("keytag")} />
             </div>
-            <div className="col-span-3 space-y-1.5 pt-1">
+            <div className="col-span-full space-y-1.5 pt-1">
               <div className="flex flex-wrap items-center justify-between gap-1">
                 <Label htmlFor="qa-eta" className="font-semibold text-foreground">
                   Promised pickup
@@ -757,42 +757,42 @@ export function QuickAddDialog({
                 <button
                   type="button"
                   onClick={() => setF({ ...f, eta: getPresetDatetime("today5pm") })}
-                  className="rounded-md border border-border/60 bg-card/60 px-2 py-0.5 text-[11px] font-medium text-foreground hover:bg-primary/10 hover:text-primary transition-colors"
+                  className="min-h-11 rounded-md border border-input bg-card px-3 py-1 text-xs font-medium text-foreground hover:bg-primary/10 hover:text-primary transition-colors"
                 >
                   Today 5 PM
                 </button>
                 <button
                   type="button"
                   onClick={() => setF({ ...f, eta: getPresetDatetime("tomorrow12pm") })}
-                  className="rounded-md border border-border/60 bg-card/60 px-2 py-0.5 text-[11px] font-medium text-foreground hover:bg-primary/10 hover:text-primary transition-colors"
+                  className="min-h-11 rounded-md border border-input bg-card px-3 py-1 text-xs font-medium text-foreground hover:bg-primary/10 hover:text-primary transition-colors"
                 >
                   Tomorrow 12 PM
                 </button>
                 <button
                   type="button"
                   onClick={() => setF({ ...f, eta: getPresetDatetime("tomorrow5pm") })}
-                  className="rounded-md border border-border/60 bg-card/60 px-2 py-0.5 text-[11px] font-medium text-foreground hover:bg-primary/10 hover:text-primary transition-colors"
+                  className="min-h-11 rounded-md border border-input bg-card px-3 py-1 text-xs font-medium text-foreground hover:bg-primary/10 hover:text-primary transition-colors"
                 >
                   Tomorrow 5 PM
                 </button>
                 <button
                   type="button"
                   onClick={() => setF({ ...f, eta: getPresetDatetime("in2days") })}
-                  className="rounded-md border border-border/60 bg-card/60 px-2 py-0.5 text-[11px] font-medium text-foreground hover:bg-primary/10 hover:text-primary transition-colors"
+                  className="min-h-11 rounded-md border border-input bg-card px-3 py-1 text-xs font-medium text-foreground hover:bg-primary/10 hover:text-primary transition-colors"
                 >
                   In 2 Days
                 </button>
                 <button
                   type="button"
                   onClick={() => setF({ ...f, eta: getPresetDatetime("2h") })}
-                  className="rounded-md border border-border/60 bg-card/60 px-2 py-0.5 text-[11px] font-medium text-foreground hover:bg-primary/10 hover:text-primary transition-colors"
+                  className="min-h-11 rounded-md border border-input bg-card px-3 py-1 text-xs font-medium text-foreground hover:bg-primary/10 hover:text-primary transition-colors"
                 >
                   +2 Hours
                 </button>
                 <button
                   type="button"
                   onClick={() => setF({ ...f, eta: getPresetDatetime("4h") })}
-                  className="rounded-md border border-border/60 bg-card/60 px-2 py-0.5 text-[11px] font-medium text-foreground hover:bg-primary/10 hover:text-primary transition-colors"
+                  className="min-h-11 rounded-md border border-input bg-card px-3 py-1 text-xs font-medium text-foreground hover:bg-primary/10 hover:text-primary transition-colors"
                 >
                   +4 Hours
                 </button>
@@ -834,7 +834,7 @@ export function QuickAddDialog({
                   (garageQuery.isPending ? "Loading selected vehicle…" : "Vehicle unavailable"))}
             </p>
           </section>
-          <DialogFooter>
+          <DialogFooter className="sticky -bottom-5 border-t bg-surface py-3 max-sm:grid max-sm:grid-cols-2 [&_p]:col-span-full [&_p]:row-start-1">
             <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>
               Cancel
             </Button>

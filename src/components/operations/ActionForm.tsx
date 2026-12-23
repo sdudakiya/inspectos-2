@@ -7,6 +7,7 @@ import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export function ActionButton({
+  primary = false,
   action,
   orderId,
   data,
@@ -15,6 +16,7 @@ export function ActionButton({
   onDone,
   className,
 }: {
+  primary?: boolean;
   action: string;
   orderId?: string | null;
   data?: Record<string, unknown>;
@@ -29,10 +31,10 @@ export function ActionButton({
   return (
     <Button
       size="sm"
-      variant="secondary"
+      variant={primary ? "default" : "secondary"}
       disabled={busy || disabled}
       className={cn(
-        "h-8 rounded-xl border border-border/50 text-xs font-semibold shadow-xs transition-all active:scale-95",
+        "min-h-11 rounded-xl text-sm font-semibold shadow-xs transition-all active:scale-95",
         className,
       )}
       onClick={async () => {
@@ -75,7 +77,7 @@ export function ActionButton({
 
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <label className="grid gap-1.5 text-xs">
+    <label className="grid min-w-0 gap-1.5 text-sm">
       <span className="font-semibold text-foreground/90">{label}</span>
       {children}
     </label>
@@ -94,12 +96,7 @@ export function Panel({
   className?: string;
 }) {
   return (
-    <section
-      className={cn(
-        "space-y-4 rounded-2xl border border-border/60 glass p-5 shadow-glass",
-        className,
-      )}
-    >
+    <section className={cn("space-y-4 rounded-xl bg-card shadow-raised p-4 sm:p-6", className)}>
       <div>
         <h2 className="font-display text-lg font-bold text-foreground">{title}</h2>
         {description && (
@@ -112,4 +109,4 @@ export function Panel({
 }
 
 export const inputClass =
-  "min-h-10 w-full rounded-xl border border-border/60 bg-card/60 px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-50 transition-all";
+  "min-h-12 min-w-0 w-full rounded-md border border-input bg-card px-3 py-2 text-base text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-50 transition-all";

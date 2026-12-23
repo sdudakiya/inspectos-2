@@ -304,12 +304,12 @@ function Schedule() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6 pb-20 animate-fade-in">
+    <div className="page max-w-5xl space-y-6 animate-fade-in">
       {/* ── Page Header ── */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <p className="label-caps text-primary">Floor Planning & Handoffs</p>
-          <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+          <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-foreground">
             Appointments & Schedule
           </h1>
           <p className="mt-1.5 text-xs text-muted-foreground">
@@ -755,7 +755,7 @@ function AppointmentCard({
     !isPast;
 
   return (
-    <article className="rounded-2xl border border-border/50 glass p-4 shadow-glass transition-all hover:border-primary/40 space-y-3">
+    <article className="ticket transition-all hover:border-primary/40 space-y-3">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">

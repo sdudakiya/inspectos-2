@@ -4,9 +4,9 @@ const THEME_STORAGE_KEY = "claritauto-theme";
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<ThemeId>(() => {
-    if (typeof window === "undefined") return "precision-dark";
+    if (typeof window === "undefined") return "daylight-clean";
     const saved = localStorage.getItem(THEME_STORAGE_KEY) as ThemeId | null;
-    return saved && THEMES.some((t) => t.id === saved) ? saved : "precision-dark";
+    return saved && THEMES.some((t) => t.id === saved) ? saved : "daylight-clean";
   });
 
   const setTheme = (newTheme: ThemeId) => {

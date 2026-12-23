@@ -85,12 +85,12 @@ function Reports() {
   ];
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6 pb-20 animate-fade-in">
+    <div className="page max-w-6xl space-y-6 animate-fade-in">
       {/* ── Page Header & Period Selector ── */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <p className="label-caps text-primary">Executive Intelligence</p>
-          <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+          <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-foreground">
             Shop Performance
           </h1>
           <p className="mt-1 text-xs text-muted-foreground">
@@ -306,7 +306,7 @@ function KpiCard({
   tone?: "default" | "primary" | "success" | "warning" | "destructive" | "muted";
 }) {
   return (
-    <div className="rounded-2xl border border-border/50 glass p-4 shadow-glass flex flex-col justify-between space-y-2">
+    <div className="ticket flex flex-col justify-between space-y-2">
       <div className="flex items-center justify-between">
         <span className="label-caps">{label}</span>
         <div

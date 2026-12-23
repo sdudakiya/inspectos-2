@@ -164,7 +164,7 @@ export function TransitionDialog({
     <Dialog open={!!order} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="flex max-h-[85dvh] w-[calc(100%-2rem)] max-w-lg flex-col gap-0 overflow-hidden p-0">
         <DialogHeader className="shrink-0 border-b px-5 py-4 pr-12">
-          <DialogTitle className="font-display text-2xl">
+          <DialogTitle className="text-xl font-bold">
             Move RO #{order?.ro_number}{" "}
             <span className="text-muted-foreground">· {order && customerLabel(order)}</span>
           </DialogTitle>
@@ -375,12 +375,12 @@ export function TransitionDialog({
             />
           </div>
         </div>
-        <DialogFooter className="shrink-0 gap-2 border-t bg-background px-5 py-4 sm:space-x-0">
+        <DialogFooter className="shrink-0 gap-2 border-t bg-surface px-5 py-3 max-sm:grid max-sm:grid-cols-[auto_1fr] sm:space-x-0">
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
           <Button
-            className="h-auto min-h-9 whitespace-normal"
+            className="h-auto min-h-12 whitespace-normal"
             onClick={submit}
             disabled={
               !tgt ||

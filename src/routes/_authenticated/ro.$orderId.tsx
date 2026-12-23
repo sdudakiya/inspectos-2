@@ -242,7 +242,7 @@ function OrderPage() {
   const advisors = staff.filter((s) => s.is_active);
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5 p-4 sm:p-6 pb-20 animate-fade-in">
+    <div className="page max-w-5xl space-y-5 animate-fade-in">
       {/* ── Top back link & breadcrumbs ── */}
       <div className="flex items-center justify-between">
         <Link
@@ -262,7 +262,7 @@ function OrderPage() {
       </div>
 
       {/* ── RO Header Hero Card ── */}
-      <section className="relative overflow-hidden rounded-2xl border border-border/60 glass p-5 shadow-glass">
+      <section className="relative overflow-hidden ticket">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
@@ -279,7 +279,7 @@ function OrderPage() {
               )}
             </div>
 
-            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+            <h1 className="text-3xl font-extrabold tracking-tight text-foreground">
               {customerLabel(order)}
             </h1>
 
@@ -542,7 +542,7 @@ function OrderPage() {
       >
         <p className="mb-1 text-xs text-muted-foreground sm:hidden">Swipe for more sections</p>
         <div className="overflow-x-auto pb-1" ref={tabStrip}>
-          <TabsList className="h-auto gap-1 rounded-2xl border border-border/60 bg-card/40 p-1.5">
+          <TabsList className="order-tabs">
             {canInspection && (
               <TabsTrigger
                 value="inspection"

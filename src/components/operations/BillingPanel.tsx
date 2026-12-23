@@ -189,14 +189,17 @@ export function BillingPanel({ order }: { order: BoardOrder }) {
                 onChange={(e) => setNote(e.target.value)}
               />
             </Field>
-            <p className="font-bold">
-              Invoice total:{" "}
-              {money(
-                lines.reduce((sum, l) => sum + l.quantity * l.unitCents, 0) +
-                  (validTax ? cents(tax) : 0),
-              )}
+            <p className="flex flex-wrap items-baseline justify-between gap-3 border-t pt-3 text-base font-bold tabular-nums">
+              Invoice total{" "}
+              <span className="text-2xl">
+                {money(
+                  lines.reduce((sum, l) => sum + l.quantity * l.unitCents, 0) +
+                    (validTax ? cents(tax) : 0),
+                )}
+              </span>
             </p>
             <ActionButton
+              primary
               action="invoice"
               orderId={order.id}
               data={{

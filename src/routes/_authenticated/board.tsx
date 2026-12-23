@@ -1,3 +1,4 @@
+import { ArrowDownWideNarrow } from "lucide-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
@@ -56,6 +57,8 @@ const WAITS = ["all", "waiting", "dropoff", "shuttle", "loaner", "tow"] as const
 
 function Board() {
   const { me, can } = useAuth();
+  const [stage, setStage] = useState("");
+  const [dueFirst, setDueFirst] = useState(false);
   const [q, setQ] = useState("");
   const [search, setSearch] = useState("");
   const [wait, setWait] = useState<(typeof WAITS)[number]>("all");
@@ -135,10 +138,18 @@ function Board() {
         m.set(o.current_status_id, [...(m.get(o.current_status_id) ?? []), o]);
       }
     }
+    if (dueFirst)
+      for (const list of m.values())
+        list.sort(
+          (a, b) =>
+            (a.eta_due_at ? Date.parse(a.eta_due_at) : Infinity) -
+            (b.eta_due_at ? Date.parse(b.eta_due_at) : Infinity),
+        );
     return m;
-  }, [orders]);
+  }, [orders, dueFirst]);
   const bayById = useMemo(() => new Map(bays.map((b) => [b.id, b])), [bays]);
 
+  const selected = statuses.find((s) => s.id === stage);
   const totalMatching = (ordersResult.data?.pages[0]?.total ?? 0) + filteredAppointments.length;
 
   const toggleSwimlane = (statusId: string) => {
@@ -149,14 +160,14 @@ function Board() {
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col animate-fade-in">
+    <div className="flex min-h-full flex-col animate-fade-in">
       {/* ── Control bar ─────────────────────────────────── */}
       <div className="shrink-0 border-b border-border/60 bg-sidebar/50 px-4 py-3 backdrop-blur-md">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="font-display text-xl font-bold tracking-tight text-foreground lg:text-2xl">
+                <h1 className="text-3xl font-extrabold tracking-tight text-foreground">
                   Live Board
                 </h1>
                 <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 font-mono text-xs font-semibold text-primary">
@@ -172,7 +183,7 @@ function Board() {
               {(can("ro.create") || can("ro.assign_bay")) && (
                 <Link
                   to="/schedule"
-                  className="hidden sm:inline-flex h-9 items-center gap-1.5 rounded-lg border border-border/60 bg-card/60 px-3 text-xs font-semibold text-foreground hover:bg-card hover:text-primary transition-all active:scale-95"
+                  className="hidden sm:inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border/60 bg-card/60 px-3 text-xs font-semibold text-foreground hover:bg-card hover:text-primary transition-all active:scale-95"
                 >
                   <Calendar className="h-4 w-4 text-primary" />
                   Schedule
@@ -184,7 +195,7 @@ function Board() {
                     setQuickAddInitial(null);
                     setAdding(true);
                   }}
-                  className="hidden sm:inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground shadow-glow-primary transition-all active:scale-95"
+                  className="hidden sm:inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground shadow-glow-primary transition-all active:scale-95"
                 >
                   <Plus className="h-4 w-4" />
                   Check in
@@ -193,39 +204,58 @@ function Board() {
             </div>
           </div>
 
-          {/* Search & Wait Type filters */}
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <div className="relative w-full sm:w-64">
-              <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <div className="flex gap-2">
+            <div className="relative min-w-0 flex-1">
+              <Search className="absolute left-3 top-4 size-4 text-muted-foreground" />
               <Input
-                className="h-9 rounded-lg border-border/60 bg-card/60 pl-8 text-xs placeholder:text-muted-foreground/70 focus-visible:ring-1 focus-visible:ring-primary"
+                className="pl-9"
+                aria-label="Search orders and appointments"
                 placeholder="RO #, customer, plate, phone…"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
               />
             </div>
-
-            {/* Horizontally scrolling pill filters */}
-            <div className="flex items-center gap-1 overflow-x-auto pb-0.5 sm:pb-0 scrollbar-none">
-              {WAITS.map((w) => {
-                const active = wait === w;
-                return (
-                  <button
-                    key={w}
-                    onClick={() => setWait(w)}
-                    className={cn(
-                      "shrink-0 rounded-full px-3 py-1 text-xs font-medium capitalize transition-all active:scale-95",
-                      active
-                        ? "bg-primary text-primary-foreground shadow-glow-primary/40"
-                        : "border border-border/50 bg-card/40 text-muted-foreground hover:bg-card hover:text-foreground",
-                    )}
-                  >
-                    {w === "dropoff" ? "Drop-off" : w}
-                  </button>
-                );
-              })}
-            </div>
+            <select
+              aria-label="Wait type"
+              value={wait}
+              onChange={(e) => setWait(e.target.value as typeof wait)}
+              className="max-w-28 rounded-md border border-input bg-card px-2 text-sm capitalize"
+            >
+              {WAITS.map((w) => (
+                <option key={w} value={w}>
+                  {w === "dropoff" ? "Drop-off" : w}
+                </option>
+              ))}
+            </select>
+            <Button
+              variant={dueFirst ? "default" : "outline"}
+              size="icon"
+              className="size-12"
+              onClick={() => setDueFirst(!dueFirst)}
+              aria-label="Earliest promised time first in each status"
+              aria-pressed={dueFirst}
+            >
+              <ArrowDownWideNarrow />
+            </Button>
           </div>
+          <div className="rail gap-4" role="group" aria-label="Filter by stage">
+            {[{ id: "", label: "All" }, ...statuses].map((s) => (
+              <button
+                key={s.id}
+                aria-label={`Filter by stage, ${s.label}`}
+                aria-pressed={(selected?.id ?? "") === s.id}
+                onClick={() => setStage(s.id)}
+                className="min-h-11 border-b-2 border-transparent text-sm font-semibold text-muted-foreground aria-pressed:border-primary aria-pressed:text-primary"
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+          {dueFirst && (
+            <p role="status" className="text-sm font-semibold text-primary">
+              Earliest promise first in each group of loaded orders
+            </p>
+          )}
         </div>
       </div>
 
@@ -284,7 +314,7 @@ function Board() {
       )}
 
       {/* ── Kanban Columns / Responsive View ────────────── */}
-      <div className="flex-1 min-h-0 overflow-auto p-3 sm:p-4">
+      <div className="flex-1 p-3 sm:p-4">
         {ls || lo ? (
           <div className="flex gap-4">
             {Array.from({ length: 4 }).map((_, i) => (
@@ -305,8 +335,8 @@ function Board() {
             </p>
           </div>
         ) : (
-          <div className="flex flex-col lg:flex-row lg:items-start gap-4 pb-12 lg:pb-0">
-            {statuses.map((s) => {
+          <div className="space-y-4 pb-12">
+            {(selected ? [selected] : statuses).map((s) => {
               const isApptColumn = s.status_code === "APPT" || s.step_order === 1;
               const list = byStatus.get(s.id) ?? [];
               const apptList = isApptColumn ? filteredAppointments : [];
@@ -314,21 +344,17 @@ function Board() {
               const isCollapsed = !!collapsedSwimlanes[s.id];
 
               return (
-                <section
-                  key={s.id}
-                  className="flex w-full lg:w-80 shrink-0 flex-col rounded-2xl border border-border/50 glass shadow-glass overflow-hidden transition-all duration-200"
-                >
+                <section key={s.id} className="flex w-full flex-col">
                   {/* Column Header */}
-                  <header className="flex items-center gap-2.5 border-b border-border/40 bg-surface/80 px-3.5 py-3 select-none">
+                  <header className="flex items-center gap-2.5 px-1 py-2 select-none">
                     <span
                       className="h-3 w-3 shrink-0 rounded-full shadow-sm"
                       style={{ backgroundColor: s.color_hex || "var(--primary)" }}
                     />
-                    <h2 className="flex-1 font-display text-sm font-bold uppercase tracking-wider text-foreground">
-                      <span className="hidden lg:inline">{s.label}</span>
+                    <h2 className="flex-1 text-lg font-bold text-foreground">
                       <button
                         type="button"
-                        className="flex w-full items-center justify-between lg:hidden"
+                        className="flex min-h-11 w-full items-center justify-between"
                         aria-expanded={!isCollapsed}
                         aria-controls={"lane-" + s.id}
                         onClick={() => toggleSwimlane(s.id)}
@@ -342,7 +368,7 @@ function Board() {
                       <Link
                         to="/schedule"
                         onClick={(e) => e.stopPropagation()}
-                        className="rounded-md border border-primary/40 bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary hover:bg-primary/20 transition-colors"
+                        className="inline-flex items-center min-h-11 rounded-md border border-primary/40 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary hover:bg-primary/20 transition-colors"
                       >
                         + Book
                       </Link>
@@ -356,12 +382,12 @@ function Board() {
                     </span>
                   </header>
 
-                  {/* Card Container (collapsible on mobile, always visible on desktop) */}
+                  {/* Orders and appointments in this stage */}
                   <div
                     id={"lane-" + s.id}
                     className={cn(
-                      "flex-1 space-y-2.5 p-2.5 overflow-y-auto max-h-[calc(100vh-210px)] scrollbar-thin",
-                      isCollapsed && "hidden lg:block",
+                      "grid gap-3 sm:grid-cols-2 [&:has(>:only-child)]:grid-cols-1",
+                      isCollapsed && "hidden",
                     )}
                   >
                     {/* Render active booked/arrived appointments in the appointment column */}

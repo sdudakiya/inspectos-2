@@ -58,7 +58,7 @@ function Portal() {
 
   if (!data?.ok) {
     return (
-      <div className="flex min-h-screen items-center justify-center p-4 bg-background safe-top safe-bottom">
+      <div className="flex min-h-dvh items-center justify-center p-4 bg-background safe-top safe-bottom">
         <div className="w-full max-w-md rounded-2xl border border-destructive/40 glass p-6 text-center shadow-glass animate-slide-up">
           <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-destructive/15 text-destructive">
             <ShieldX className="h-6 w-6" />
@@ -75,7 +75,7 @@ function Portal() {
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col safe-top">
+    <div className="min-h-dvh bg-background text-foreground flex flex-col safe-top">
       {/* ── Fixed / Sticky App Header ── */}
       <header className="sticky top-0 z-30 shrink-0 border-b border-border/60 bg-sidebar/90 backdrop-blur-xl">
         <div className="mx-auto max-w-3xl px-4 py-2.5 flex items-center justify-between">
@@ -91,7 +91,7 @@ function Portal() {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <ThemeSwitcher className="h-7 w-7 rounded-lg border-0 bg-accent/60 p-0 text-muted-foreground hover:text-foreground" />
+            <ThemeSwitcher className="size-11 rounded-lg border-0 bg-accent/60 p-0 text-muted-foreground hover:text-foreground" />
             <div className="rounded-full bg-accent px-2.5 py-0.5 font-mono text-xs font-semibold text-muted-foreground">
               RO #{data.roNumber}
             </div>
@@ -104,39 +104,39 @@ function Portal() {
             <button
               onClick={() => setActiveTab("inspection")}
               className={cn(
-                "flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition-all",
+                "flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition-all",
                 activeTab === "inspection"
                   ? "bg-primary text-primary-foreground shadow-sm"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
-              <ClipboardCheck className="h-3.5 w-3.5" />
+              <ClipboardCheck className="hidden size-4 sm:block" />
               Inspection
             </button>
 
             <button
               onClick={() => setActiveTab("billing")}
               className={cn(
-                "flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition-all",
+                "flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition-all",
                 activeTab === "billing"
                   ? "bg-primary text-primary-foreground shadow-sm"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
-              <Receipt className="h-3.5 w-3.5" />
+              <Receipt className="hidden size-4 sm:block" />
               Invoice & Pickup
             </button>
 
             <button
               onClick={() => setActiveTab("chat")}
               className={cn(
-                "flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition-all",
+                "flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition-all",
                 activeTab === "chat"
                   ? "bg-primary text-primary-foreground shadow-sm"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
-              <MessageSquare className="h-3.5 w-3.5" />
+              <MessageSquare className="hidden size-4 sm:block" />
               Chat
             </button>
           </div>

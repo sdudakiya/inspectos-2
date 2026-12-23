@@ -1,20 +1,14 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import {
-  ArrowRight,
-  Check,
-  ChevronRight,
-  ClipboardCheck,
-  MessageCircleMore,
-  Sparkles,
-} from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, KeyRound, Store, UserRoundPlus } from "lucide-react";
+import { Brand } from "@/components/Brand";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import shopFloor from "@/assets/shop-floor.jpg";
+import { LandingPage } from "@/components/landing/LandingPage";
 
 import { destination as staffDestination } from "@/lib/workspace";
 import { workspaces } from "@/lib/admin";
@@ -26,13 +20,13 @@ export const Route = createFileRoute("/")({
   }),
   head: () => ({
     meta: [
-      { title: "ClaritAuto — Document every detail. Share every step." },
+      { title: "ClaritAuto — Every repair, in plain view." },
       {
         name: "description",
         content:
           "ClaritAuto gives auto service teams a clear, customer-ready record of every inspection, update and approval.",
       },
-      { property: "og:title", content: "ClaritAuto — Document every detail. Share every step." },
+      { property: "og:title", content: "ClaritAuto — Every repair, in plain view." },
       {
         property: "og:description",
         content: "A customer-ready record for every vehicle in your workshop.",
@@ -53,6 +47,7 @@ function SignIn() {
   const invited = next?.startsWith("/invite/");
   const [mode, setMode] = useState<Mode>(reset ? "reset" : "signin");
   const [authOpen, setAuthOpen] = useState(!!next || !!reset);
+  const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState({
     email: "",
@@ -170,10 +165,12 @@ function SignIn() {
       <LandingPage
         onStart={() => {
           setMode("signup");
+          window.scrollTo(0, 0);
           setAuthOpen(true);
         }}
         onSignIn={() => {
           setMode("signin");
+          window.scrollTo(0, 0);
           setAuthOpen(true);
         }}
       />
@@ -181,57 +178,46 @@ function SignIn() {
   }
 
   return (
-    <div className="grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
-      <div className="relative hidden overflow-hidden lg:block">
-        <img
-          src={shopFloor}
-          alt="Repair shop floor at night with a car on a lift"
-          width={1024}
-          height={1280}
-          className="absolute inset-0 h-full w-full object-cover"
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-background via-background/40 to-transparent" />
-        <div className="absolute inset-x-0 top-0 h-2 bg-hazard opacity-80" />
-        <div className="absolute bottom-12 left-12 right-12">
-          <p className="label-caps text-primary">Repair shop operations</p>
-          <h1 className="mt-3 text-6xl font-bold leading-[0.95] text-foreground">
-            Every car on the floor.
-            <br />
-            Every minute accounted for.
-          </h1>
-          <p className="mt-4 max-w-md text-muted-foreground">
-            Live board, digital inspections, signed customer approvals and WhatsApp updates — in one
-            place.
-          </p>
-        </div>
-      </div>
-
-      <div className="flex items-center justify-center bg-glow px-6 py-12">
-        <div className="w-full max-w-sm">
-          <div className="mb-8 flex items-center gap-2">
-            <div className="grid h-9 w-9 place-items-center rounded-md bg-primary font-display text-lg font-bold text-primary-foreground">
-              C
-            </div>
-            <span className="font-display text-2xl font-bold tracking-wide">ClaritAuto</span>
+    <div className="min-h-dvh bg-card">
+      <header className="flex items-center justify-between px-5 pb-3 pt-[calc(12px+env(safe-area-inset-top))]">
+        <Brand />
+        <Button
+          variant="ghost"
+          onClick={() => {
+            setAuthOpen(false);
+            setVisible(false);
+          }}
+        >
+          <ArrowLeft /> Home
+        </Button>
+      </header>
+      <div className="mx-auto max-w-lg px-6 py-5 sm:py-12">
+        <div>
+          <div className="mb-5 flex size-14 items-center justify-center rounded-2xl bg-secondary text-primary">
+            {mode === "signin" ? <Store /> : mode === "signup" ? <UserRoundPlus /> : <KeyRound />}
           </div>
-          <h2 className="text-3xl font-bold">
+          <h1 className="text-4xl font-bold">
             {mode === "signin"
               ? "Sign in"
               : mode === "signup"
-                ? "Set up your shop"
+                ? invited
+                  ? "Join your shop"
+                  : "Set up your shop"
                 : "Reset password"}
-          </h2>
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {mode === "signup"
-              ? "Creates an empty shop with a starter pipeline, bays, vendors, and inspection template. Invited staff join their shop automatically."
+              ? invited
+                ? "Use the email address on your invitation."
+                : "Start with a repair pipeline, bays and an inspection template."
               : mode === "reset"
                 ? "Enter your email to choose a new password."
                 : next
                   ? "Sign in to continue to your requested page."
-                  : "Welcome back to the floor."}
+                  : "Open your shop’s workspace."}
           </p>
 
-          <form onSubmit={submit} className="mt-6 space-y-4">
+          <form onSubmit={submit} className="mt-6 space-y-4 [&_label]:inline-block [&_label]:mb-2">
             {mode === "signup" && (
               <>
                 <div className="grid grid-cols-2 gap-3">
@@ -255,8 +241,7 @@ function SignIn() {
                       onChange={set("shopName")}
                     />
                     <p className="mt-1 text-xs text-muted-foreground">
-                      Invited staff can enter their shop name; your invitation determines where you
-                      join.
+                      Enter the name your customers know.
                     </p>
                   </div>
                 )}
@@ -266,6 +251,7 @@ function SignIn() {
               <Label htmlFor="email">Email</Label>
               <Input
                 id="email"
+                placeholder="you@shop.com"
                 type="email"
                 required
                 autoComplete="email"
@@ -280,22 +266,34 @@ function SignIn() {
                   {mode === "signin" && (
                     <button
                       type="button"
-                      className="text-xs text-primary hover:underline"
+                      className="min-h-10 text-sm text-primary hover:underline"
                       onClick={() => setMode("reset")}
                     >
                       Forgot password?
                     </button>
                   )}
                 </div>
-                <Input
-                  id="password"
-                  type="password"
-                  required
-                  minLength={8}
-                  autoComplete={mode === "signup" ? "new-password" : "current-password"}
-                  value={form.password}
-                  onChange={set("password")}
-                />
+                <div className="relative">
+                  <Input
+                    id="password"
+                    placeholder={mode === "signup" ? "At least 8 characters" : "Enter password"}
+                    type={visible ? "text" : "password"}
+                    className="pr-12"
+                    required
+                    minLength={8}
+                    autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                    value={form.password}
+                    onChange={set("password")}
+                  />
+                  <button
+                    type="button"
+                    className="absolute right-0 top-0 grid size-12 place-content-center text-muted-foreground"
+                    aria-label={visible ? "Hide password" : "Show password"}
+                    onClick={() => setVisible(!visible)}
+                  >
+                    {visible ? <EyeOff size={20} /> : <Eye size={20} />}
+                  </button>
+                </div>
               </div>
             )}
             <Button type="submit" className="w-full" disabled={busy}>
@@ -338,209 +336,5 @@ function SignIn() {
         </div>
       </div>
     </div>
-  );
-}
-
-function LandingPage({ onStart, onSignIn }: { onStart: () => void; onSignIn: () => void }) {
-  return (
-    <main className="min-h-screen overflow-hidden bg-[#101416] text-[#f3f0e9]">
-      <section className="relative isolate overflow-hidden border-b border-white/10">
-        <div className="absolute inset-0 -z-20 bg-[radial-gradient(circle_at_82%_8%,rgba(240,171,58,0.2),transparent_23%),radial-gradient(circle_at_0%_38%,rgba(47,111,99,0.28),transparent_28%),linear-gradient(125deg,#101416_15%,#19211f_60%,#121719)]" />
-        <div className="absolute inset-0 -z-10 opacity-[0.16] [background-image:linear-gradient(rgba(255,255,255,.12)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.12)_1px,transparent_1px)] [background-size:58px_58px] [mask-image:linear-gradient(to_bottom,black,transparent)]" />
-        <nav className="mx-auto flex max-w-7xl items-center justify-between px-6 py-6 lg:px-8">
-          <a href="/" className="flex items-center gap-3" aria-label="ClaritAuto home">
-            <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#f0ab3a] font-display text-xl font-bold text-[#17201e] shadow-[0_8px_24px_rgba(240,171,58,.2)]">
-              C
-            </span>
-            <span className="font-display text-2xl font-bold tracking-wide">ClaritAuto</span>
-          </a>
-          <div className="flex items-center gap-3">
-            <button
-              onClick={onSignIn}
-              className="rounded-full px-3 py-2 text-sm font-medium text-white/75 transition hover:text-white"
-            >
-              Sign in
-            </button>
-            <button
-              onClick={onStart}
-              className="inline-flex items-center gap-2 rounded-full bg-[#f0ab3a] px-5 py-2.5 text-sm font-bold text-[#17201e] transition hover:-translate-y-0.5 hover:bg-[#ffd080]"
-            >
-              Start your shop <ArrowRight className="h-4 w-4" />
-            </button>
-          </div>
-        </nav>
-
-        <div className="mx-auto grid max-w-7xl gap-14 px-6 pb-20 pt-14 lg:grid-cols-[1.05fr_.95fr] lg:items-center lg:px-8 lg:pb-28 lg:pt-20">
-          <div className="max-w-3xl">
-            <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-[#f0ab3a]/30 bg-[#f0ab3a]/10 px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-[#f7c46a]">
-              <Sparkles className="h-3.5 w-3.5" /> Built for customer confidence
-            </div>
-            <h1 className="font-display text-[clamp(4.2rem,9vw,8.5rem)] font-bold leading-[0.78] tracking-[-0.035em] text-balance">
-              Document every detail.
-              <br />
-              <span className="text-[#f0ab3a]">Share every step.</span>
-            </h1>
-            <p className="mt-9 max-w-xl text-lg leading-8 text-[#c6cac2] sm:text-xl">
-              Give every vehicle a clear story—from check-in to keys back. ClaritAuto turns workshop
-              updates into a customer-ready record of care.
-            </p>
-            <div className="mt-10 flex flex-col gap-4 sm:flex-row sm:items-center">
-              <button
-                onClick={onStart}
-                className="group inline-flex items-center justify-center gap-2 rounded-full bg-[#f0ab3a] px-7 py-4 text-base font-bold text-[#17201e] transition hover:bg-[#ffd080]"
-              >
-                Create your workspace{" "}
-                <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
-              </button>
-              <a
-                href="#how-it-works"
-                className="inline-flex items-center justify-center gap-2 rounded-full border border-white/15 px-7 py-4 text-base font-semibold text-white/90 transition hover:border-white/40 hover:bg-white/5"
-              >
-                See how it works <ChevronRight className="h-4 w-4" />
-              </a>
-            </div>
-            <div className="mt-12 flex flex-wrap gap-x-8 gap-y-3 text-sm text-[#b6bdb4]">
-              <span className="inline-flex items-center gap-2">
-                <Check className="h-4 w-4 text-[#f0ab3a]" /> Digital inspections
-              </span>
-              <span className="inline-flex items-center gap-2">
-                <Check className="h-4 w-4 text-[#f0ab3a]" /> Photo-backed updates
-              </span>
-              <span className="inline-flex items-center gap-2">
-                <Check className="h-4 w-4 text-[#f0ab3a]" /> Customer approvals
-              </span>
-            </div>
-          </div>
-
-          <div className="relative mx-auto w-full max-w-xl lg:max-w-none">
-            <div className="absolute -inset-12 -z-10 rounded-full bg-[#f0ab3a]/10 blur-3xl" />
-            <div className="relative overflow-hidden rounded-[2rem] border border-white/15 bg-[#1b2421] p-3 shadow-[0_32px_100px_rgba(0,0,0,.45)]">
-              <img
-                src={shopFloor}
-                alt="Vehicle in a professional repair workshop"
-                className="h-[29rem] w-full rounded-[1.4rem] object-cover opacity-75"
-              />
-              <div className="absolute inset-3 rounded-[1.4rem] bg-gradient-to-t from-[#13201c] via-[#13201c]/15 to-transparent" />
-              <div className="absolute inset-x-7 top-7 flex items-center justify-between rounded-full border border-white/15 bg-[#16201e]/85 px-4 py-2.5 backdrop-blur">
-                <span className="font-display text-lg font-bold tracking-wide">
-                  TODAY&apos;S BOARD
-                </span>
-                <span className="rounded-full bg-[#f0ab3a] px-2.5 py-1 text-[10px] font-bold tracking-wider text-[#17201e]">
-                  LIVE
-                </span>
-              </div>
-              <div className="absolute inset-x-7 bottom-7 grid gap-3 sm:grid-cols-[1.1fr_.9fr]">
-                <div className="rounded-2xl border border-white/12 bg-[#15201d]/95 p-4 backdrop-blur-md">
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-[#aeb8ad]">
-                        Inspection update
-                      </p>
-                      <p className="mt-1 font-display text-2xl font-bold">Honda City · 2481</p>
-                    </div>
-                    <ClipboardCheck className="h-6 w-6 text-[#f0ab3a]" />
-                  </div>
-                  <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/10">
-                    <div className="h-full w-[74%] rounded-full bg-[#f0ab3a]" />
-                  </div>
-                  <p className="mt-2 text-xs text-[#d1d5ce]">12 of 16 checks documented</p>
-                </div>
-                <div className="rounded-2xl border border-[#f0ab3a]/30 bg-[#f0ab3a] p-4 text-[#17201e]">
-                  <MessageCircleMore className="h-6 w-6" />
-                  <p className="mt-5 font-display text-2xl font-bold leading-5">Update shared</p>
-                  <p className="mt-2 text-xs font-medium leading-4">
-                    Your customer can review photos and approve recommended work.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section id="how-it-works" className="mx-auto max-w-7xl px-6 py-24 lg:px-8">
-        <div className="grid gap-10 lg:grid-cols-[.75fr_1.25fr] lg:items-end">
-          <div>
-            <p className="label-caps text-[#f0ab3a]">A clearer kind of service</p>
-            <h2 className="mt-4 font-display text-5xl font-bold leading-[.88] sm:text-6xl">
-              Less chasing.
-              <br />
-              More certainty.
-            </h2>
-          </div>
-          <p className="max-w-2xl text-lg leading-8 text-[#b6bdb4]">
-            Your workshop already does careful work. ClaritAuto makes that care visible at every
-            handoff, so your team stays aligned and your customers never have to wonder what&apos;s
-            happening to their car.
-          </p>
-        </div>
-        <div className="mt-14 grid gap-px overflow-hidden rounded-3xl border border-white/10 bg-white/10 md:grid-cols-3">
-          {[
-            [
-              "01",
-              "Capture the condition",
-              "Check in vehicles, assign work, and document inspections with photos that speak for themselves.",
-            ],
-            [
-              "02",
-              "Keep the floor moving",
-              "Run every repair order from one live board, with clear ownership, bays, and next actions.",
-            ],
-            [
-              "03",
-              "Bring customers along",
-              "Send concise updates and collect approvals without scattered calls or confusing paper trails.",
-            ],
-          ].map(([number, title, copy]) => (
-            <article key={number} className="group bg-[#151b19] p-8 transition hover:bg-[#1b2521]">
-              <p className="font-mono text-xs text-[#f0ab3a]">{number}</p>
-              <h3 className="mt-14 font-display text-3xl font-bold">{title}</h3>
-              <p className="mt-4 leading-7 text-[#aeb8ad]">{copy}</p>
-              <div className="mt-8 h-px w-10 bg-[#f0ab3a] transition-all group-hover:w-20" />
-            </article>
-          ))}
-        </div>
-      </section>
-
-      <section className="border-y border-white/10 bg-[#e7e4dc] text-[#17201e]">
-        <div className="mx-auto grid max-w-7xl gap-10 px-6 py-16 lg:grid-cols-[1.15fr_.85fr] lg:px-8">
-          <div>
-            <p className="label-caps !text-[#6d746c]">One reliable record</p>
-            <h2 className="mt-4 max-w-2xl font-display text-5xl font-bold leading-[.88] sm:text-6xl">
-              Professional work should feel professional to the customer.
-            </h2>
-          </div>
-          <div className="grid gap-6 sm:grid-cols-2">
-            <div className="border-l-2 border-[#f0ab3a] pl-5">
-              <p className="font-display text-4xl font-bold">One view</p>
-              <p className="mt-2 text-sm leading-6 text-[#56605a]">
-                of each vehicle, its work, and its history.
-              </p>
-            </div>
-            <div className="border-l-2 border-[#f0ab3a] pl-5">
-              <p className="font-display text-4xl font-bold">Every proof</p>
-              <p className="mt-2 text-sm leading-6 text-[#56605a]">
-                kept where your team and customer need it.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <footer className="mx-auto flex max-w-7xl flex-col gap-8 px-6 py-10 text-sm text-[#aeb8ad] sm:flex-row sm:items-center sm:justify-between lg:px-8">
-        <div className="flex items-center gap-3">
-          <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#f0ab3a] font-display font-bold text-[#17201e]">
-            C
-          </span>
-          <span className="font-display text-lg font-bold tracking-wide text-white">
-            ClaritAuto
-          </span>
-        </div>
-        <p>Document every detail. Share every step.</p>
-        <button onClick={onSignIn} className="text-white transition hover:text-[#f0ab3a]">
-          Sign in <span aria-hidden="true">→</span>
-        </button>
-      </footer>
-    </main>
   );
 }

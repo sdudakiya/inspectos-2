@@ -12,7 +12,7 @@ const TabsList = React.forwardRef<
   <TabsPrimitive.List
     ref={ref}
     className={cn(
-      "inline-flex h-9 items-center justify-center rounded-lg bg-muted p-1 text-muted-foreground",
+      "touch-tabs flex w-full overflow-x-auto items-center justify-start border-b bg-background text-muted-foreground",
       className,
     )}
     {...props}
@@ -26,8 +26,20 @@ const TabsTrigger = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <TabsPrimitive.Trigger
     ref={ref}
+    onClick={(event) => {
+      const list = event.currentTarget.closest("[role=tablist]");
+      if (!list) return;
+      const scroller = list.closest("main");
+      if (scroller && list.getBoundingClientRect().top <= scroller.getBoundingClientRect().top + 1)
+        list.parentElement?.scrollIntoView({ block: "start" });
+      const button = event.currentTarget;
+      list.scrollLeft +=
+        button.getBoundingClientRect().left -
+        list.getBoundingClientRect().left -
+        (list.clientWidth - button.offsetWidth) / 2;
+    }}
     className={cn(
-      "inline-flex items-center justify-center whitespace-nowrap rounded-md px-3 py-1 text-sm font-medium ring-offset-background cursor-pointer transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 disabled:cursor-not-allowed data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow",
+      "inline-flex items-center justify-center shrink-0 whitespace-nowrap min-h-12 border-b-2 border-transparent px-3 py-1 text-sm font-medium ring-offset-background cursor-pointer transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 disabled:cursor-not-allowed data-[state=active]:border-primary data-[state=active]:text-primary",
       className,
     )}
     {...props}

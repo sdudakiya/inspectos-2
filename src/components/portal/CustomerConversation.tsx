@@ -178,7 +178,7 @@ export function CustomerConversation({ token, complete }: { token: string; compl
             size="sm"
             disabled={busy || !body.trim()}
             onClick={() => void send()}
-            className="h-9 rounded-xl bg-primary px-4 text-xs font-semibold text-primary-foreground shadow-glow-primary transition-all active:scale-95"
+            className="min-h-12 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-glow-primary transition-all active:scale-95"
           >
             <Send className="mr-1.5 h-3.5 w-3.5" />
             {busy ? "Sending…" : "Send Note"}
@@ -210,7 +210,7 @@ export function ReplacementLink({ token }: { token: string }) {
           Phone number with country code
         </label>
         <input
-          className="h-10 w-full rounded-xl border border-border/60 bg-card/60 px-3 font-mono text-xs text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-primary"
+          className="min-h-12 w-full rounded-xl border border-input bg-card px-3 font-mono text-xs text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-primary"
           type="tel"
           value={phone}
           maxLength={30}
@@ -350,7 +350,7 @@ export function CustomerBillingAndCollection({
                 size="sm"
                 variant="secondary"
                 onClick={() => window.print()}
-                className="h-8 gap-1.5 rounded-xl border border-border/50 text-xs font-semibold"
+                className="min-h-11 gap-1.5 rounded-xl border border-border/50 text-xs font-semibold"
               >
                 <Printer className="h-3.5 w-3.5 text-muted-foreground" />
                 Print / PDF
@@ -436,7 +436,7 @@ export function CustomerBillingAndCollection({
                   Available Handover Windows ({timezone})
                 </label>
                 <select
-                  className="h-10 w-full rounded-xl border border-border/60 bg-card/60 px-3 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-secondary"
+                  className="min-h-12 w-full rounded-xl border border-input bg-card px-3 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-secondary"
                   disabled={busy}
                   value={slot}
                   onChange={(e) => setSlot(e.target.value)}

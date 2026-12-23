@@ -94,13 +94,13 @@ function Settings() {
           ? "shop"
           : "profile";
   return (
-    <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6 pb-20 animate-fade-in">
+    <div className="page max-w-5xl space-y-6 animate-fade-in">
       <div>
         <p className="label-caps text-primary">System Configuration</p>
-        <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+        <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-foreground">
           Shop Settings
         </h1>
-        <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed">
+        <p className="mt-1.5 text-sm text-muted-foreground leading-relaxed">
           Configure workshop identity, pipeline statuses, inspection checklists, stalls, and staff
           access.
         </p>
@@ -108,72 +108,48 @@ function Settings() {
 
       <Tabs key={`${section ?? ""}:${defaultTab}`} defaultValue={defaultTab} className="space-y-6">
         <div className="overflow-x-auto pb-1 scrollbar-none">
-          <TabsList className="h-auto gap-1 rounded-2xl border border-border/60 bg-card/40 p-1.5 w-max min-w-full sm:min-w-0">
-            <TabsTrigger
-              value="profile"
-              className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold"
-            >
+          <TabsList className="settings-nav">
+            <TabsTrigger value="profile" className="h-auto font-semibold">
               <User className="h-3.5 w-3.5" />
               <span>My Profile</span>
             </TabsTrigger>
             {can("settings.shop") && (
-              <TabsTrigger
-                value="shop"
-                className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold"
-              >
+              <TabsTrigger value="shop" className="h-auto font-semibold">
                 <Store className="h-3.5 w-3.5" />
                 <span>Shop Profile</span>
               </TabsTrigger>
             )}
             {can("staff.manage") && (
-              <TabsTrigger
-                value="staff"
-                className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold"
-              >
+              <TabsTrigger value="staff" className="h-auto font-semibold">
                 <Users className="h-3.5 w-3.5" />
                 <span>Staff & Roles</span>
               </TabsTrigger>
             )}
             {can("settings.shop") && (
-              <TabsTrigger
-                value="bays"
-                className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold"
-              >
+              <TabsTrigger value="bays" className="h-auto font-semibold">
                 <Warehouse className="h-3.5 w-3.5" />
                 <span>Bays & Vendors</span>
               </TabsTrigger>
             )}
             {can("settings.pipeline") && (
-              <TabsTrigger
-                value="pipeline"
-                className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold"
-              >
+              <TabsTrigger value="pipeline" className="h-auto font-semibold">
                 <GitBranch className="h-3.5 w-3.5" />
                 <span>Pipeline</span>
               </TabsTrigger>
             )}
             {can("settings.shop") && (
-              <TabsTrigger
-                value="dvi"
-                className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold"
-              >
+              <TabsTrigger value="dvi" className="h-auto font-semibold">
                 <ClipboardCheck className="h-3.5 w-3.5" />
                 <span>DVI Templates</span>
               </TabsTrigger>
             )}
             {can("roles.manage") && (
-              <TabsTrigger
-                value="access"
-                className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold"
-              >
+              <TabsTrigger value="access" className="h-auto font-semibold">
                 <ShieldCheck className="h-3.5 w-3.5" />
                 <span>Access Management</span>
               </TabsTrigger>
             )}
-            <TabsTrigger
-              value="appearance"
-              className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold"
-            >
+            <TabsTrigger value="appearance" className="h-auto font-semibold">
               <Palette className="h-3.5 w-3.5" />
               <span>Appearance</span>
             </TabsTrigger>
@@ -288,7 +264,7 @@ function ProfileTab() {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-2xl border border-border/60 glass p-5 shadow-glass space-y-4">
+      <div className="ticket space-y-4">
         <div>
           <h2 className="font-display text-lg font-bold text-foreground">My Profile</h2>
           <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
@@ -368,7 +344,7 @@ function AppearanceTab() {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-2xl border border-border/60 glass p-5 shadow-glass space-y-4">
+      <div className="ticket space-y-4">
         <div>
           <h2 className="font-display text-lg font-bold text-foreground">
             Workshop Themes & Display

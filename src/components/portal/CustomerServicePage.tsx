@@ -151,7 +151,7 @@ function InspectionReview({
             {data.shop.phone && (
               <a
                 href={`tel:${data.shop.phone}`}
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border/50 bg-secondary/15 px-3.5 text-xs font-semibold text-secondary transition-colors hover:bg-secondary/25"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border/50 bg-secondary/15 px-3.5 text-xs font-semibold text-secondary transition-colors hover:bg-secondary/25"
               >
                 <Phone className="h-3.5 w-3.5" />
                 Call shop
@@ -160,7 +160,7 @@ function InspectionReview({
             <Button
               variant="secondary"
               size="sm"
-              className="h-9 rounded-xl border border-border/50 text-xs font-semibold"
+              className="min-h-11 rounded-xl border border-input text-sm font-semibold"
               onClick={() => {
                 try {
                   printServiceReport(data);

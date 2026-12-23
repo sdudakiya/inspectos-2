@@ -143,14 +143,12 @@ function Work() {
   );
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6 pb-20 animate-fade-in">
+    <div className="page max-w-5xl space-y-6 animate-fade-in">
       {/* ── Page Header ── */}
       <div>
         <p className="label-caps text-primary">Floor Dispatch & Coordination</p>
-        <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-          Work Queues
-        </h1>
-        <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed">
+        <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-foreground">Work Queues</h1>
+        <p className="mt-1.5 text-sm text-muted-foreground leading-relaxed">
           Actionable task streams for technicians, service advisors, and parts specialists.
         </p>
       </div>
@@ -167,7 +165,7 @@ function Work() {
                 onClick={() => setQueue(q.id)}
                 aria-pressed={active}
                 className={cn(
-                  "flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all shrink-0 active:scale-95",
+                  "flex min-h-11 items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition-all shrink-0 active:scale-95",
                   active
                     ? "bg-primary text-primary-foreground shadow-glow-primary/30"
                     : "text-muted-foreground hover:bg-card/70 hover:text-foreground",
@@ -230,7 +228,7 @@ function Work() {
               return (
                 <article
                   key={o.id}
-                  className="group flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5 rounded-2xl border border-border/50 glass p-4 shadow-glass transition-all hover:border-primary/40"
+                  className="group flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5 ticket transition-all hover:border-primary/40"
                 >
                   <div className="space-y-1.5 flex-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
@@ -240,11 +238,7 @@ function Work() {
                       <span className="font-semibold text-sm text-foreground">
                         {customerLabel(o)}
                       </span>
-                      {o.license_plate && (
-                        <span className="rounded bg-muted/80 px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
-                          {o.license_plate}
-                        </span>
-                      )}
+                      {o.license_plate && <span className="plate">{o.license_plate}</span>}
                     </div>
 
                     <p className="text-xs text-muted-foreground font-medium">{vehicleLabel(o)}</p>

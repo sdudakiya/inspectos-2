@@ -27,9 +27,9 @@ export const THEMES: ThemeOption[] = [
     name: "Daylight Workshop",
     tagline: "High-contrast clean light theme for bright shops & sunlight",
     mode: "light",
-    primaryColor: "oklch(0.68 0.18 50)",
-    bgColor: "oklch(0.985 0.003 260)",
-    accentColor: "oklch(0.58 0.14 200)",
+    primaryColor: "#1949da",
+    bgColor: "#f3f6fc",
+    accentColor: "#163fae",
   },
   {
     id: "midnight-navy",
