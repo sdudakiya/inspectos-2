@@ -1,0 +1,55 @@
+import { expect, it } from "vitest";
+import { advance, newVisit, summary, type Visit } from "@/components/demo/visit";
+
+function inspect() {
+  const v = advance(advance(newVisit()));
+  v.lines.forEach((l, i) => (l.status = i === 2 ? "good" : "service"));
+  return advance(advance(v));
+}
+function run(v: Visit, change: Partial<Visit> = {}) {
+  return advance({ ...v, ...change });
+}
+it("respects persona and step prerequisites", () => {
+  const v = newVisit();
+  expect(run(v, { role: "driver" }).stage).toBe("intake");
+  expect(run(v, { plate: " " }).stage).toBe("intake");
+  const t = advance(advance(v));
+  expect(advance(t)).toBe(t);
+  const c = inspect();
+  expect(advance(c)).toBe(c);
+});
+it("skips work without approvals and still requires handover", () => {
+  const v = inspect();
+  v.lines.forEach((l) => (l.decision = "no"));
+  const bill = advance(v);
+  expect(bill.stage).toBe("bill");
+  expect(summary(bill).total).toBe(0);
+  const collection = advance(bill);
+  expect(advance(collection)).toBe(collection);
+  const keys = run(collection, { pickup: "4:30 PM" });
+  expect(advance(keys)).toBe(keys);
+  const pickup = run(keys, { keys: true });
+  expect(advance(pickup)).toBe(pickup);
+  expect(run(pickup, { collected: true }).stage).toBe("done");
+});
+it("retains the approved amount through QC failure, rework and pickup", () => {
+  const c = inspect();
+  c.lines[0]!.decision = "yes";
+  c.lines[1]!.decision = "no";
+  const stock = advance(c);
+  expect(advance(stock)).toBe(stock);
+  stock.lines[0]!.issued = true;
+  const repair = advance(stock);
+  repair.lines[0]!.finished = true;
+  const qc = advance(repair);
+  expect(advance(qc)).toBe(qc);
+  const rework = advance({ ...qc, rework: "Repeat check" }, true);
+  expect(rework.stage).toBe("repair");
+  expect(advance(rework)).toBe(rework);
+  rework.lines[0]!.finished = true;
+  const bill = run(advance(rework), { roadTest: true, repairCheck: true });
+  expect(bill.stage).toBe("bill");
+  expect(summary(bill).total).toBe(240);
+  const keys = run(advance(bill), { pickup: "4:30 PM" });
+  expect(run(run(keys, { keys: true }), { collected: true }).stage).toBe("done");
+});

@@ -243,6 +243,14 @@ export function LandingPage({ onStart, onSignIn }: { onStart: () => void; onSign
         </a>
       </section>
       <RepairTour />
+      <div className="px-6 pb-12 text-center">
+        <Link
+          className="action-button inline-flex items-center gap-3 rounded-2xl px-6 py-4"
+          to="/demo"
+        >
+          Try the workshop demo <ArrowRight size={18} />
+        </Link>
+      </div>
     </main>
   );
 }
