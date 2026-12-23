@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, ArrowUpRight, CarFront, Check, ChevronDown, Layers, Plus } from "lucide-react";
-import assembled from "@/assets/fastback.jpg";
-import exploded from "@/assets/fastback-exploded.jpg";
+import { ArrowRight, ArrowUpRight, CarFront, Check, ChevronDown, Plus } from "lucide-react";
+import { Vehicle } from "./Vehicle";
+import { useExplosion } from "./useExplosion";
 import { Brand } from "@/components/Brand";
 import { Button } from "@/components/ui/button";
 import {
@@ -102,7 +102,7 @@ function PartMarker({
 }
 
 export function LandingPage({ onStart, onSignIn }: { onStart: () => void; onSignIn: () => void }) {
-  const [expanded, setExpanded] = useState(true);
+  const { track, hero, progress, seek } = useExplosion();
   const [selected, setSelected] = useState<Finding[]>([]);
   const total = selected.reduce((sum, finding) => sum + finding.price, 0);
   function toggle(finding: Finding) {
@@ -115,82 +115,85 @@ export function LandingPage({ onStart, onSignIn }: { onStart: () => void; onSign
 
   return (
     <main className="landing bg-card">
-      <section className="landing-hero" id="overview" aria-labelledby="intro">
-        <nav className="flex items-center justify-between">
-          <Brand />
-          <Button
-            variant="outline"
-            size="sm"
-            className="rounded-full bg-white px-4 shadow-none"
-            onClick={onSignIn}
-          >
-            Sign in <ArrowUpRight />
-          </Button>
-        </nav>
-        <div className="hero-layout">
-          <div className="hero-copy">
-            <h1 id="intro">
-              Every repair,
-              <br />
-              <span className="text-primary">in plain view.</span>
-            </h1>
-            <p>Share inspection photos and get repairs approved from any phone.</p>
-          </div>
-          <figure className="explorer">
-            <div className="explorer-scene">
-              <img
-                alt="Assembled blue coupe"
-                aria-hidden={expanded}
-                width="1448"
-                height="1086"
-                src={assembled}
-                fetchPriority="low"
-              />
-              <img
-                alt="Exploded view of a blue coupe with its engine, door, chassis and wheels separated"
-                aria-hidden={!expanded}
-                width="1448"
-                height="1086"
-                src={exploded}
-                fetchPriority="high"
-              />
-              {expanded &&
-                findings.map((finding) => (
-                  <PartMarker
-                    key={finding.part}
-                    finding={finding}
-                    selected={selected.includes(finding)}
-                    toggle={() => toggle(finding)}
-                  />
-                ))}
-            </div>
-            <div role="group" aria-label="Vehicle view" className="view-switch">
-              <button aria-pressed={expanded} onClick={() => setExpanded(true)}>
-                <Layers /> Exploded
-              </button>
-              <button aria-pressed={!expanded} onClick={() => setExpanded(false)}>
-                <CarFront /> Assembled
-              </button>
-            </div>
-          </figure>
-          <div className="hero-actions">
-            <Button size="lg" className="w-full gap-3 rounded-full" onClick={onStart}>
-              Set up your shop <ArrowRight />
-            </Button>
-            <Link
-              to="/customer"
-              className="inline-flex min-h-12 items-center gap-2 text-sm font-semibold"
+      <div className="explosion-track" id="overview" ref={track}>
+        <section ref={hero} className="landing-hero" aria-labelledby="intro">
+          <nav className="flex items-center justify-between">
+            <Brand />
+            <Button
+              variant="outline"
+              size="sm"
+              className="rounded-full bg-white px-4 shadow-none"
+              onClick={onSignIn}
             >
-              <CarFront size={18} />
-              View my service history
-            </Link>
+              Sign in <ArrowUpRight />
+            </Button>
+          </nav>
+          <div className="hero-layout">
+            <div className="hero-copy">
+              <h1 id="intro">
+                Every repair,
+                <br />
+                <span className="text-primary">in plain view.</span>
+              </h1>
+              <p>Share inspection photos and get repairs approved from any phone.</p>
+            </div>
+            <figure className="explorer">
+              <div className="explorer-scene">
+                <Vehicle progress={progress} />
+                {progress === 1 &&
+                  findings.map((finding) => (
+                    <PartMarker
+                      key={finding.part}
+                      finding={finding}
+                      selected={selected.includes(finding)}
+                      toggle={() => toggle(finding)}
+                    />
+                  ))}
+              </div>
+              <div role="group" aria-label="Vehicle view" className="view-switch">
+                <button aria-pressed={progress === 0} onClick={() => seek(0, true)}>
+                  Assembled
+                </button>
+                <input
+                  aria-label="Vehicle separation"
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={Math.round(progress * 100)}
+                  onChange={(event) => seek(event.target.valueAsNumber / 100)}
+                />
+                <button aria-pressed={progress === 1} onClick={() => seek(1, true)}>
+                  Exploded
+                </button>
+              </div>
+            </figure>
+            <div className="hero-actions">
+              <Button size="lg" className="w-full gap-3 rounded-full" onClick={onStart}>
+                Set up your shop <ArrowRight />
+              </Button>
+              <Link
+                to="/customer"
+                className="inline-flex min-h-12 items-center gap-2 text-sm font-semibold"
+              >
+                <CarFront size={18} />
+                View my service history
+              </Link>
+            </div>
           </div>
-        </div>
-        <a href="#how-it-works" className="estimate-link">
-          {selected.length ? `Sample estimate · $${total}` : "Try a sample estimate"}{" "}
-          <ChevronDown size={16} />
-        </a>
-      </section>
+          {progress === 0 ? (
+            <button className="estimate-link scroll-hint" onClick={() => seek(1, true)}>
+              <span className="motion-reduce:hidden">Scroll to explore</span>
+              <span className="hidden motion-reduce:inline">Explore parts</span>{" "}
+              <ChevronDown size={16} />
+            </button>
+          ) : (
+            <a href="#how-it-works" className="estimate-link">
+              {selected.length ? `Sample estimate · $${total}` : "Try a sample estimate"}{" "}
+              <ChevronDown size={16} />
+            </a>
+          )}
+        </section>
+      </div>
       <section id="how-it-works" className="estimate-demo" aria-labelledby="estimate-title">
         <div>
           <p className="label-caps text-primary">Sample estimate</p>

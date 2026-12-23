@@ -1,4 +1,17 @@
+.explosion-track::after {
+  content: "";
+  display: block;
+  height: 120svh;
+}
+@media (prefers-reduced-motion: reduce) {
+  .explosion-track::after {
+    display: none;
+  }
+}
 .landing-hero {
+  position: sticky;
+  top: 0;
+
   --inset: clamp(20px, 5.6vw, 48px);
   isolation: isolate;
   min-height: 100svh;
@@ -48,22 +61,13 @@
   background-size: 16px 16px;
   mask-image: radial-gradient(ellipse, #0009 38%, transparent 78%);
 }
-.explorer-scene img {
-  position: absolute;
-  inset: 0;
+.vehicle {
   width: 100%;
   height: 100%;
+  display: block;
   mix-blend-mode: multiply;
   filter: brightness(1.015);
-  transition: opacity 0.35s;
   user-select: none;
-}
-.explorer-scene img:first-child {
-  padding: 3%;
-  object-fit: contain;
-}
-.explorer-scene img[aria-hidden="true"] {
-  opacity: 0;
 }
 .part-marker {
   position: absolute;
@@ -109,7 +113,7 @@
   align-items: center;
   justify-content: center;
   gap: 7px;
-  padding-inline: clamp(12px, 4vw, 20px);
+  padding-inline: 12px;
   min-height: 44px;
   border-radius: 40px;
   font-size: 0.84375rem;
@@ -119,8 +123,13 @@
     background-color 0.2s,
     color 0.2s;
 }
-.view-switch svg {
-  width: 17px;
+.view-switch input {
+  width: clamp(70px, 24vw, 152px);
+  height: 44px;
+  margin: 0 5px;
+  cursor: ew-resize;
+  accent-color: var(--primary);
+  touch-action: pan-y;
 }
 .view-switch [aria-pressed="true"] {
   background: white;
