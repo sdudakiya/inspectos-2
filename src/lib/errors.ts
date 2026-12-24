@@ -6,6 +6,13 @@ export interface AppErrorInfo {
 }
 
 const FRIENDLY: Record<string, string> = {
+  QC_RECHECK_REQUIRED: "A quality analyst must record a fresh pass in Work & QC after rework.",
+  REWORK_REQUIRED: "Return the affected task for rework and complete it before passing QC.",
+  ALREADY_COLLECTED: "This vehicle has already been collected.",
+  ARRIVAL_REQUIRED: "Mark the customer as arrived before recording handover.",
+  ORDER_NOT_READY: "Finish the repair and quality checks before handover.",
+  PICKUP_EXISTS: "A pickup already exists. Reschedule the existing appointment.",
+  MODULE_DISABLED: "New activity is disabled for this feature.",
   WORK_NOT_AUTHORIZED:
     "Customer approval and advisor acknowledgment are required before repair work.",
   WORK_INCOMPLETE: "Complete all approved repair tasks before quality control.",
@@ -20,6 +27,8 @@ const FRIENDLY: Record<string, string> = {
   ORDER_ARCHIVED: "This order is archived.",
   REOPEN_NOT_ALLOWED: "Only an owner can reopen a completed order.",
   BAY_OCCUPIED: "That bay is already occupied.",
+  ADVISOR_REQUIRED: "Choose an active service advisor with inspection access.",
+  ORDER_CLOSED: "Reopen this order before recording more work.",
   TECHNICIAN_REQUIRED: "Assign a technician before starting work.",
   DVI_NOT_SENT: "Send the inspection to the customer before moving on.",
   FORBIDDEN: "You don't have permission to do that.",

@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth-context";
-import { operationsQuery, cents, isMoneyAmount, type Row } from "@/lib/operations";
+import { useRuntime } from "@/lib/admin";
+import { localInput, operationsQuery, cents, isMoneyAmount, type Row } from "@/lib/operations";
 import { vendorsQuery, type BoardOrder } from "@/lib/shop-data";
 import { ActionButton, Field, Panel, inputClass } from "./ActionForm";
 export function PartsPanel({ order }: { order: BoardOrder }) {
   const { me, can } = useAuth();
+  const enabled = useRuntime().data?.features?.parts !== false;
   const parts = useQuery(operationsQuery("part_requests", me?.shop?.id, order.id!));
   const vendors = useQuery(vendorsQuery);
   const [title, setTitle] = useState("");
@@ -39,7 +41,8 @@ export function PartsPanel({ order }: { order: BoardOrder }) {
           editable={!order.is_archived && can("parts.manage")}
         />
       ))}
-      {!order.is_archived && can("ro.transition") && (
+      {!enabled && <p>New parts requests are disabled for this workshop.</p>}
+      {enabled && !order.is_archived && can("ro.transition") && (
         <div className="grid gap-3 border-t pt-4 sm:grid-cols-3">
           <h3 className="col-span-full font-semibold">New request</h3>
           <Field label="Part description">
@@ -96,7 +99,8 @@ function Part({
   editable: boolean;
 }) {
   const [vendorId, setVendor] = useState(part.vendor_id ?? "");
-  const [eta, setEta] = useState("");
+  const [editedEta, setEta] = useState<string>();
+  const eta = editedEta ?? (part.eta ? localInput(new Date(part.eta)) : "");
   const [cost, setCost] = useState(
     part.unit_cost_cents == null ? "" : String(part.unit_cost_cents / 100),
   );
@@ -174,7 +178,9 @@ function Part({
                   id: part.id,
                   state,
                   vendorId,
-                  eta: eta ? new Date(eta).toISOString() : null,
+                  ...(editedEta === undefined
+                    ? {}
+                    : { eta: eta ? new Date(eta).toISOString() : null }),
                   unitCostCents: validCost && cost ? cents(cost) : null,
                   note,
                 }}

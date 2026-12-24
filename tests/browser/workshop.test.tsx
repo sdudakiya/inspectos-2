@@ -40,7 +40,7 @@ async function open(flow: string) {
   qc.setQueryData(["statuses"], statuses);
   qc.setQueryData(["dvi-templates"], templates);
   qc.setQueryData(["operations", "invoices", shop, id], invoices);
-  qc.setQueryData(["operations", "payment_records", shop, undefined], []);
+  qc.setQueryData(["operations", "payment_records", shop, id], []);
   qc.setQueryData(["service-totals", id, "USD"], { entryCurrency: "USD" });
   const key = ["dvi", id, "latest"];
   qc.setQueryData(key, dvi ? { dvi, items, template: null } : null);
@@ -66,8 +66,12 @@ async function open(flow: string) {
   api.rpc.mockImplementation(async (name, args) => {
     if (name === "operations_action" && args.p_action === "invoice_void") {
       await run("void", { id: args.p_order, invoice: args.p_data.invoiceId });
-    } else if (name === "save_dvi_item") {
-      const result = await run("add", { dvi: args.p_dvi, title: args.p_title });
+    } else if (name === "create_dvi_finding") {
+      const result = await run("add", {
+        dvi: args.p_dvi,
+        title: args.p_title,
+        request: args.p_request_id,
+      });
       qc.setQueryData(key, { dvi: result.dvi, items: result.items, template: null });
     } else if (name === "dvi_start") {
       const result = await run("start", { template: args.p_template ?? "" });

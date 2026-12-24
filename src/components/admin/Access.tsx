@@ -78,7 +78,7 @@ export function Access({
       {!q.data ? (
         <Status error={q.error ?? shops.error} />
       ) : (
-        <div className="scroll">
+        <div className="scroll" tabIndex={0} role="region" aria-label="Permission matrix">
           <table>
             <thead>
               <tr>
@@ -269,7 +269,7 @@ function Editor({ snapshot: s, page }: { snapshot: Policy; page: string }) {
             Changes apply across all shops after publishing. Delegation allows authorized shop
             administrators to set exceptions.
           </p>
-          <div className="scroll">
+          <div className="scroll" tabIndex={0} role="region" aria-label="Permission matrix">
             <table>
               <thead>
                 <tr>

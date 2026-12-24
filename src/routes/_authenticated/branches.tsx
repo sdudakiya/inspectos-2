@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
+import { useRuntime } from "@/lib/admin";
 import { useAuth } from "@/lib/auth-context";
 import { branchesQuery } from "@/lib/operations";
 import { supabase } from "@/integrations/supabase/client";
@@ -17,6 +18,7 @@ export const Route = createFileRoute("/_authenticated/branches")({
 
 function Branches() {
   const { me, can } = useAuth();
+  const features = useRuntime().data?.features;
   const qc = useQueryClient();
   const branches = useQuery(branchesQuery);
   const [name, setName] = useState("");
@@ -133,31 +135,33 @@ function Branches() {
       </Panel>
 
       {/* ── Create New Branch Panel ── */}
-      <Panel
-        title="Establish New Branch"
-        description="Add a new physical location under your multi-shop organization. It inherits your organization settings with dedicated work queues."
-      >
-        <div className="space-y-3">
-          <Field label="Branch Location Name">
-            <input
-              className={inputClass}
-              placeholder="e.g. Westside Service Center"
-              value={name}
-              maxLength={100}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </Field>
+      {features?.branches !== false && (
+        <Panel
+          title="Establish New Branch"
+          description="Add a new physical location under your multi-shop organization. It inherits your organization settings with dedicated work queues."
+        >
+          <div className="space-y-3">
+            <Field label="Branch Location Name">
+              <input
+                className={inputClass}
+                placeholder="e.g. Westside Service Center"
+                value={name}
+                maxLength={100}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </Field>
 
-          <Button
-            className="h-10 rounded-xl bg-primary px-4 text-xs font-semibold text-primary-foreground shadow-glow-primary transition-all active:scale-95"
-            disabled={busy || name.trim().length < 2}
-            onClick={() => void select()}
-          >
-            <Plus className="mr-1.5 h-3.5 w-3.5" />
-            {busy ? "Provisioning Location…" : "Create Location & Switch"}
-          </Button>
-        </div>
-      </Panel>
+            <Button
+              className="h-10 rounded-xl bg-primary px-4 text-xs font-semibold text-primary-foreground shadow-glow-primary transition-all active:scale-95"
+              disabled={busy || name.trim().length < 2}
+              onClick={() => void select()}
+            >
+              <Plus className="mr-1.5 h-3.5 w-3.5" />
+              {busy ? "Provisioning Location…" : "Create Location & Switch"}
+            </Button>
+          </div>
+        </Panel>
+      )}
     </div>
   );
 }

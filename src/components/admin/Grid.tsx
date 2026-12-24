@@ -27,7 +27,7 @@ export function Grid({
     <p className="muted">No matching records.</p>
   ) : (
     <>
-      <div className="scroll">
+      <div className="scroll" tabIndex={0} role="region" aria-label="Records">
         <table>
           <thead>
             <tr>

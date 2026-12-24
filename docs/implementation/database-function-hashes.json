@@ -7,7 +7,7 @@
   {
     "function": "admin_change",
     "arguments": "action_name text, payload jsonb",
-    "sha256": "d6a5043aa55f8b0722598fdf6320acd01296f2785925a83d615c0a2ab872f89a"
+    "sha256": "1d6b777569fbe5f3d14c4f4df74b4267bce6241bd3337489187091b88740163a"
   },
   {
     "function": "admin_read",
@@ -58,6 +58,11 @@
     "function": "correct_order_identity",
     "arguments": "p_order uuid, p_customer uuid, p_vehicle uuid, p_reason text, p_expected_version integer",
     "sha256": "6bc9c5face55df5b9c5b134c7b0713eebbcffd1221edec8cb991e2af4d4e4b31"
+  },
+  {
+    "function": "create_dvi_finding",
+    "arguments": "p_dvi uuid, p_category text, p_title text, p_condition text, p_notes text, p_cost numeric, p_request_id uuid",
+    "sha256": "625ba429caa728a3dab1174b890d230f9b23eaeef8f6a7dae8572a4262e063c3"
   },
   {
     "function": "create_service_link",
@@ -177,7 +182,7 @@
   {
     "function": "operations_action",
     "arguments": "p_action text, p_order uuid, p_data jsonb",
-    "sha256": "68f2149788faf36c8aa735d3fa163424ceec68ecaebd38c03af7522b3f8556ae"
+    "sha256": "039e9f0fa037993dfe94621ef1d384eee99e6f26a024d0d95b49a1e760a9c7d1"
   },
   {
     "function": "operations_report",
@@ -202,7 +207,7 @@
   {
     "function": "portal_collection",
     "arguments": "p_token text, p_start timestamp with time zone",
-    "sha256": "29cee087423577d7e47b99bec80a6b2ee1bd989285cec28c05e448885fc64941"
+    "sha256": "19bb134e1610c0aaac646c6da529140b94ce9884c480d14c1b49a668a7981598"
   },
   {
     "function": "portal_conversation",
@@ -263,6 +268,11 @@
     "function": "register_service_document",
     "arguments": "p_id uuid, p_shop uuid, p_order uuid, p_author uuid, p_title text, p_purpose text, p_key text, p_type text, p_size integer, p_hash text",
     "sha256": "7a9cd3eee8a86da6bfd8ec6a039dcb8aceef869551b7327c77ba34cbf77b03b3"
+  },
+  {
+    "function": "repair_context",
+    "arguments": "p_order uuid",
+    "sha256": "50d8535480a6808e84ddd48c49cec7682291d9e5b10f69521cbd61456c30c82b"
   },
   {
     "function": "request_replacement_link",
@@ -340,6 +350,11 @@
     "sha256": "c8e70d72d408dcd500ba683f780c9ec972e6d15084a6a3524184d812a8910f19"
   },
   {
+    "function": "stock_balances",
+    "arguments": "p_page integer",
+    "sha256": "5f6c77ce68a9d2978519daad108cd1398d8b348db6853a0280e7929f29d1cd7a"
+  },
+  {
     "function": "sync_approved_work",
     "arguments": "",
     "sha256": "8c8c518142da4fb7533f0ae6767739751ecb50ecb8b239bfed7d0e608ddddcd7"
@@ -358,6 +373,11 @@
     "function": "update_profile_name",
     "arguments": "p_first_name text, p_last_name text",
     "sha256": "e60997daaa998d15c4f76dc501d491b66ae04718b4afebac8f6c3b8416acd996"
+  },
+  {
+    "function": "work_queue_page",
+    "arguments": "p_queue text, p_page integer",
+    "sha256": "ee96ad8af99d87c2b0f3fb7b4c35b4fc24070e45ea1d1581556fe17d9db53cab"
   },
   {
     "function": "workspace_role",

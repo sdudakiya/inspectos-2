@@ -1,3 +1,6 @@
+import { supabase } from "@/integrations/supabase/client";
+import { useRuntime } from "@/lib/admin";
+import { useNow, formatDuration } from "@/lib/time";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth-context";
@@ -19,7 +22,25 @@ export function RepairWorkPanel({
 }) {
   const { me, can } = useAuth();
   const tasks = useQuery(operationsQuery("work_tasks", me?.shop?.id, order.id!));
-  const inspections = useQuery(operationsQuery("dvi_inspections", me?.shop?.id, order.id!));
+  const features = useRuntime().data?.features;
+  const now = useNow();
+  const inspections = useQuery({
+    queryKey: ["operations", "repair-context", order.id, order.row_version],
+    enabled: !!order.id,
+    refetchInterval: 30000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("repair_context", { p_order: order.id! });
+      if (error) throw error;
+      return data as unknown as {
+        failure?: string;
+        failedAt?: string;
+        approved: string[];
+        sent?: string;
+        authorized?: string;
+        acknowledged?: string;
+      };
+    },
+  });
   const labor = useQuery(operationsQuery("labor_entries", me?.shop?.id, order.id!));
   const [laborNote, setLaborNote] = useState("");
   const [note, setNote] = useState("");
@@ -29,20 +50,28 @@ export function RepairWorkPanel({
   const closed = completed || !!order.is_archived;
   const editable =
     !closed &&
-    can("dvi.edit") &&
+    can("repair.perform") &&
     (can("ro.assign_bay") || order.assigned_technician_id === me?.userId);
   const running = labor.data?.find((entry) => entry.user_id === me?.userId && !entry.stopped_at);
-  const inspection = inspections.data?.reduce<
-    NonNullable<typeof inspections.data>[number] | undefined
-  >(
-    (latest, candidate) => (!latest || candidate.version > latest.version ? candidate : latest),
-    undefined,
-  );
-  const canStart =
-    !tasks.isPending &&
-    !inspections.isPending &&
-    !!inspection?.advisor_acknowledged_at &&
-    !!tasks.data?.some((task) => task.state !== "superseded");
+  const inspection = inspections.data;
+  const approved = new Set(inspection?.approved ?? []);
+  const current =
+    tasks.data?.filter(
+      (t) => t.state !== "superseded" && !!t.dvi_item_id && approved.has(t.dvi_item_id),
+    ) ?? [];
+  const earlier = tasks.data?.filter((t) => !current.includes(t)) ?? [];
+  const canStart = !!inspection?.authorized && !!inspection.acknowledged && !!current.length;
+  const waitingOnRepairs =
+    current.some((task) => task.state !== "done") || labor.data?.some((entry) => !entry.stopped_at);
+  const needsRework =
+    order.qc_status === "failed" &&
+    !!current.length &&
+    !current.some(
+      (t) =>
+        t.completed_at &&
+        inspection?.failedAt &&
+        Date.parse(t.completed_at) > Date.parse(inspection.failedAt),
+    );
   if (tasks.isError || labor.isError || inspections.isError)
     return (
       <p role="alert">
@@ -61,20 +90,49 @@ export function RepairWorkPanel({
     );
   return (
     <div className="space-y-6">
+      {order.qc_status === "failed" && (
+        <section
+          className="rounded-2xl border border-destructive/40 bg-destructive/5 p-4"
+          role="alert"
+        >
+          <h3 className="font-semibold">Quality check failed</h3>
+          <p className="mt-1 text-sm">
+            {inspection?.failure || "Review the failed check with the quality analyst."}
+          </p>
+          {inspection?.failedAt && (
+            <time className="text-xs">{new Date(inspection.failedAt).toLocaleString()}</time>
+          )}
+          <p className="mt-2 text-sm">
+            {needsRework
+              ? "The assigned technician must return the affected repair for rework, then complete it."
+              : "A fresh quality check is required before handover."}
+          </p>
+        </section>
+      )}
       <Panel
         title="Approved repair work"
         description="Only customer-approved recommendations create work items. A revised estimate requires fresh customer decisions and advisor acknowledgment."
       >
-        {tasks.isPending ? (
+        {tasks.isPending || inspections.isPending ? (
           <p>Loading work…</p>
-        ) : !tasks.data?.length ? (
+        ) : !current.length ? (
           <p className="text-sm text-muted-foreground">
             No approved repair tasks yet. Review the estimate decisions in Inspection.
           </p>
         ) : (
-          tasks.data.map((task) => (
-            <Task key={task.id} task={task} orderId={order.id!} editable={editable} />
+          current.map((task) => (
+            <Task key={task.id} task={task} orderId={order.id!} editable={editable && canStart} />
           ))
+        )}
+        {!!earlier.length && (
+          <details>
+            <summary className="cursor-pointer py-3 text-sm font-semibold">
+              Earlier estimates · {earlier.length} repairs
+            </summary>
+            {earlier.map((task) => (
+              <Task key={task.id} task={task} orderId={order.id!} editable={false} />
+            ))}
+          </details>
         )}
         {closed && (
           <p role="status" className="text-sm text-muted-foreground">
@@ -84,18 +142,18 @@ export function RepairWorkPanel({
             Quality control: {order.qc_status}.
           </p>
         )}
-        {!closed && !editable && !running && can("dvi.edit") && (
+        {!closed && !editable && !running && can("repair.perform") && (
           <p className="text-sm text-muted-foreground">
             Ask an advisor to assign this vehicle to you before recording work.
           </p>
         )}
       </Panel>
-      {can("dvi.edit") && (
+      {(can("repair.perform") || running) && (
         <Panel
           title="Labor clock"
           description="Record actual repair time. Stop the clock before QC or switching branches."
         >
-          {(editable || running) && (
+          {((editable && features?.labor !== false) || running) && (
             <div className="flex flex-wrap items-center gap-3">
               <ActionButton
                 primary
@@ -108,12 +166,13 @@ export function RepairWorkPanel({
               </ActionButton>
               {running && (
                 <span className="text-sm">
-                  Running since {new Date(running.started_at).toLocaleTimeString()}
+                  {formatDuration((now - Date.parse(running.started_at)) / 1000)} · Running since{" "}
+                  {new Date(running.started_at).toLocaleTimeString()}
                 </span>
               )}
             </div>
           )}
-          {(editable || running) && (
+          {((editable && features?.labor !== false) || running) && (
             <Field label="Labor note / pause reason">
               <input
                 className={inputClass}
@@ -136,11 +195,11 @@ export function RepairWorkPanel({
       )}
       {editable && !canStart && !running && !inspections.isPending && !tasks.isPending && (
         <p className="text-sm text-muted-foreground">
-          {!inspection?.sent_at
-            ? "Finish the inspection and ask the advisor to publish the estimate before starting labor."
-            : !inspection.customer_authorized_at
+          {!inspection?.sent
+            ? "Waiting for the service advisor to inspect the vehicle and publish the estimate."
+            : !inspection.authorized
               ? "Waiting for the customer to respond to the estimate."
-              : !inspection.advisor_acknowledged_at
+              : !inspection.acknowledged
                 ? "Ask the service advisor to acknowledge the customer decisions before starting labor."
                 : "The current estimate has no approved repair work."}
         </p>
@@ -175,9 +234,9 @@ export function RepairWorkPanel({
             />{" "}
             Road test / operational checks completed
           </label>
-          {order.qc_status === "failed" && (
-            <p role="status" className="rounded-md border border-warning/40 p-3 text-sm">
-              QC failed. Use Return for rework on the affected completed task above, then repeat QC.
+          {waitingOnRepairs && (
+            <p className="text-sm text-warning">
+              Finish approved repairs and stop all running labor clocks before passing QC.
             </p>
           )}
           <Field label="Outcome">
@@ -201,8 +260,28 @@ export function RepairWorkPanel({
           <ActionButton
             action="qc"
             orderId={order.id}
-            data={{ roadTest, repairCheck, passed, note }}
-            disabled={!roadTest || !repairCheck || note.trim().length < 3}
+            data={{
+              roadTest,
+              repairCheck,
+              passed,
+              note,
+              expectedVersion: order.row_version ?? undefined,
+            }}
+            onDone={() => {
+              setRoadTest(false);
+              setRepairCheck(false);
+              setPassed(true);
+              setNote("");
+            }}
+            disabled={
+              inspections.isPending ||
+              tasks.isPending ||
+              labor.isPending ||
+              (passed && (needsRework || waitingOnRepairs)) ||
+              !roadTest ||
+              !repairCheck ||
+              note.trim().length < 3
+            }
           >
             Record QC outcome
           </ActionButton>

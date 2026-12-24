@@ -1,21 +1,29 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth-context";
-import { operationsQuery } from "@/lib/operations";
+import { supabase } from "@/integrations/supabase/client";
 import { ActionButton, Field, Panel, inputClass } from "./ActionForm";
 export function StockPanel() {
   const { me } = useAuth();
-  const movements = useQuery(operationsQuery("stock_movements", me?.shop?.id));
+  const [page, setPage] = useState(0);
+  const movements = useQuery({
+    queryKey: ["operations", "stock", me?.shop?.id, page],
+    enabled: !!me?.shop?.id,
+    refetchInterval: 30000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("stock_balances", { p_page: page });
+      if (error) throw error;
+      return data as unknown as {
+        total: number;
+        items: { sku: string; title: string; quantity: number }[];
+      };
+    },
+  });
   const [sku, setSku] = useState("");
   const [title, setTitle] = useState("");
   const [quantity, setQuantity] = useState("");
   const [note, setNote] = useState("");
-  const stock = new Map<string, { title: string; quantity: number }>();
-  for (const m of movements.data ?? []) {
-    const item = stock.get(m.sku) ?? { title: m.title, quantity: 0 };
-    item.quantity += Number(m.quantity);
-    stock.set(m.sku, item);
-  }
+  const total = movements.data?.total ?? 0;
   return (
     <Panel
       title="Parts stock ledger"
@@ -26,18 +34,34 @@ export function StockPanel() {
           Stock could not be loaded. <button onClick={() => void movements.refetch()}>Retry</button>
         </p>
       )}
-      {[...stock.entries()]
-        .sort(([a], [b]) => a.localeCompare(b))
-        .map(([code, item]) => (
-          <div key={code} className="flex justify-between gap-3 border-t py-2 text-sm">
-            <span>
-              <strong>{code}</strong> · {item.title}
-            </span>
-            <span className={item.quantity < 0 ? "font-bold text-destructive" : "font-mono"}>
-              {item.quantity} on hand
-            </span>
-          </div>
-        ))}
+      {movements.isPending && <p role="status">Loading balances…</p>}
+      {movements.data?.items.map((item) => (
+        <div key={item.sku} className="flex justify-between gap-3 border-t py-2 text-sm">
+          <span>
+            <strong>{item.sku}</strong> · {item.title}
+          </span>
+          <span className={item.quantity < 0 ? "font-bold text-destructive" : "font-mono"}>
+            {item.quantity} on hand
+          </span>
+        </div>
+      ))}
+      {(page > 0 || total > 25) && (
+        <div className="flex justify-between items-center">
+          <button className="min-h-11" disabled={!page} onClick={() => setPage(page - 1)}>
+            Previous SKUs
+          </button>
+          <span>
+            {page + 1} / {Math.max(1, Math.ceil(total / 25))}
+          </span>
+          <button
+            className="min-h-11"
+            disabled={(page + 1) * 25 >= total}
+            onClick={() => setPage(page + 1)}
+          >
+            Next SKUs
+          </button>
+        </div>
+      )}
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="SKU">
           <input

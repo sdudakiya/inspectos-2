@@ -39,7 +39,7 @@ try {
       await tx`SELECT id,public,file_size_limit,allowed_mime_types FROM storage.buckets WHERE id IN ('dvi-media','service-documents') ORDER BY id`;
     const sourceHashes =
       await tx`SELECT p.proname AS function,pg_get_function_identity_arguments(p.oid) AS arguments,p.prosrc AS source
-    FROM pg_proc p WHERE p.pronamespace='public'::regnamespace AND p.proname IN ('portal_get','portal_authorize','dvi_start','guard_archived_inspection','dvi_send','save_dvi_item','guard_inspection_evidence','guard_inspection_object','operations_action','manage_branch','customer_services','portal_collection','portal_billing','portal_conversation','request_replacement_link','guard_work_completion','sync_approved_work','schedule_estimate_followup','invalidate_inspection_review','guard_issued_invoice_totals','guard_schedule_settings','record_parts_stock','schedule_service_feedback') ORDER BY p.proname`;
+    FROM pg_proc p WHERE p.pronamespace='public'::regnamespace AND p.proname IN ('portal_get','portal_authorize','dvi_start','guard_archived_inspection','dvi_send','save_dvi_item','guard_inspection_evidence','guard_inspection_object','operations_action','manage_branch','customer_services','portal_collection','portal_billing','portal_conversation','request_replacement_link','guard_work_completion','sync_approved_work','schedule_estimate_followup','invalidate_inspection_review','guard_issued_invoice_totals','guard_schedule_settings','record_parts_stock','schedule_service_feedback','create_dvi_finding','work_queue_page','repair_context','stock_balances','admin_change') ORDER BY p.proname`;
     return {
       checkedAt: new Date().toISOString(),
       mode: "read-only",
@@ -77,7 +77,7 @@ try {
     report.tables.some((t) => !t.rls) ||
     report.buckets.length !== 2 ||
     report.buckets.some((b) => b.public) ||
-    report.functionHashes.length !== 23 ||
+    report.functionHashes.length !== 28 ||
     report.functionHashes.some(
       (fn) =>
         !expectedFunctions.some(

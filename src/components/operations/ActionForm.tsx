@@ -62,6 +62,7 @@ export function ActionButton({
           onDone?.();
           await Promise.all([
             qc.invalidateQueries({ queryKey: ["operations"] }),
+            qc.invalidateQueries({ queryKey: ["history", orderId] }),
             qc.invalidateQueries({ queryKey: ["service-totals"] }),
             qc.invalidateQueries({ queryKey: ["board"] }),
             qc.invalidateQueries({ queryKey: ["order"] }),

@@ -78,7 +78,9 @@ function Board() {
       pages.length * BOARD_PAGE_SIZE < lastPage.total ? pages.length : undefined,
   });
   const baysResult = useQuery(baysQuery);
-  const appointmentsResult = useQuery(operationsQuery("appointments", me?.shop?.id));
+  const appointmentsResult = useQuery(
+    operationsQuery("appointments", me?.shop?.id, undefined, "arrivals"),
+  );
 
   const { data: statuses = [], isLoading: ls } = statusesResult;
   const orders = useMemo(
@@ -275,7 +277,7 @@ function Board() {
       {!!inbox.data?.count && (
         <div className="shrink-0 border-b border-secondary/30 bg-secondary/10 px-4 py-2.5 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-secondary">
+            <div className="flex items-center gap-2 text-foreground">
               <Sparkles className="h-4 w-4 shrink-0" />
               <span className="font-semibold">
                 {inbox.data.count} customer decision{inbox.data.count === 1 ? "" : "s"} ready for
@@ -422,15 +424,25 @@ function Board() {
                         onMove={setMoving}
                         canMove={can("ro.transition")}
                         nextAction={
-                          s.status_code === "QUALITY_CONTROL"
+                          me?.role === "quality_analyst"
                             ? { label: "Open QC", tab: "work" }
-                            : s.status_code === "WAITING_PARTS"
+                            : me?.role === "parts_specialist"
                               ? { label: "Open parts", tab: "parts" }
-                              : o.dvi_status === "sent"
-                                ? { label: "Awaiting customer approval", tab: "inspection" }
-                                : s.status_code === "DVI_INSPECTION"
-                                  ? { label: "Open inspection / advisor review", tab: "inspection" }
-                                  : undefined
+                              : can("repair.perform") && !can("dvi.edit")
+                                ? {
+                                    label:
+                                      o.qc_status === "failed" ? "View rework" : "Open repair work",
+                                    tab: "work",
+                                  }
+                                : s.status_code === "QUALITY_CONTROL"
+                                  ? { label: "Open QC", tab: "work" }
+                                  : s.status_code === "WAITING_PARTS"
+                                    ? { label: "Open parts", tab: "parts" }
+                                    : o.dvi_status === "sent"
+                                      ? { label: "Awaiting customer approval", tab: "inspection" }
+                                      : s.status_code === "DVI_INSPECTION"
+                                        ? { label: "Open advisor inspection", tab: "inspection" }
+                                        : undefined
                         }
                       />
                     ))}

@@ -5,7 +5,7 @@ import { useState, useEffect, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { operationsQuery, localInput, type Row } from "@/lib/operations";
-import { boardQuery, baysQuery, customerLabel, type Bay } from "@/lib/shop-data";
+import { boardQuery, statusesQuery, baysQuery, customerLabel, type Bay } from "@/lib/shop-data";
 import { ActionButton, Field, Panel, inputClass } from "@/components/operations/ActionForm";
 import {
   AlertCircle,
@@ -84,13 +84,12 @@ function Schedule() {
   const { me, can } = useAuth();
   const scheduling = useRuntime().data?.features?.scheduling !== false;
   const canSchedule = can("ro.create") || can("ro.assign_bay");
-  const appointments = useQuery(
-    operationsQuery("appointments", canSchedule ? me?.shop?.id : undefined),
-  );
-  const orders = useQuery(boardQuery);
-  const bays = useQuery(baysQuery);
-
   const [day, setDay] = useState(localInput(new Date()).slice(0, 10));
+  const appointments = useQuery(
+    operationsQuery("appointments", canSchedule ? me?.shop?.id : undefined, undefined, { day }),
+  );
+  const bays = useQuery(baysQuery);
+  const statuses = useQuery(statusesQuery);
   const [title, setTitle] = useState("");
   const [phone, setPhone] = useState("");
   const [kind, setKind] = useState("service");
@@ -100,6 +99,24 @@ function Schedule() {
   const [bayId, setBay] = useState("");
   const [note, setNote] = useState("");
   const [showBooking, setShowBooking] = useState(false);
+  const arrivedPickup = appointments.data?.some(
+    (a) => a.kind === "collection" && a.state === "arrived",
+  );
+  const orders = useQuery({
+    ...boardQuery,
+    enabled: canSchedule && !!(showBooking || arrivedPickup),
+    refetchInterval: arrivedPickup ? 30000 : false,
+  });
+  const readyForCollection = new Set(
+    orders.data
+      ?.filter(
+        (o) =>
+          !o.is_archived &&
+          o.qc_status !== "failed" &&
+          statuses.data?.some((s) => s.id === o.current_status_id && s.is_terminal),
+      )
+      .map((o) => o.id),
+  );
   const [selectedCustomer, setSelectedCustomer] = useState<{
     id: string;
     name: string;
@@ -249,11 +266,10 @@ function Schedule() {
   };
 
   // Quick promised time setter
-  const setQuickPromised = (preset: (typeof QUICK_PROMISED_PRESETS)[number]) => {
+  const promisedDate = (preset: (typeof QUICK_PROMISED_PRESETS)[number]) => {
     const sTime = starts ? new Date(starts).getTime() : new Date().getTime();
     if ("ms" in preset && preset.ms) {
-      setEnds(localInput(new Date(sTime + preset.ms)));
-      return;
+      return new Date(sTime + preset.ms);
     }
     const d = new Date(sTime);
     if (preset.type === "today5pm") {
@@ -271,7 +287,7 @@ function Schedule() {
     } else if (preset.type === "nextweek") {
       d.setDate(d.getDate() + 7);
     }
-    setEnds(localInput(d));
+    return d;
   };
 
   // Validation calculations
@@ -340,6 +356,7 @@ function Schedule() {
             aria-label="Appointment date"
             value={day}
             onChange={(e) => {
+              if (!e.target.value) return;
               setDay(e.target.value);
               if (showBooking) {
                 const slot = getDefaultSlot(e.target.value);
@@ -551,6 +568,7 @@ function Schedule() {
                   isInvalidRange && "border-destructive/60 focus:ring-destructive",
                 )}
                 type="datetime-local"
+                aria-label={kind === "service" ? "Promised pickup" : "Pickup slot ends"}
                 value={ends}
                 onChange={(e) => setEnds(e.target.value)}
               />
@@ -560,14 +578,29 @@ function Schedule() {
                 <span className="text-[11px] text-muted-foreground mr-1 flex items-center gap-1">
                   <Sparkles className="h-3 w-3 text-primary" /> Presets:
                 </span>
-                {QUICK_PROMISED_PRESETS.map((preset) => (
+                {QUICK_PROMISED_PRESETS.filter((preset, index, all) => {
+                  const time = promisedDate(preset).getTime();
+                  const delta = time - sTime;
+                  return (
+                    delta >= (kind === "service" ? 1800000 : 1) &&
+                    delta <= (kind === "service" ? 90 * 24 : 12) * 3600000 &&
+                    all.findIndex((p) => promisedDate(p).getTime() === time) === index
+                  );
+                }).map((preset) => (
                   <button
                     key={preset.label}
                     type="button"
-                    onClick={() => setQuickPromised(preset)}
-                    className="rounded-md border border-border/60 bg-card/60 px-2 py-0.5 text-[11px] font-medium text-foreground hover:bg-primary/10 hover:text-primary transition-colors"
+                    onClick={() => setEnds(localInput(promisedDate(preset)))}
+                    className="min-h-11 rounded-md border border-border/60 bg-card/60 px-2 py-0.5 text-[11px] font-medium text-foreground hover:bg-primary/10 hover:text-primary transition-colors"
                   >
-                    {preset.label}
+                    {"ms" in preset
+                      ? preset.label
+                      : promisedDate(preset).toLocaleString([], {
+                          month: "short",
+                          day: "numeric",
+                          hour: "numeric",
+                          minute: "2-digit",
+                        })}
                   </button>
                 ))}
               </div>
@@ -678,6 +711,7 @@ function Schedule() {
             <AppointmentCard
               key={a.id}
               appointment={a}
+              ready={readyForCollection.has(a.repair_order_id)}
               editable={can("ro.create")}
               bays={bays.data ?? []}
               onCheckIn={() => setCheckIn(a)}
@@ -694,11 +728,13 @@ function Schedule() {
 
 function AppointmentCard({
   appointment: a,
+  ready,
   editable,
   bays,
   onCheckIn,
 }: {
   appointment: Row<"appointments">;
+  ready: boolean;
   editable: boolean;
   bays: Bay[];
   onCheckIn: () => void;
@@ -725,7 +761,7 @@ function AppointmentCard({
   });
 
   const stateColors: Record<string, string> = {
-    booked: "bg-secondary/15 text-secondary border-secondary/30",
+    booked: "bg-secondary/15 text-foreground border-secondary/30",
     arrived: "bg-primary/15 text-primary border-primary/30",
     completed: "bg-success/15 text-success border-success/30",
     no_show: "bg-destructive/15 text-destructive border-destructive/30",
@@ -797,7 +833,7 @@ function AppointmentCard({
             )}
             {bayName && (
               <span className="flex items-center gap-1 font-medium">
-                <MapPin className="h-3.5 w-3.5 text-secondary" />
+                <MapPin className="h-3.5 w-3.5 text-foreground" />
                 {bayName}
               </span>
             )}
@@ -814,6 +850,11 @@ function AppointmentCard({
         {/* State Transition Action Buttons */}
         {editable && ["booked", "arrived"].includes(a.state) && (
           <div className="flex flex-wrap items-center gap-1.5 pt-2 sm:pt-0">
+            {a.kind === "collection" && a.state === "arrived" && !ready && (
+              <p className="text-xs text-muted-foreground">
+                Handover requires a completed repair order and cleared QC.
+              </p>
+            )}
             {arrivedForService && (
               <>
                 <Button size="sm" onClick={onCheckIn}>
@@ -833,10 +874,13 @@ function AppointmentCard({
               <ActionButton
                 key={state}
                 action="appointment_state"
+                disabled={a.kind === "collection" && state === "completed" && !ready}
                 data={{ id: a.id, state }}
                 className="capitalize text-xs h-7 px-2.5"
               >
-                {state.replace("_", " ")}
+                {state === "completed" && a.kind === "collection"
+                  ? "Confirm key handover"
+                  : state.replace("_", " ")}
               </ActionButton>
             ))}
             {scheduling && a.state === "booked" && (
@@ -918,6 +962,7 @@ function AppointmentCard({
             <input
               className={inputClass}
               type="datetime-local"
+              aria-label={a.kind === "service" ? "Promised pickup" : "Pickup slot ends"}
               value={ends}
               onChange={(e) => setEnds(e.target.value)}
             />

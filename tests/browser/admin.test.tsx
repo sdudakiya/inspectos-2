@@ -1,6 +1,6 @@
 import { commands } from "vitest/browser";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
-import { render, screen, cleanup, fireEvent } from "@testing-library/react/pure";
+import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/react/pure";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Admin } from "@/components/admin/Admin";
 const state = vi.hoisted(() => ({ path: "/admin", user: "" }));
@@ -47,10 +47,11 @@ function open(path: string) {
 }
 it("loads real overview queries and the directory", async () => {
   open("/admin");
-  expect(await screen.findByText("Requires attention")).toBeVisible();
+  await waitFor(() => expect(screen.getByText("Requires attention")).toBeVisible());
   cleanup();
   open("/admin/users");
-  expect(await screen.findByText(state.user + "@example.invalid")).toBeVisible();
+  const email = await screen.findByText(state.user + "@example.invalid");
+  await waitFor(() => expect(email).toBeVisible());
 });
 it("saves a global draft and loads its impact without publishing", async () => {
   open("/admin/access/roles");
@@ -58,7 +59,7 @@ it("saves a global draft and loads its impact without publishing", async () => {
   expect(control).toBeChecked();
   fireEvent.click(control);
   fireEvent.click(screen.getByText("Save draft"));
-  expect(await screen.findByText("Access impact", {}, { timeout: 5000 })).toBeVisible();
+  await waitFor(() => expect(screen.getByText("Access impact")).toBeVisible(), { timeout: 5000 });
   expect(screen.getByText("Publish changes")).toBeDisabled();
   const saved = await commands.workshop("adminRead", { user: state.user, section: "permissions" });
   expect(saved.rules.roles.technician).toContain("board.view");

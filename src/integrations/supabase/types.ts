@@ -73,6 +73,8 @@ export type Database = {
           promised_pickup_at: string | null;
           customer_id: string | null;
           vehicle_id: string | null;
+          collected_at: string | null;
+          collected_by: string | null;
         };
         Insert: {
           id?: string;
@@ -90,6 +92,8 @@ export type Database = {
           promised_pickup_at?: string | null;
           customer_id?: string | null;
           vehicle_id?: string | null;
+          collected_at?: string | null;
+          collected_by?: string | null;
         };
         Update: {
           id?: string;
@@ -107,6 +111,8 @@ export type Database = {
           promised_pickup_at?: string | null;
           customer_id?: string | null;
           vehicle_id?: string | null;
+          collected_at?: string | null;
+          collected_by?: string | null;
         };
         Relationships: [
           {
@@ -114,6 +120,13 @@ export type Database = {
             columns: ["bay_id"];
             isOneToOne: false;
             referencedRelation: "bays";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "appointments_collected_by_fkey";
+            columns: ["collected_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
             referencedColumns: ["id"];
           },
           {
@@ -1075,6 +1088,8 @@ export type Database = {
           invoiced_total_cents: number | null;
           totals_currency: string | null;
           totals_updated_at: string | null;
+          qc_failed_at: string | null;
+          qc_failure_note: string | null;
         };
         Insert: {
           id?: string;
@@ -1105,6 +1120,8 @@ export type Database = {
           invoiced_total_cents?: number | null;
           totals_currency?: string | null;
           totals_updated_at?: string | null;
+          qc_failed_at?: string | null;
+          qc_failure_note?: string | null;
         };
         Update: {
           id?: string;
@@ -1135,6 +1152,8 @@ export type Database = {
           invoiced_total_cents?: number | null;
           totals_currency?: string | null;
           totals_updated_at?: string | null;
+          qc_failed_at?: string | null;
+          qc_failure_note?: string | null;
         };
         Relationships: [
           {
@@ -1957,6 +1976,18 @@ export type Database = {
         };
         Returns: undefined;
       };
+      create_dvi_finding: {
+        Args: {
+          p_dvi: string;
+          p_category: string;
+          p_title: string;
+          p_condition: string;
+          p_notes: string;
+          p_cost: number;
+          p_request_id: string;
+        };
+        Returns: string;
+      };
       create_service_link: { Args: { p_order: string }; Returns: Json };
       current_shop_id: { Args: Record<PropertyKey, never>; Returns: string };
       customer_services: { Args: { p_order?: string }; Returns: Json };
@@ -2043,6 +2074,7 @@ export type Database = {
         };
         Returns: string;
       };
+      repair_context: { Args: { p_order: string }; Returns: Json };
       request_replacement_link: { Args: { p_token: string; p_phone: string }; Returns: undefined };
       require_permission: { Args: { _perm: string }; Returns: string };
       require_vehicle_available: {
@@ -2094,6 +2126,7 @@ export type Database = {
         Args: { p_customer: string; p_opt_in: boolean; p_source?: string };
         Returns: undefined;
       };
+      stock_balances: { Args: { p_page?: number }; Returns: Json };
       transition_order: {
         Args: {
           p_order: string;
@@ -2112,6 +2145,7 @@ export type Database = {
         Args: { p_first_name: string; p_last_name?: string };
         Returns: undefined;
       };
+      work_queue_page: { Args: { p_queue: string; p_page?: number }; Returns: Json };
       workspace_role: {
         Args: Record<PropertyKey, never>;
         Returns: Database["public"]["Enums"]["app_role"];
@@ -2119,7 +2153,13 @@ export type Database = {
     };
     Enums: {
       app_role:
-        "mso_admin" | "owner" | "advisor" | "technician" | "parts_specialist" | "app_manager";
+        | "mso_admin"
+        | "owner"
+        | "advisor"
+        | "technician"
+        | "parts_specialist"
+        | "app_manager"
+        | "quality_analyst";
     };
     CompositeTypes: Record<never, never>;
   };

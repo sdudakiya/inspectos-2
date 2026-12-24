@@ -1,7 +1,7 @@
 export const roles = {
-  advisor: ["Service advisor", "Mira Shah", "Check-in, estimates, invoicing and keys"],
+  advisor: ["Service advisor", "Mira Shah", "Check-in, inspection, estimates and handover"],
   owner: ["Workshop owner", "Aarav Das", "Dispatch, bay occupancy and revenue"],
-  tech: ["Technician", "Leo Park", "Inspection and approved repairs"],
+  tech: ["Technician", "Leo Park", "Approved repairs, labor and rework"],
   driver: ["Customer", "Alex Morgan", "Decisions, payment and pickup"],
   parts: ["Parts specialist", "Nina Roy", "Reserve and issue the right parts"],
   qc: ["Quality analyst", "Sam Patel", "Verify repairs or return for rework"],
@@ -10,12 +10,13 @@ export type Role = keyof typeof roles;
 export const stages = {
   intake: ["advisor", "Vehicle check-in", "Check in vehicle"],
   dispatch: ["owner", "Assign the job", "Assign to technician"],
-  inspect: ["tech", "Inspect the vehicle", "Submit inspection"],
+  inspect: ["advisor", "Inspect the vehicle", "Submit inspection"],
   quote: ["advisor", "Prepare estimate", "Send to customer"],
   consent: ["driver", "Review findings", "Confirm decisions"],
+  acknowledge: ["advisor", "Confirm repair scope", "Acknowledge decisions"],
   stock: ["parts", "Issue parts", "Release parts"],
   repair: ["tech", "Complete repairs", "Send for QC"],
-  verify: ["qc", "Quality check", "Pass inspection"],
+  verify: ["qc", "Quality check", "Pass QC"],
   bill: ["advisor", "Close out the work", "Send invoice"],
   pay: ["driver", "Plan your pickup", "Pay & schedule"],
   keys: ["advisor", "Hand over the keys", "Release vehicle"],
@@ -69,6 +70,8 @@ export function newVisit() {
       issued: false,
       finished: false,
     })),
+    laborStartedAt: null as number | null,
+    laborMs: 0,
     check: 0,
     repairCheck: false,
     roadTest: false,
@@ -96,7 +99,7 @@ export function summary(v: Visit) {
   return { quoted, approved, total, estimate };
 }
 export function nextStage(v: Visit): Stage {
-  if (v.stage === "consent" && !summary(v).approved.length) return "bill";
+  if (v.stage === "acknowledge" && !summary(v).approved.length) return "bill";
   return sequence[sequence.indexOf(v.stage) + 1] ?? "done";
 }
 export function blocked(v: Visit) {
@@ -120,6 +123,7 @@ export function blocked(v: Visit) {
     case "stock":
       return approved.some((l) => !l.issued) ? "Reserve every approved part." : "";
     case "repair":
+      if (v.laborStartedAt !== null) return "Stop the labor timer before sending for QC.";
       return approved.some((l) => !l.finished) ? "Mark each approved repair complete." : "";
     case "verify":
       return !v.roadTest || !v.repairCheck ? "Verify both checks to pass." : "";
@@ -145,8 +149,9 @@ export function advance(v: Visit, fail = false): Visit {
     consent: approved.length
       ? approved.length + " approved · " + money(total)
       : "No repairs authorized",
+    acknowledge: approved.length ? "Approved work released to parts" : "No repairs released",
     stock: "Parts issued to " + v.tech,
-    repair: "Work completed",
+    repair: v.rework ? "Rework complete · Ready for reinspection" : "Work completed",
     verify: fail ? "Rework requested · " + v.rework : "Quality checks passed",
     bill: "Invoice issued · " + money(total),
     pay: (total ? money(total) + " paid" : "No balance") + " · Pickup at " + v.pickup,
@@ -192,6 +197,7 @@ export function rehearse(v: Visit, role: Role): Visit {
         draft.lines = job.lines.map((l) => ({ ...l, issued: l.decision === "yes" }));
         break;
       case "repair":
+        draft.laborMs += 45 * 60 * 1000;
         draft.lines = job.lines.map((l) => ({ ...l, finished: l.decision === "yes" }));
         break;
       case "verify":

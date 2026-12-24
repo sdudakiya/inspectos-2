@@ -2,7 +2,7 @@
 
 This is a source release for the owner to deploy. No hosted database, storage, environment, or application was changed by this work. Local PostgreSQL tests use Supabase API stubs; hosted Storage, PostgREST, Realtime and authentication still require the acceptance checks below.
 
-For the persona-workflow release, follow the [manual Supabase checklist](SUPABASE-MANUAL-0016.md). It includes the new customer workflow action required by hosted API bridges.
+Follow the [workshop release checklist](persona-workflows.md#deployment) for the current role, offline and handover changes. The [0016 checklist](SUPABASE-MANUAL-0016.md) covers the earlier customer workflow bridge.
 
 ## Before deployment
 
@@ -19,7 +19,7 @@ Hostinger serves the Node application. The `customer-portal` Edge Function runs 
 1. Generate a random shared secret locally, for example with `openssl rand -hex 32`. Keep the value private and do not commit it.
 2. In Lovable, add a custom secret named `HOSTINGER_BACKEND_SECRET` with that value. Add `APP_ORIGIN=https://inspectos.kalindimarketing.com` for staff invite redirects. Leave Lovable's built-in `SUPABASE_*` credentials managed by Lovable.
 3. Sync the repository changes to the Lovable-connected branch without rewriting its history. Ask Lovable: "Deploy the existing supabase/functions/customer-portal Edge Function, including its _shared dependencies. Keep verify_jwt=false as configured; the handler must verify x-backend-secret before doing any work and validate staff JWTs for staff actions. Use the managed credentials only inside Cloud. Do not make portal RPCs executable by anon or authenticated."
-4. Confirm the Cloud database has the schema/functions through migration 0016. Ask Lovable to inspect and apply any missing migrations through its managed backend tooling; do not run direct database migration commands against Lovable Cloud.
+4. Confirm the Cloud database has the schema/functions through migration 0033. Apply 0029 in its own committed transaction before 0030. Ask Lovable to inspect and apply any missing migrations through its managed backend tooling; do not run direct database migration commands against Lovable Cloud.
 5. Set Hostinger runtime variables `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `HOSTINGER_BACKEND_SECRET`. Use the same project URL as the frontend and the exact same shared secret as Cloud. Keep the existing public `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` for builds. Do not add any `VITE_` version of the shared secret.
 6. Rebuild and restart Hostinger with the updated source. Use `npm run start:node` so the runtime configuration check runs. Setting the secret on an older build does not enable the bridge.
 7. Reopen an existing customer link and verify it renders. Confirm an unknown token is rejected, an incorrect bridge secret returns HTTP 401, and staff actions without a valid user JWT are denied. Check Cloud logs if the bridge returns 401 (mismatched secret), 404 (function not deployed), or 503 (missing/short Cloud secret). Test approvals only with a synthetic inspection.
@@ -38,9 +38,9 @@ The local verification build uses public placeholders. Rebuild the source with y
 
 Run `DEPLOY_DATABASE_URL=... npm run audit:deployment` with a read-only-capable database connection. The report contains migration hashes, grants, RLS, private buckets and function hashes without printing credentials. Exit 2 indicates missing migrations or drift; exit 1 means the audit could not finish. Before upgrade, missing new migrations are expected.
 
-The journal contains 17 migrations, 0000 through 0016. Entries 0007 and 0008 were absent from the previous journal. Compare the live ledger and actual schema before applying: if SQL was applied manually, reconcile that history only after verifying its contents. Do not blindly bootstrap existing tables, insert guessed ledger entries, or ignore unknown hashes. Resolve differences against a database copy first.
+The journal contains 34 migrations, 0000 through 0033. Entries 0007 and 0008 were absent from the previous journal. Compare the live ledger and actual schema before applying: if SQL was applied manually, reconcile that history only after verifying its contents. Do not blindly bootstrap existing tables, insert guessed ledger entries, or ignore unknown hashes. Resolve differences against a database copy first.
 
-After reconciliation, run `npm run db:migrate` using the direct migration connection. Then run the read-only audit again; require exit 0. It verifies exact recorded hashes and timestamps, restricted portal/rate-limit functions, RLS, private bucket presence and critical function bodies. It complements the hosted workflow checks; it is not a complete hosted security scan.
+After reconciliation, commit the enum additions in 0025 and 0029 individually if still pending. Both statements are idempotent. Then run `npm run db:migrate` using the direct migration connection. Then run the read-only audit again; require exit 0. It verifies exact recorded hashes and timestamps, restricted portal/rate-limit functions, RLS, private bucket presence and critical function bodies. It complements the hosted workflow checks; it is not a complete hosted security scan.
 
 ## Build and launch
 

@@ -10,6 +10,7 @@ type Common = {
   title: string;
   createdAt: string;
   revision?: string;
+  requestId?: string;
   error?: string;
 };
 export type OfflineJob = Common &
@@ -116,13 +117,14 @@ async function uploadQueuedPhoto(job: Extract<OfflineJob, { kind: "photo" }>) {
   });
   if (error) throw error;
 }
-export async function syncInspections(userId: string, shopId: string) {
+export async function syncInspections(userId: string, shopId: string, automatic = false) {
   const { data: shop, error: shopError } = await supabase.rpc("current_shop_id");
   const { data: identity } = await supabase.auth.getUser();
   if (shopError || shop !== shopId || identity.user?.id !== userId)
     throw new Error("Sign in to the same shop account before syncing these inspections.");
   let saved = 0;
   for (const job of await pendingInspections(userId, shopId)) {
+    if (automatic && job.error) continue;
     try {
       if (job.kind === "finding") {
         // An uncertain previous save is a success only when all values match.
@@ -137,7 +139,7 @@ export async function syncInspections(userId: string, shopId: string) {
             current.category === job.args.p_category &&
             current.title === job.args.p_title &&
             current.condition === job.args.p_condition &&
-            (current.technician_notes ?? "") === (job.args.p_notes ?? "") &&
+            (current.technician_notes ?? "") === (job.args.p_notes ?? "").trim() &&
             current.estimated_cost === job.args.p_cost
           ) {
             await settleJob(job);
@@ -145,8 +147,39 @@ export async function syncInspections(userId: string, shopId: string) {
             continue;
           }
         }
-        const { error } = await supabase.rpc("save_dvi_item", job.args);
-        if (error) throw error;
+        const a = job.args;
+        const { error } =
+          !a.p_item && job.requestId
+            ? await supabase.rpc("create_dvi_finding", {
+                p_request_id: job.requestId,
+                p_dvi: a.p_dvi,
+                p_category: a.p_category,
+                p_title: a.p_title,
+                p_cost: a.p_cost,
+                p_condition: a.p_condition,
+                p_notes: a.p_notes,
+              })
+            : await supabase.rpc("save_dvi_item", a);
+        if (error) {
+          // Outbox entries created before receipt support can only be reconciled by content.
+          if (a.p_item || job.requestId || error.message !== "STALE_VERSION") throw error;
+          const { data: prior, error: readError } = await supabase
+            .from("dvi_items")
+            .select("condition,technician_notes,estimated_cost")
+            .eq("shop_id", shopId)
+            .eq("dvi_id", a.p_dvi)
+            .eq("category", a.p_category.trim())
+            .eq("title", a.p_title.trim())
+            .maybeSingle();
+          if (
+            readError ||
+            !prior ||
+            prior.condition !== a.p_condition ||
+            (prior.technician_notes ?? "") !== (a.p_notes ?? "").trim() ||
+            prior.estimated_cost !== a.p_cost
+          )
+            throw error;
+        }
       } else await uploadQueuedPhoto(job);
       await settleJob(job);
       saved++;

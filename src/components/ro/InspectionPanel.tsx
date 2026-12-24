@@ -1,5 +1,6 @@
 import { VehicleGuide } from "./VehicleGuide";
-import { pendingInspections } from "@/lib/offline-inspections";
+import { useRuntime } from "@/lib/admin";
+import { pendingInspections, queueInspection, type OfflineJob } from "@/lib/offline-inspections";
 import { ActionButton } from "@/components/operations/ActionForm";
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -39,6 +40,8 @@ export function InspectionPanel({
   onPendingChange: (pending: boolean) => void;
 }) {
   const { can, me } = useAuth();
+  const [customRequest, setCustomRequest] = useState(() => crypto.randomUUID());
+  const features = useRuntime().data?.features;
   const qc = useQueryClient();
   const [archivedId, setArchivedId] = useState<string>();
   const archived = !!order.is_archived || (!!order.id && archivedId === order.id);
@@ -71,7 +74,7 @@ export function InspectionPanel({
       return data;
     },
   });
-  const [queuedCount, setQueuedCount] = useState(0);
+  const [queuedJobs, setQueuedJobs] = useState<OfflineJob[]>([]);
   useEffect(() => {
     let active = true;
     const check = () => {
@@ -79,12 +82,12 @@ export function InspectionPanel({
       void pendingInspections(me.userId, me.shop.id)
         .then((jobs) => {
           if (active)
-            setQueuedCount(
+            setQueuedJobs(
               jobs.filter((job) =>
                 job.kind === "finding"
                   ? job.args.p_dvi === data?.dvi?.id
                   : job.dviId === data?.dvi?.id,
-              ).length,
+              ),
             );
         })
         .catch(() => {});
@@ -102,18 +105,19 @@ export function InspectionPanel({
       setPendingRows((rows) => (rows[key] === pending ? rows : { ...rows, [key]: pending })),
     [],
   );
-  const pending = queuedCount > 0 || Object.values(pendingRows).some(Boolean);
+  const [customTitle, setCustomTitle] = useState("");
+  const unsaved = !!customTitle.trim() || Object.values(pendingRows).some(Boolean);
+  const pending = queuedJobs.length > 0 || unsaved;
   useEffect(() => {
-    onPendingChange(pending);
+    onPendingChange(unsaved);
     return () => onPendingChange(false);
-  }, [pending, onPendingChange]);
+  }, [unsaved, onPendingChange]);
   const templateQuery = useQuery({ ...dviTemplatesQuery, enabled: !archived });
   const templates = useMemo(() => templateQuery.data ?? [], [templateQuery.data]);
   const [portalUrl, setPortalUrl] = useState<string | null>(null);
   const [templateId, setTemplateId] = useState("");
   const [busy, setBusy] = useState(false);
   const [revisionNote, setRevisionNote] = useState("");
-  const [customTitle, setCustomTitle] = useState("");
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ["dvi-versions", order.id] });
     return qc.invalidateQueries({ queryKey: ["dvi", order.id] });
@@ -146,6 +150,8 @@ export function InspectionPanel({
     );
   if (!data && archived)
     return <p role="status">This order is archived. No inspection was started.</p>;
+  if (!data && features?.inspections === false)
+    return <p>New inspections are disabled for this workshop.</p>;
   if (!data && can("dvi.edit") && templateQuery.isError)
     return (
       <p role="alert">
@@ -161,7 +167,7 @@ export function InspectionPanel({
           <div className="mx-auto mt-4 max-w-md space-y-2 text-left">
             <label className="text-xs font-medium text-muted-foreground">Template</label>
             <Select value={templateId} onValueChange={setTemplateId}>
-              <SelectTrigger>
+              <SelectTrigger aria-label="Inspection template">
                 <SelectValue placeholder="Select inspection template" />
               </SelectTrigger>
               <SelectContent>
@@ -204,6 +210,16 @@ export function InspectionPanel({
   const { dvi, template, items } = data;
   const isLatest = !versions.data?.length || versions.data[0]?.id === dvi.id;
   const locked = archived || !!dvi.sent_at || !!dvi.customer_authorized_at;
+  const queuedFor = (category: string, title: string, id?: string) =>
+    queuedJobs.find(
+      (job): job is Extract<OfflineJob, { kind: "finding" }> =>
+        job.kind === "finding" &&
+        job.args.p_dvi === dvi.id &&
+        job.args.p_category === category &&
+        job.args.p_title === title &&
+        job.args.p_item === id &&
+        !job.error,
+    );
   const categories = normalizeDviCategories(template?.categories);
   const findItem = (cat: string, title: string) =>
     items.find((i) => i.category === cat && i.title === title);
@@ -262,9 +278,10 @@ export function InspectionPanel({
             className="ml-2 rounded border bg-background p-2"
             value={selectedId}
             onChange={(e) => {
-              if (pending && !confirm("Discard unsaved changes and switch estimate versions?"))
+              if (unsaved && !confirm("Discard unsaved changes and switch estimate versions?"))
                 return;
               setGuideStep(null);
+              setCustomTitle("");
               setSelectedId(e.target.value);
               setPortalUrl(null);
             }}
@@ -314,7 +331,10 @@ export function InspectionPanel({
         ) : (
           !archived &&
           can("dvi.send") &&
-          isLatest && (
+          isLatest &&
+          (features?.portal === false ? (
+            <p>New service links are disabled for this workshop.</p>
+          ) : (
             <Button
               onClick={send}
               disabled={
@@ -327,7 +347,7 @@ export function InspectionPanel({
             >
               <Send /> {dvi.sent_at ? "Get another service link" : "Publish estimate & create link"}
             </Button>
-          )
+          ))
         )}
       </div>
       {!locked && isLatest && (
@@ -338,7 +358,7 @@ export function InspectionPanel({
               orderId={order.id}
               disabled={pending || !items.length}
             >
-              Submit for advisor review
+              Submit inspection
             </ActionButton>
           )}
           {dvi.submitted_at && (
@@ -347,17 +367,17 @@ export function InspectionPanel({
             </span>
           )}
           {can("dvi.send") && dvi.submitted_at && (
-            <ActionButton action="review_inspection" orderId={order.id}>
-              Record advisor review
+            <ActionButton action="review_inspection" orderId={order.id} disabled={pending}>
+              Confirm estimate review
             </ActionButton>
           )}
         </div>
       )}
-      {!locked && (
+      {!locked && (can("dvi.edit") || can("dvi.send")) && (
         <p className="text-sm text-muted-foreground">
           {dvi.reviewed_at
             ? `Advisor reviewed ${new Date(dvi.reviewed_at).toLocaleString()}. Ready to publish.`
-            : "Submit findings, then record advisor review to enable publication. Changing findings or photos resets the review."}
+            : "Submit your findings, then review the estimate before publishing. Changing findings or photos resets the review."}
         </p>
       )}
       {!archived && portalUrl && (
@@ -393,7 +413,7 @@ export function InspectionPanel({
             Service links stay valid for 90 days. Getting another link does not invalidate links
             already shared. WhatsApp delivery remains unknown.
           </p>
-          {can("messages.send") && (
+          {features?.messaging !== false && can("messages.send") && (
             <WhatsAppLinkButton
               order={order}
               template="dvi_ready"
@@ -430,7 +450,7 @@ export function InspectionPanel({
             </Button>
           </div>
         )}
-      {!archived && locked && isLatest && can("dvi.edit") && (
+      {!archived && locked && isLatest && features?.inspections !== false && can("dvi.edit") && (
         <div className="space-y-3 rounded-lg border p-4">
           <p className="text-sm">
             Published findings are locked. Changes need a new estimate version and renewed customer
@@ -478,25 +498,65 @@ export function InspectionPanel({
             aria-label="Additional finding title"
             placeholder="Add a finding or additional work"
             value={customTitle}
-            onChange={(e) => setCustomTitle(e.target.value)}
+            disabled={busy}
+            maxLength={200}
+            onChange={(e) => {
+              setCustomTitle(e.target.value);
+              setCustomRequest(crypto.randomUUID());
+            }}
             className="max-w-md"
           />
           <Button
             variant="secondary"
-            disabled={recommendations.length >= 200 || customTitle.trim().length < 1}
+            disabled={busy || recommendations.length >= 200 || !customTitle.trim()}
             onClick={async () => {
-              const { error } = await supabase.rpc("save_dvi_item", {
+              if (!me?.userId || !me.shop?.id) return;
+              const args = {
                 p_dvi: dvi.id,
                 p_category: "Additional findings",
                 p_title: customTitle.trim(),
                 p_condition: "yellow",
                 p_notes: "",
                 p_cost: 0,
-              });
-              if (error) showError(error);
-              else {
+              };
+              setBusy(true);
+              try {
+                if (navigator.onLine) {
+                  const { error } = await supabase
+                    .rpc("create_dvi_finding", {
+                      ...args,
+                      p_request_id: customRequest,
+                    })
+                    .then(
+                      (result) => result,
+                      () => ({ error: { message: "Connection lost", code: "" } }),
+                    );
+                  if (error && error.code) return showError(error);
+                  if (!error) {
+                    refresh();
+                    setCustomTitle("");
+                    setCustomRequest(crypto.randomUUID());
+                    return;
+                  }
+                }
+                await queueInspection({
+                  kind: "finding",
+                  args,
+                  title: args.p_title,
+                  requestId: customRequest,
+                  createdAt: new Date().toISOString(),
+                  shopId: me.shop.id,
+                  userId: me.userId,
+                  id:
+                    "finding:" + me.userId + ":" + me.shop.id + ":" + dvi.id + ":" + customRequest,
+                });
                 setCustomTitle("");
-                refresh();
+                setCustomRequest(crypto.randomUUID());
+                toast.success("Finding saved to the inspection outbox");
+              } catch (error) {
+                showError(error);
+              } finally {
+                setBusy(false);
               }
             }}
           >
@@ -549,6 +609,7 @@ export function InspectionPanel({
                       category={cat.name}
                       title={title}
                       item={findItem(cat.name, title)}
+                      queued={queuedFor(cat.name, title, findItem(cat.name, title)?.id)}
                       locked={locked || !can("dvi.edit")}
                       onArchived={markArchived}
                       onSaved={refresh}
@@ -573,6 +634,7 @@ export function InspectionPanel({
                 category={i.category}
                 title={i.title}
                 item={i}
+                queued={queuedFor(i.category, i.title, i.id)}
                 locked={locked || !can("dvi.edit")}
                 onArchived={markArchived}
                 onSaved={refresh}

@@ -1,3 +1,4 @@
+import { useRuntime } from "@/lib/admin";
 import { RuntimeGate } from "@/components/admin/Runtime";
 import { scope } from "@/lib/workspace";
 import { WorkspaceBar } from "@/components/admin/WorkspaceBar";
@@ -74,7 +75,7 @@ const NAV_ITEMS = [
     label: "Work",
     icon: Wrench,
     bottom: true,
-    perm: "dvi.edit || dvi.send || parts.manage || qc.signoff || messages.send",
+    perm: "repair.perform || dvi.edit || dvi.send || parts.manage || qc.signoff || messages.send",
   },
   {
     to: "/schedule",
@@ -126,7 +127,13 @@ function AppShell() {
     return can(perm as never);
   };
 
-  const visibleNav = NAV_ITEMS.filter((n) => checkPerm(n.perm));
+  const features = useRuntime().data?.features;
+  const visibleNav = NAV_ITEMS.filter(
+    (n) =>
+      checkPerm(n.perm) &&
+      !(n.to === "/reports" && features?.reports === false) &&
+      !(n.to === "/bays" && features?.bays === false),
+  );
   const bottomNav = visibleNav.length <= 4 ? visibleNav : visibleNav.filter((n) => n.bottom);
   const overflowNav = visibleNav.filter((n) => !bottomNav.includes(n));
   const displayName = [me?.firstName, me?.lastName].filter(Boolean).join(" ") || me?.email;
@@ -139,7 +146,13 @@ function AppShell() {
       <header className="z-30 flex shrink-0 items-center gap-3 border-b border-border/60 bg-sidebar/90 px-4 py-2.5 backdrop-blur-xl safe-top">
         <a
           href="/workspaces"
-          aria-label={`Switch workspace, ${me?.shop?.name ?? "ClaritAuto"}`}
+          aria-label={[
+            me?.shop?.name ?? "ClaritAuto",
+            me?.role && ROLE_LABELS[me.role],
+            "Switch workspace",
+          ]
+            .filter(Boolean)
+            .join(" ")}
           className="flex min-w-0 items-center gap-2.5"
         >
           <div className="brand-icon grid h-8 w-8 place-items-center rounded-lg bg-primary font-display text-sm font-bold text-primary-foreground shadow-glow-primary">

@@ -159,17 +159,26 @@ function Portal() {
           />
         </div>
 
-        {activeTab === "billing" && (
+        <div key={"billing-" + token} hidden={activeTab !== "billing"}>
           <CustomerBillingAndCollection
+            active={activeTab === "billing"}
+            workshop={data.shop.name}
+            vehicle={data.vehicle}
+            orderNumber={String(data.roNumber)}
             token={token}
             complete={data.isComplete}
             currency={data.shop.currency}
             locale={data.shop.locale}
             timezone={data.shop.timezone}
           />
-        )}
-
-        {activeTab === "chat" && <CustomerConversation token={token} complete={data.isComplete} />}
+        </div>
+        <div key={"chat-" + token} hidden={activeTab !== "chat"}>
+          <CustomerConversation
+            active={activeTab === "chat"}
+            token={token}
+            complete={data.isComplete}
+          />
+        </div>
       </main>
     </div>
   );

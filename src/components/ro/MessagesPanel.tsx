@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { useRuntime } from "@/lib/admin";
 import { useAuth } from "@/lib/auth-context";
 import { parseAppError } from "@/lib/errors";
 import { formatPhone } from "@/lib/phone";
@@ -30,6 +31,7 @@ const STATUS_ICON = {
 
 export function MessagesPanel({ order }: { order: BoardOrder }) {
   const { can, me } = useAuth();
+  const features = useRuntime().data?.features;
   const qc = useQueryClient();
   const messagesResult = useInfiniteQuery({
     queryKey: ["messages", order.customer_id],
@@ -99,7 +101,7 @@ export function MessagesPanel({ order }: { order: BoardOrder }) {
         />
       </div>
 
-      {can("messages.send") && (
+      {features?.messaging !== false && can("messages.send") && (
         <div className="space-y-2 rounded-lg border p-4">
           <label htmlFor="whatsapp-template" className="label-caps">
             Customer update

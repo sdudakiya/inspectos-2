@@ -475,7 +475,9 @@ it("16 provides a native keyboard toggle tied to the lane", async () => {
   if (keyboard) {
     await act(() => keyboard.keyboard(" "));
     expect(button).toHaveAttribute("aria-expanded", "true");
-    expect(document.getElementById(button.getAttribute("aria-controls")!)).toBeVisible();
+    await waitFor(() =>
+      expect(document.getElementById(button.getAttribute("aria-controls")!)).toBeVisible(),
+    );
   }
 });
 it("17 gives the native photo input a tab stop", () => {
@@ -537,6 +539,10 @@ it("32 keeps decisions across a visit to chat", async () => {
   render(<Portal />);
   await click("Approve Front brakes");
   await click("Chat");
+  input(screen.getByLabelText("Message to service advisor"), "Can I collect after 5?");
+  await click("Invoice & Pickup");
+  await click("Chat");
+  expect(screen.getByLabelText("Message to service advisor")).toHaveValue("Can I collect after 5?");
   await click("Inspection");
   expect(screen.getByRole("button", { name: "Approve Front brakes" })).toHaveAttribute(
     "aria-pressed",
@@ -784,4 +790,123 @@ it("a voided invoice keeps its number reserved and a new draft requires a unique
   expect(screen.getByRole("alert")).toHaveTextContent("already used");
   input(number, "INV-1021-3");
   expect(issue).toBeEnabled();
+});
+
+it("an advisor can queue a new finding after a lost reply with the same request ID", async () => {
+  mock.rpc.mockRejectedValueOnce(new Error("Network offline"));
+  render(<InspectionItem {...props} item={undefined} />);
+  await click("Now");
+  await screen.findByText("Retry save");
+  const [name, args] = mock.rpc.mock.calls[0]!;
+  expect(name).toBe("create_dvi_finding");
+  expect(args.p_request_id).toBeTruthy();
+  await click("Queue edit on this device");
+  expect(mock.queue).toHaveBeenCalledWith(
+    expect.objectContaining({
+      requestId: args.p_request_id,
+      userId: "user",
+      shopId: "shop",
+      args: expect.objectContaining({ p_condition: "red", p_title: "Pads" }),
+    }),
+  );
+});
+it("an advisor can add notes and a price to a queued template finding", async () => {
+  render(
+    <InspectionItem
+      {...props}
+      item={undefined}
+      queued={{
+        id: "job",
+        requestId: "same",
+        userId: "user",
+        shopId: "shop",
+        kind: "finding",
+        createdAt: "2026-01-01",
+        title: "Pads",
+        args: {
+          p_dvi: "d",
+          p_category: "Brakes",
+          p_title: "Pads",
+          p_condition: "red",
+          p_notes: "Front",
+          p_cost: 45,
+        },
+      }}
+    />,
+  );
+  expect(await screen.findByDisplayValue("Front")).toBeVisible();
+  expect(screen.getByText("Queued on this device")).toBeVisible();
+  input(screen.getByPlaceholderText("Estimated price"), "50");
+  await click("Save changes");
+  expect(mock.queue).toHaveBeenCalledWith(
+    expect.objectContaining({
+      id: "job",
+      requestId: "same",
+      args: expect.objectContaining({ p_notes: "Front", p_cost: 50 }),
+    }),
+  );
+});
+
+it("shows the outstanding balance, isolates invoice printing and closes completed pickup", async () => {
+  const invoice = {
+    id: "first",
+    number: "A1",
+    currency: "USD",
+    lines: [],
+    taxCents: 0,
+    totalCents: 12000,
+    collectedCents: 4500,
+  };
+  mock.query.mockImplementation(({ queryKey: k }) =>
+    k[0] === "customer-collection"
+      ? { data: { collected: true, slots: [] } }
+      : k[0] === "customer-billing"
+        ? { data: [invoice, { ...invoice, id: "second", number: "A2", collectedCents: 12000 }] }
+        : empty,
+  );
+  render(
+    <CustomerBillingAndCollection
+      token="x"
+      complete
+      currency="USD"
+      locale="en-US"
+      timezone="UTC"
+    />,
+  );
+  expect(screen.getByText("Outstanding balance").parentElement).toHaveTextContent("$75.00");
+  await waitFor(() => expect(screen.getByText("Paid in full")).toBeVisible());
+  await waitFor(() => expect(screen.getByText("Vehicle collected")).toBeVisible());
+  expect(screen.queryByRole("combobox")).toBeNull();
+  const print = vi.spyOn(window, "print").mockImplementation(() => {});
+  try {
+    await press(screen.getAllByRole("button", { name: "Print / PDF" })[0]!);
+    expect(print).toHaveBeenCalledOnce();
+    expect(document.querySelectorAll("[data-print-invoice]")).toHaveLength(1);
+    expect(document.querySelector("[data-print-invoice]")).toHaveTextContent("#A1");
+    window.dispatchEvent(new Event("afterprint"));
+    expect(document.querySelector("[data-print-invoice]")).toBeNull();
+  } finally {
+    print.mockRestore();
+  }
+});
+it("only offers key handover once the vehicle is ready for pickup", () => {
+  let ready = false;
+  mock.query.mockImplementation(({ queryKey: k }) =>
+    k[1] === "appointments"
+      ? { data: [{ ...appointment, kind: "collection", state: "arrived", repair_order_id: "ro" }] }
+      : k[0] === "statuses"
+        ? { data: [{ id: "end", is_terminal: true }] }
+        : k[0] === "board"
+          ? {
+              data: [
+                { ...order, current_status_id: ready ? "end" : "working", qc_status: "passed" },
+              ],
+            }
+          : empty,
+  );
+  const { rerender } = render(<Schedule />);
+  expect(screen.getByRole("button", { name: "Confirm key handover" })).toBeDisabled();
+  ready = true;
+  rerender(<Schedule />);
+  expect(screen.getByRole("button", { name: "Confirm key handover" })).toBeEnabled();
 });

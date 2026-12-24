@@ -7,9 +7,9 @@ it("connects each role in the sample job and supports jumping back", () => {
   const steps = within(screen.getByRole("group", { name: "Sample brake repair" }));
   expect(screen.getByRole("button", { name: "Previous role" })).toBeDisabled();
   for (const role of [
-    "Technician",
     "Car owner",
     "Parts specialist",
+    "Technician",
     "Quality control",
     "Workshop owner",
     "Start again",
@@ -21,5 +21,5 @@ it("connects each role in the sample job and supports jumping back", () => {
   }
   fireEvent.click(steps.getByRole("button", { name: "Quality control" }));
   fireEvent.click(screen.getByRole("button", { name: "Previous role" }));
-  expect(steps.getByRole("button", { pressed: true })).toHaveAccessibleName("Parts specialist");
+  expect(steps.getByRole("button", { pressed: true })).toHaveAccessibleName("Technician");
 });

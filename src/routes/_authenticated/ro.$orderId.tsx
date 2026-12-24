@@ -1,3 +1,4 @@
+import { useRuntime } from "@/lib/admin";
 import { operationsQuery } from "@/lib/operations";
 import { CorrectOrderIdentity } from "@/components/operations/CorrectOrderIdentity";
 import { RepairWorkPanel } from "@/components/operations/RepairWorkPanel";
@@ -104,18 +105,22 @@ function OrderPage() {
   const { orderId } = Route.useParams();
   const { inspectionId, tab: requestedTab } = Route.useSearch();
   const [pendingEdits, setPendingEdits] = useState(false);
-  const tab = requestedTab ?? "inspection";
+  const { can, me } = useAuth();
+  const tab =
+    requestedTab ??
+    (["technician", "quality_analyst"].includes(me?.role ?? "") ? "work" : "inspection");
   const tabStrip = useRef<HTMLDivElement>(null);
 
   useBlocker({
     shouldBlockFn: () =>
-      pendingEdits && !confirm("Leave this order and discard unsaved changes or pending uploads?"),
+      pendingEdits &&
+      !confirm("Leave the inspection and discard unsaved changes or pending uploads?"),
     enableBeforeUnload: pendingEdits,
   });
 
-  const { can, me } = useAuth();
   const canInspection = can("dvi.view") || can("dvi.edit") || can("dvi.send");
-  const canWork = can("dvi.edit") || can("qc.signoff") || can("ro.assign_bay");
+  const baysEnabled = useRuntime().data?.features?.bays !== false;
+  const canWork = can("repair.perform") || can("qc.signoff") || can("ro.assign_bay");
   const canParts = can("parts.manage") || can("ro.transition");
   const canCoordination = can("messages.view") || can("messages.send") || can("ro.create");
   const canBill = can("reports.shop");
@@ -238,8 +243,12 @@ function OrderPage() {
   const status = statuses.find((s) => s.id === order.current_status_id);
   const statusName = (id: unknown) => statuses.find((s) => s.id === id)?.label ?? "—";
   const eta = etaState(order.eta_due_at, now);
-  const techs = staff.filter((s) => s.is_active && (s.role === "technician" || s.role === "owner"));
-  const advisors = staff.filter((s) => s.is_active);
+  const techs = staff.filter(
+    (s) => s.is_active && ["technician", "owner", "mso_admin"].includes(s.role),
+  );
+  const advisors = staff.filter(
+    (s) => s.is_active && ["advisor", "owner", "mso_admin"].includes(s.role),
+  );
 
   return (
     <div className="page max-w-5xl space-y-5 animate-fade-in">
@@ -269,7 +278,7 @@ function OrderPage() {
               <span className="inline-flex items-center rounded-md border border-primary/30 bg-primary/10 px-2.5 py-0.5 font-mono text-xs font-bold text-primary">
                 RO #{order.ro_number}
               </span>
-              <span className="rounded-full bg-secondary/15 border border-secondary/30 px-2.5 py-0.5 text-xs font-semibold text-secondary">
+              <span className="rounded-full bg-secondary/15 border border-secondary/30 px-2.5 py-0.5 text-xs font-semibold text-foreground">
                 {order.wait_type}
               </span>
               {order.keytag && (
@@ -433,7 +442,10 @@ function OrderPage() {
               toast.success("Service advisor updated");
             }}
           >
-            <SelectTrigger className="h-7 w-full border-border/40 bg-card/60 text-xs">
+            <SelectTrigger
+              aria-label="Service advisor"
+              className="h-7 w-full border-border/40 bg-card/60 text-xs"
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent className="glass-raised">
@@ -451,7 +463,12 @@ function OrderPage() {
         <Stat label="Assigned Bay">
           <Select
             value={status?.is_terminal ? "none" : (order.bay_id ?? "none")}
-            disabled={!can("ro.assign_bay") || !!order.is_archived || !!status?.is_terminal}
+            disabled={
+              !can("ro.assign_bay") ||
+              !!order.is_archived ||
+              !!status?.is_terminal ||
+              (!baysEnabled && !order.bay_id)
+            }
             onValueChange={async (v) => {
               const { error } = await supabase.rpc("assign_bay", {
                 p_order: order.id!,
@@ -462,16 +479,21 @@ function OrderPage() {
               qc.invalidateQueries({ queryKey: ["order", orderId] });
             }}
           >
-            <SelectTrigger className="h-7 w-full border-border/40 bg-card/60 text-xs">
+            <SelectTrigger
+              aria-label="Assigned bay"
+              className="h-7 w-full border-border/40 bg-card/60 text-xs"
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent className="glass-raised">
               <SelectItem value="none">No bay</SelectItem>
-              {bays.map((b) => (
-                <SelectItem key={b.id} value={b.id}>
-                  {b.name}
-                </SelectItem>
-              ))}
+              {bays
+                .filter((b) => baysEnabled || b.id === order.bay_id)
+                .map((b) => (
+                  <SelectItem key={b.id} value={b.id}>
+                    {b.name}
+                  </SelectItem>
+                ))}
             </SelectContent>
           </Select>
         </Stat>
@@ -490,7 +512,10 @@ function OrderPage() {
               qc.invalidateQueries({ queryKey: ["order", orderId] });
             }}
           >
-            <SelectTrigger className="h-7 w-full border-border/40 bg-card/60 text-xs">
+            <SelectTrigger
+              aria-label="Technician"
+              className="h-7 w-full border-border/40 bg-card/60 text-xs"
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent className="glass-raised">
@@ -525,11 +550,6 @@ function OrderPage() {
       <Tabs
         value={resolvedTab}
         onValueChange={(value) => {
-          if (
-            pendingEdits &&
-            !confirm("Discard unsaved inspection changes or pending uploads and switch tabs?")
-          )
-            return;
           void navigate({
             to: "/ro/$orderId",
             params: { orderId },
@@ -713,6 +733,10 @@ function OrderPage() {
                           <b className="text-primary">{statusName(p.toStatusId)}</b> after{" "}
                           {formatDuration(Number(p.durationSeconds ?? 0))}
                           {p.notes ? ` — ${p.notes}` : ""}
+                        </>
+                      ) : h.event_type === "WORKFLOW_QC" ? (
+                        <>
+                          Quality check {p.passed ? "passed" : "failed"} · {String(p.note ?? "")}
                         </>
                       ) : h.event_type === "RO_IDENTITY_CORRECTED" ? (
                         <>

@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { useRuntime } from "@/lib/admin";
 import { useAuth } from "@/lib/auth-context";
 import { supabase } from "@/integrations/supabase/client";
 import { formatMoney } from "@/lib/locale";
@@ -50,12 +51,13 @@ type Report = {
 
 function Reports() {
   const { me, can } = useAuth();
+  const features = useRuntime().data?.features;
   const [days, setDays] = useState(30);
   const [all, setAll] = useState(false);
 
   const report = useQuery({
     queryKey: ["reports", me?.shop?.id, days, all],
-    enabled: can("reports.shop"),
+    enabled: features?.reports !== false && can("reports.shop"),
     refetchInterval: 60000,
     queryFn: async () => {
       const { data, error } = await supabase.rpc("operations_report", {
@@ -67,6 +69,8 @@ function Reports() {
     },
   });
 
+  if (features?.reports === false)
+    return <p className="page">Reports are disabled for this workshop.</p>;
   if (!can("reports.shop")) {
     return (
       <div className="flex h-96 flex-col items-center justify-center p-6 text-center">

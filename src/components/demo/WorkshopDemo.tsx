@@ -21,6 +21,7 @@ import {
   Clock3,
   ReceiptText,
 } from "lucide-react";
+import { useNow, formatDuration } from "@/lib/time";
 import car from "@/assets/overhead.png";
 import {
   roles,
@@ -49,7 +50,7 @@ const icons = {
   parts: Package,
   qc: ClipboardCheck,
 };
-const storageKey = "claritauto:practice-visit:1";
+const storageKey = "claritauto:practice-visit:2";
 function restore(mode: Role | null): Visit {
   try {
     const raw = sessionStorage.getItem(mode ? storageKey + mode : storageKey);
@@ -66,6 +67,31 @@ function restore(mode: Role | null): Visit {
     /* Local files and private browsing may block storage. */
   }
   return mode ? rehearse(newVisit(), mode) : newVisit();
+}
+function LaborTimer({ v, patch }: { v: Visit; patch: (change: Partial<Visit>) => void }) {
+  const now = useNow();
+  const start = v.laborStartedAt;
+  const elapsed = (time: number) => v.laborMs + (start == null ? 0 : Math.max(0, time - start));
+  return (
+    <div className="wd-total">
+      <span>
+        Labor · <b role="timer">{formatDuration(elapsed(now) / 1000)}</b>
+      </span>
+      <button
+        type="button"
+        className="wd-text"
+        onClick={() =>
+          patch(
+            start == null
+              ? { laborStartedAt: Date.now() }
+              : { laborStartedAt: null, laborMs: elapsed(Date.now()) },
+          )
+        }
+      >
+        {start == null ? (v.laborMs ? "Resume labor" : "Start labor") : "Stop labor"}
+      </button>
+    </div>
+  );
 }
 function Toggle({
   checked,
@@ -205,7 +231,7 @@ function Overview({ visit: v }: { visit: Visit }) {
         </div>
         <div>
           <small>{atLeast(v, "keys") ? "Collected" : "Authorized"}</small>
-          <b>{atLeast(v, "stock") ? money(total) : "Pending"}</b>
+          <b>{atLeast(v, "acknowledge") ? money(total) : "Pending"}</b>
         </div>
       </div>
       <p>
@@ -237,10 +263,19 @@ export function WorkshopDemo() {
     }
     return null;
   });
-  return <Workspace key={mode ?? "team"} mode={mode} choose={choose} />;
+  const visits = useRef(new Map<Role | null, Visit>());
+  return <Workspace key={mode ?? "team"} mode={mode} choose={choose} visits={visits.current} />;
 }
-function Workspace({ mode, choose }: { mode: Role | null; choose: (r: Role | null) => void }) {
-  const [v, set] = useState(() => restore(mode));
+function Workspace({
+  mode,
+  choose,
+  visits,
+}: {
+  mode: Role | null;
+  choose: (r: Role | null) => void;
+  visits: Map<Role | null, Visit>;
+}) {
+  const [v, set] = useState(() => visits.get(mode) ?? restore(mode));
   const [panel, open] = useState<"roles" | "history" | "reset" | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
@@ -261,13 +296,14 @@ function Workspace({ mode, choose }: { mode: Role | null; choose: (r: Role | nul
       lines: old.lines.map((l, i) => (i === index ? { ...l, ...changes } : l)),
     }));
   useEffect(() => {
+    visits.set(mode, v);
     try {
       sessionStorage.setItem(storageKey + ":mode", mode ?? "");
       sessionStorage.setItem(mode ? storageKey + mode : storageKey, JSON.stringify(v));
     } catch {
       /* Remain usable in memory. */
     }
-  }, [v, mode]);
+  }, [v, mode, visits]);
   useEffect(() => {
     if (panel) {
       dialog.current?.showModal();
@@ -276,10 +312,15 @@ function Workspace({ mode, choose }: { mode: Role | null; choose: (r: Role | nul
   }, [panel]);
   useEffect(() => {
     scroll.current?.scrollTo(0, 0);
-  }, [role, stage]);
+  }, [role, stage, v.log.length]);
   function commit(fail = false) {
     const result = advance(v, fail);
     set(mode ? rehearse(result, mode) : result);
+    if (mode && fail) {
+      requestAnimationFrame(() =>
+        scroll.current?.querySelector("h1")?.focus({ preventScroll: true }),
+      );
+    }
   }
   function switchRole(r: Role) {
     patch({ role: r });
@@ -321,7 +362,7 @@ function Workspace({ mode, choose }: { mode: Role | null; choose: (r: Role | nul
                       <b>
                         {l.status === "good"
                           ? "Passed"
-                          : atLeast(v, "stock")
+                          : atLeast(v, "acknowledge")
                             ? l.decision === "yes"
                               ? "Approved"
                               : "Declined"
@@ -400,7 +441,9 @@ function Workspace({ mode, choose }: { mode: Role | null; choose: (r: Role | nul
               current={v.tech}
               choose={(tech) => patch({ tech })}
             />
-            <small>Assigning this job opens it in {v.tech}’s work queue.</small>
+            <small>
+              The advisor inspects the vehicle. {v.tech} starts repairs after customer approval.
+            </small>
           </>
         );
       case "inspect":
@@ -435,7 +478,7 @@ function Workspace({ mode, choose }: { mode: Role | null; choose: (r: Role | nul
       case "quote":
         return (
           <>
-            <p>{v.tech} submitted three checks. Prices include parts and labor in USD.</p>
+            <p>Your inspection is complete. Prices include parts and labor in USD.</p>
             {lines.map((l, i) => (
               <div className="wd-quote" key={i}>
                 <div>
@@ -498,6 +541,31 @@ function Workspace({ mode, choose }: { mode: Role | null; choose: (r: Role | nul
             )}
           </>
         );
+      case "acknowledge":
+        return (
+          <>
+            <p>
+              {v.customer} has responded.{" "}
+              {approved.length
+                ? "Release only the approved items to parts and " + v.tech + "."
+                : "No repairs were approved. Continue to handover without parts, labor or QC."}
+            </p>
+            <div className="wd-list">
+              {lines.map(
+                (l, i) =>
+                  l.status === "service" && (
+                    <div key={i}>
+                      <span>{checks[i]!.name}</span>
+                      <b>{l.decision === "yes" ? money(Number(l.price)) : "Declined"}</b>
+                    </div>
+                  ),
+              )}
+            </div>
+            <div className="wd-total">
+              Approved total <b>{money(total)}</b>
+            </div>
+          </>
+        );
       case "stock":
       case "repair":
         return (
@@ -508,6 +576,7 @@ function Workspace({ mode, choose }: { mode: Role | null; choose: (r: Role | nul
                 ? "Reserve one of each approved part for " + v.tech + "."
                 : "Only complete the work approved by " + v.customer + "."}
             </p>
+            {stage === "repair" && <LaborTimer v={v} patch={patch} />}
             {v.rework && (
               <div className="wd-note">
                 <b>Returned by QC</b>
@@ -709,12 +778,19 @@ function Workspace({ mode, choose }: { mode: Role | null; choose: (r: Role | nul
               <small>RO #2048 · {v.plate || "New arrival"}</small>
               <h2>Porsche 911</h2>
             </div>
-            <button aria-label="Visit progress" onClick={() => open("history")}>
+            <button
+              aria-label={
+                stage === "done"
+                  ? "Collected · Visit progress"
+                  : step + 1 + " / " + (sequence.length - 1) + " · Visit progress"
+              }
+              onClick={() => open("history")}
+            >
               {stage === "done" ? <Check size={18} /> : <Clock3 size={16} />}{" "}
-              {stage === "done" ? "Collected" : step + 1 + " / 12"}
+              {stage === "done" ? "Collected" : step + 1 + " / " + (sequence.length - 1)}
             </button>
           </div>
-          {mode && role !== "tech" && role !== "driver" ? (
+          {mode && !inspecting && role !== "tech" && role !== "driver" ? (
             <div className="desk" data-role={role}>
               <h2>
                 <Icon />
@@ -743,7 +819,13 @@ function Workspace({ mode, choose }: { mode: Role | null; choose: (r: Role | nul
                       <div className="wd-between" key={i}>
                         <b>{role === "parts" ? checks[i]!.part : checks[i]!.name}</b>
                         <span>
-                          {role === "parts" ? (l.issued ? "Reserved" : "1 needed") : v.bay}
+                          {role === "parts"
+                            ? l.issued
+                              ? stage === "stock"
+                                ? "Reserved"
+                                : "Issued"
+                              : "1 needed"
+                            : v.bay}
                         </span>
                       </div>
                     ),
@@ -786,14 +868,14 @@ function Workspace({ mode, choose }: { mode: Role | null; choose: (r: Role | nul
             <Roadmap visit={v} />
           </section>
         </aside>
-        <main key={role + stage}>
+        <main key={role + stage + v.log.length}>
           <div className="wd-between wd-person">
             <span>{person(v, role)}</span>
             <button onClick={() => open("roles")}>
               {mode ? "Change journey" : "Switch persona"} <ChevronDown size={14} />
             </button>
           </div>
-          <h1 aria-live="polite">
+          <h1 tabIndex={-1} aria-live="polite">
             {stage === "done" && current && <CheckCircle2 size={28} />}
             {current
               ? heading
@@ -854,7 +936,11 @@ function Workspace({ mode, choose }: { mode: Role | null; choose: (r: Role | nul
                       ? "Continue inspection"
                       : "Choose a finding above"
                     : issue ||
-                      (mode ? "Simulate handoffs · " + roles[next][0] : "Next · " + roles[next][0])}
+                      (next === role
+                        ? "Next · " + stages[nextStage(v)][1]
+                        : mode
+                          ? "Simulate handoffs · " + roles[next][0]
+                          : "Next · " + roles[next][0])}
                 </small>
               )}
             </span>

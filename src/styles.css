@@ -92,12 +92,12 @@ html[data-theme="daylight-clean"],
   --card-foreground: var(--foreground);
   --popover: #fff;
   --popover-foreground: var(--foreground);
-  --primary: #be4029;
+  --primary: #a53320;
   --primary-foreground: #fff;
   --secondary: #e0e9ef;
   --secondary-foreground: #233947;
   --muted: #f2f4f6;
-  --muted-foreground: #526371;
+  --muted-foreground: #455867;
   --accent: #ffe7df;
   --accent-foreground: #862e1d;
   --destructive: #ba2a36;
@@ -733,5 +733,29 @@ html[data-theme="stealth-titanium"] {
   .toaster,
   button[aria-label="Sign out"] {
     display: none !important;
+  }
+}
+
+@media print {
+  /* Keep only the selected invoice and the elements that contain it. */
+  body:has([data-print-invoice]) :is(header, footer, button, aside, [role="status"]),
+  .driver-portal:has([data-print-invoice])
+    :not(:has([data-print-invoice])):not([data-print-invoice], [data-print-invoice] *) {
+    display: none !important;
+  }
+  .driver-portal:has([data-print-invoice]),
+  .driver-portal [data-print-invoice] {
+    display: block;
+    min-height: 0;
+    background: white !important;
+    box-shadow: none;
+    border: none;
+  }
+  [data-print-invoice] * {
+    color: black !important;
+    background: transparent !important;
+  }
+  [data-print-invoice] > div > div {
+    break-inside: avoid;
   }
 }

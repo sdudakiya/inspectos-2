@@ -1,3 +1,4 @@
+import { workshopHome } from "@/lib/permissions";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { ArrowLeft, Eye, EyeOff, KeyRound, Store, UserRoundPlus } from "lucide-react";
@@ -77,7 +78,7 @@ function SignIn() {
         if (!active) return;
         const last = shops.find((w) => w.last) ?? (shops.length === 1 ? shops[0] : undefined);
         window.location.replace(
-          manager ? "/admin" : last ? "/app/" + last.id + "/board" : "/workspaces",
+          manager ? "/admin" : last ? "/app/" + last.id + workshopHome(last.role) : "/workspaces",
         );
       })
       .catch(() => {

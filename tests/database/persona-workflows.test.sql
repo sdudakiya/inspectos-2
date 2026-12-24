@@ -18,8 +18,39 @@ SELECT operations_action('customer_email',:'ro','{"email":"updated@example.inval
 SELECT pg_temp.assert_true((SELECT c.email='updated@example.invalid' FROM customers c JOIN repair_orders r ON r.customer_id=c.id WHERE r.id=:'ro'),'staff can correct existing customer email');
 SELECT pg_temp.reject(format('SELECT operations_action(''customer_email'',%L,''{"email":"stale@example.invalid","expectedEmail":"customer@example.invalid"}'')',:'ro'),'customer contact updates reject a stale editing base');
 SELECT operations_action('customer_email',:'ro','{"email":"customer@example.invalid","expectedEmail":"updated@example.invalid"}');
+INSERT INTO staff_invites(shop_id,email,role) VALUES
+ (:'shop','advisor@example.invalid','advisor'),(:'shop','mechanic@example.invalid','technician'),(:'shop','qa@example.invalid','quality_analyst');
+RESET ROLE;
+INSERT INTO auth.users(id,email) VALUES
+ ('60000000-0000-4000-8000-000000000006','advisor@example.invalid'),
+ ('70000000-0000-4000-8000-000000000007','mechanic@example.invalid'),
+ ('80000000-0000-4000-8000-000000000008','qa@example.invalid');
+RESET ROLE;
+SET request.jwt.claim.sub='70000000-0000-4000-8000-000000000007';
+SET ROLE authenticated;
+SELECT pg_temp.reject(format('SELECT dvi_start(%L,NULL)',:'ro'),'technician cannot start advisor inspection');
+RESET ROLE;
+SET request.jwt.claim.sub='60000000-0000-4000-8000-000000000006';
+SET ROLE authenticated;
+SELECT pg_temp.reject(format('SELECT assign_technician(%L,%L)',:'ro',auth.uid()),'advisor cannot be assigned technician work');
+SELECT pg_temp.reject(format('SELECT assign_advisor(%L,%L)',:'ro','70000000-0000-4000-8000-000000000007'),'technician cannot be assigned advisor inspections');
+SELECT assign_advisor(:'ro',auth.uid());
+SELECT assign_technician(:'ro','70000000-0000-4000-8000-000000000007');
+SELECT pg_temp.assert_true(work_queue_page('handoffs')->'items'->0->>'id'=:'ro','advisor sees check-in needing inspection');
 SELECT dvi_start(:'ro',NULL) AS dvi \gset
-SELECT save_dvi_item(:'dvi','Brakes','Front pads','red','Replace',100) AS item \gset
+SELECT gen_random_uuid() AS request \gset
+SELECT create_dvi_finding(:'dvi','Brakes','Front pads','red','Replace',100,:'request') AS item \gset
+SELECT pg_temp.assert_true(create_dvi_finding(:'dvi','Brakes','Front pads','red','Replace',100,:'request')=:'item'
+ AND (SELECT count(*)=1 FROM dvi_items WHERE dvi_id=:'dvi' AND title='Front pads'),'advisor retries after lost response without duplicate');
+SELECT pg_temp.reject(format('SELECT create_dvi_finding(%L,''Brakes'',''Front pads'',''red'',''Changed'',100,%L)',:'dvi',:'request'),'retry cannot overwrite new content');
+RESET ROLE;
+SET request.jwt.claim.sub='70000000-0000-4000-8000-000000000007';
+SET ROLE authenticated;
+SELECT pg_temp.reject(format('SELECT create_dvi_finding(%L,''Brakes'',''Rear pads'',''red'',''Replace'',100,%L)',:'dvi',:'request'),'technician cannot submit advisor findings');
+RESET ROLE;
+SET request.jwt.claim.sub='60000000-0000-4000-8000-000000000006';
+SET ROLE authenticated;
+
 SELECT pg_temp.reject(format('SELECT dvi_send(%L)',:'dvi'),'publishing requires inspection submit and review');
 SELECT operations_action('submit_inspection',:'ro');
 SELECT operations_action('review_inspection',:'ro');
@@ -28,6 +59,7 @@ SELECT pg_temp.assert_true((SELECT reviewed_at IS NULL AND submitted_at IS NULL 
 SELECT operations_action('submit_inspection',:'ro');
 SELECT operations_action('review_inspection',:'ro');
 SELECT dvi_send(:'dvi')->>'token' AS token \gset
+SELECT pg_temp.assert_true(create_dvi_finding(:'dvi','Brakes','Front pads','red','Replace',100,:'request')=:'item','lost advisor reply reconciles after publication without editing the estimate');
 SELECT pg_temp.assert_true((SELECT count(*)=1 FROM followups WHERE repair_order_id=:'ro' AND kind='approval'),'publishing creates approval follow-up');
 SELECT pg_temp.reject(format('SELECT operations_action(''clock_start'',%L)',:'ro'),'labor refused without customer approval');
 RESET ROLE;
@@ -43,14 +75,67 @@ SELECT pg_temp.assert_true((SELECT count(*)=0 FROM followups WHERE repair_order_
 SELECT id AS task FROM work_tasks WHERE repair_order_id=:'ro' \gset
 SELECT pg_temp.reject(format('SELECT operations_action(''task'',%L,jsonb_build_object(''id'',%L,''state'',''working''))',:'ro',:'task'),'tasks refused before advisor acknowledgment');
 SELECT acknowledge_approval(:'dvi');
+SELECT pg_temp.reject(format('SELECT operations_action(''clock_start'',%L)',:'ro'),'advisor cannot start labor');
+SELECT pg_temp.reject(format('SELECT operations_action(''task'',%L,jsonb_build_object(''id'',%L,''state'',''working''))',:'ro',:'task'),'advisor cannot perform approved work');
+RESET ROLE;
+SET request.jwt.claim.sub='70000000-0000-4000-8000-000000000007';
+SET ROLE authenticated;
+SELECT pg_temp.assert_true(work_queue_page('mine')->'items'->0->>'id'=:'ro' AND repair_context(:'ro')->'approved' ? :'item','assigned technician sees approved repairs');
 SELECT operations_action('task',:'ro',jsonb_build_object('id',:'task','state','working'));
 SELECT operations_action('clock_start',:'ro');
+RESET ROLE;
+SET request.jwt.claim.sub='80000000-0000-4000-8000-000000000008';
+SET ROLE authenticated;
 SELECT pg_temp.reject(format('SELECT operations_action(''qc'',%L,''{"roadTest":true,"repairCheck":true,"passed":true,"note":"Verified repairs"}''::jsonb)',:'ro'),'QC refused with unfinished tasks');
+RESET ROLE;
+SET request.jwt.claim.sub='70000000-0000-4000-8000-000000000007';
+SET ROLE authenticated;
 SELECT operations_action('task',:'ro',jsonb_build_object('id',:'task','state','done'));
+RESET ROLE;
+SET request.jwt.claim.sub='80000000-0000-4000-8000-000000000008';
+SET ROLE authenticated;
 SELECT pg_temp.reject(format('SELECT operations_action(''qc'',%L,''{"roadTest":true,"repairCheck":true,"passed":true,"note":"Verified repairs"}''::jsonb)',:'ro'),'QC refused with running labor clock');
+RESET ROLE;
+SET request.jwt.claim.sub='70000000-0000-4000-8000-000000000007';
+SET ROLE authenticated;
 SELECT operations_action('clock_stop',:'ro','{"note":"Finished repairs"}');
+RESET ROLE;
+SET request.jwt.claim.sub='80000000-0000-4000-8000-000000000008';
+SET ROLE authenticated;
+SELECT operations_action('qc',:'ro','{"roadTest":true,"repairCheck":true,"passed":false,"note":"Repeat road test"}');
+SELECT pg_temp.assert_true(work_queue_page('recheck')->'items'->0->>'id'=:'ro' AND repair_context(:'ro')->>'failure'='Repeat road test','QA sees failed jobs and rework notes');
+RESET ROLE;
+SET request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
+SET ROLE authenticated;
+SELECT id AS terminal_id FROM status_pipelines WHERE shop_id=:'shop' AND is_terminal AND requires_qc_signoff LIMIT 1 \gset
+RESET ROLE;
+SET request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
+SET ROLE authenticated;
+SELECT pg_temp.reject(format('SELECT transition_order(%L,%L,p_qc_signoff=>true)',:'ro',:'terminal_id'),'failed QC cannot be signed off inline');
+RESET ROLE;
+SET request.jwt.claim.sub='80000000-0000-4000-8000-000000000008';
+SET ROLE authenticated;
+SELECT pg_temp.reject(format('SELECT operations_action(''qc'',%L,''{"roadTest":true,"repairCheck":true,"passed":true,"note":"Premature pass"}''::jsonb)',:'ro'),'failed QC requires rework');
+RESET ROLE;
+SET request.jwt.claim.sub='70000000-0000-4000-8000-000000000007';
+SET ROLE authenticated;
+SELECT operations_action('task',:'ro',jsonb_build_object('id',:'task','state','pending'));
+RESET ROLE;
+SET request.jwt.claim.sub='70000000-0000-4000-8000-000000000007';
+SET ROLE authenticated;
+SELECT operations_action('task',:'ro',jsonb_build_object('id',:'task','state','done'));
+RESET ROLE;
+SET request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
+SET ROLE authenticated;
+SELECT pg_temp.reject(format('SELECT transition_order(%L,%L,p_qc_signoff=>true)',:'ro',:'terminal_id'),'rework still requires fresh QC');
+RESET ROLE;
+SET request.jwt.claim.sub='80000000-0000-4000-8000-000000000008';
+SET ROLE authenticated;
 SELECT operations_action('qc',:'ro','{"roadTest":true,"repairCheck":true,"passed":true,"note":"Verified repairs"}');
 SELECT pg_temp.assert_true((SELECT qc_status='passed' FROM repair_orders WHERE id=:'ro'),'QC pass recorded');
+RESET ROLE;
+SET request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
+SET ROLE authenticated;
 SELECT operations_action('part_create',:'ro','{"title":"Pads","sku":"PAD-001","quantity":2}');
 SELECT id AS part FROM part_requests WHERE repair_order_id=:'ro' \gset
 SELECT id AS vendor FROM parts_vendors WHERE shop_id=:'shop' LIMIT 1 \gset
@@ -60,6 +145,7 @@ SELECT operations_action('part_update',:'ro',jsonb_build_object('id',:'part','st
 SELECT pg_temp.assert_true((SELECT state='returned' AND purchase_order IS NOT NULL FROM part_requests WHERE id=:'part'),'parts order/receive/return lifecycle and PO reference');
 SELECT pg_temp.assert_true((SELECT sum(quantity)=0 FROM stock_movements WHERE sku='PAD-001'),'receipts and returns reconcile stock');
 SELECT operations_action('stock_adjust',NULL,'{"sku":"PAD-001","title":"Pads","quantity":5,"note":"Opening stock count"}');
+SELECT pg_temp.assert_true((stock_balances()->'items'->0->>'quantity')::numeric=5,'stock page totals include adjustments, receipts and returns');
 SELECT operations_action('followup',:'ro','{"title":"Maintenance reminder","kind":"maintenance","dueAt":"2027-01-01T10:00:00Z"}');
 SELECT id AS followup FROM followups WHERE repair_order_id=:'ro' AND kind='maintenance' \gset
 SELECT operations_action('followup_done',:'ro',jsonb_build_object('id',:'followup'));
@@ -79,7 +165,8 @@ SELECT id AS appointment FROM appointments WHERE shop_id=:'shop' LIMIT 1 \gset
 SELECT pg_temp.reject(format('SELECT operations_action(''appointment'',%L,jsonb_build_object(''title'',''Conflict'',''phone'',''+14155552671'',''kind'',''service'',''startsAt'',now()+interval ''1 day'',''endsAt'',now()+interval ''1 day 1 hour'',''bayId'',(SELECT id FROM bays WHERE shop_id=%L LIMIT 1)))',:'ro',:'shop'),'overlapping bay appointment refused');
 SELECT operations_action('appointment',:'ro',jsonb_build_object('id',:'appointment','title','Collection','phone','+14155552671','kind','collection','startsAt',now()+interval '2 days','endsAt',now()+interval '2 days 1 hour'));
 SELECT operations_action('appointment_state',NULL,jsonb_build_object('id',:'appointment','state','arrived'));
-SELECT operations_action('appointment_state',NULL,jsonb_build_object('id',:'appointment','state','completed'));
+SELECT pg_temp.reject(format('SELECT operations_action(''appointment_state'',NULL,jsonb_build_object(''id'',%L,''state'',''completed''))',:'appointment'),'collection before ready rejected');
+SELECT operations_action('appointment_state',NULL,jsonb_build_object('id',:'appointment','state','cancelled'));
 SELECT pg_temp.assert_true(jsonb_array_length(operations_report())=1,'owner report available');
 INSERT INTO staff_invites(shop_id,email,role,first_name,last_name) VALUES(:'shop','ops-tech@example.invalid','technician','Test','Technician'),(:'shop','ops-parts@example.invalid','parts_specialist','Test','Parts');
 RESET ROLE;
@@ -118,6 +205,17 @@ SELECT pg_temp.assert_true(jsonb_array_length(portal_billing(:'token'))=0,'void 
 RESET ROLE;
 SET ROLE authenticated;
 
+SELECT id AS handover FROM appointments WHERE repair_order_id=:'ro' AND kind='collection' AND state='booked' \gset
+SELECT pg_temp.reject(format('SELECT operations_action(''appointment'',%L,jsonb_build_object(''title'',''Second pickup'',''phone'',''+14155552671'',''kind'',''collection'',''startsAt'',now()+interval ''3 days'',''endsAt'',now()+interval ''3 days 30 minutes''))',:'ro'),'second collection rejected');
+SELECT operations_action('appointment_state',NULL,jsonb_build_object('id',:'handover','state','arrived'));
+SELECT operations_action('appointment_state',NULL,jsonb_build_object('id',:'handover','state','completed'));
+SELECT pg_temp.assert_true((SELECT collected_by=auth.uid() AND collected_at IS NOT NULL FROM appointments WHERE id=:'handover'),'records handover staff and time');
+RESET ROLE;
+SET ROLE service_role;
+SELECT pg_temp.assert_true(portal_collection(:'token')->>'collected'='true','portal shows completed handover');
+SELECT pg_temp.reject(format('SELECT portal_collection(%L,%L)',:'token',:'collection_slot'),'collected vehicle cannot rebook');
+RESET ROLE;
+SET ROLE authenticated;
 SELECT pg_temp.reject(format('UPDATE repair_orders SET qc_status=''passed'' WHERE id=%L',:'ro'),'core orders remain read-only');
 SELECT pg_temp.reject(format('INSERT INTO work_tasks(shop_id,repair_order_id,title) VALUES(%L,%L,''bypass'')',:'shop',:'ro'),'tasks cannot be forged by clients');
 SELECT admin_change('local_branch','{"name":"Second branch"}')->>'shop' AS branch \gset

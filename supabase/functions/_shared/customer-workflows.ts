@@ -77,6 +77,15 @@ export async function customerWorkflow(
     Date.parse((data as { booking?: string })?.booking ?? "") !== Date.parse(input.start)
   )
     return { ok: false as const, message: "Pickup could not be confirmed. Refresh availability." };
+  if (error?.message === "ALREADY_COLLECTED")
+    return { ok: false as const, message: "This vehicle has already been collected." };
+  if (error?.message === "PICKUP_EXISTS")
+    return {
+      ok: false as const,
+      message: "Your arrival is recorded. Please see your service advisor.",
+    };
+  if (error?.message === "MODULE_DISABLED")
+    return { ok: false as const, message: "Contact the shop to arrange pickup." };
   if (error?.message === "ORDER_NOT_READY")
     return { ok: false as const, message: "The shop reopened this order. Pickup is unavailable." };
   if (error)

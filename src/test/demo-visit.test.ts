@@ -22,7 +22,7 @@ it("respects persona and step prerequisites", () => {
 it("skips work without approvals and still requires handover", () => {
   const v = inspect();
   v.lines.forEach((l) => (l.decision = "no"));
-  const bill = advance(v);
+  const bill = advance(advance(v));
   expect(bill.stage).toBe("bill");
   expect(summary(bill).total).toBe(0);
   const collection = advance(bill);
@@ -37,11 +37,15 @@ it("retains the approved amount through QC failure, rework and pickup", () => {
   const c = inspect();
   c.lines[0]!.decision = "yes";
   c.lines[1]!.decision = "no";
-  const stock = advance(c);
+  const ack = advance(c);
+  expect(ack).toMatchObject({ role: "advisor", stage: "acknowledge" });
+  expect(run(ack, { role: "tech" }).stage).toBe("acknowledge");
+  const stock = advance(ack);
   expect(advance(stock)).toBe(stock);
   stock.lines[0]!.issued = true;
   const repair = advance(stock);
   repair.lines[0]!.finished = true;
+  expect(run(repair, { laborStartedAt: Date.now() }).stage).toBe("repair");
   const qc = advance(repair);
   expect(advance(qc)).toBe(qc);
   const rework = advance({ ...qc, rework: "Repeat check" }, true);
@@ -67,4 +71,21 @@ it("keeps the chosen persona across handoffs and skips declined work", () => {
   const owner = rehearse(newVisit(), "owner");
   expect(owner.stage).toBe("dispatch");
   expect(rehearse(advance(owner), "owner")).toMatchObject({ role: "owner", stage: "done" });
+});
+
+it.each([
+  ["advisor", "intake"],
+  ["owner", "dispatch"],
+  ["driver", "consent"],
+  ["parts", "stock"],
+  ["tech", "repair"],
+  ["qc", "verify"],
+] as const)("starts the %s rehearsal at its own first action", (role, stage) => {
+  const v = rehearse(newVisit(), role);
+  expect(v).toMatchObject({ role, stage });
+  if (role === "tech" || role === "qc") {
+    expect(v.log.find((e) => e.stage === "inspect")?.by).toBe("Mira Shah");
+    expect(summary(v).approved.every((l) => l.issued)).toBe(true);
+  }
+  if (role === "qc") expect(v.log.find((e) => e.stage === "repair")?.by).toBe(v.tech);
 });

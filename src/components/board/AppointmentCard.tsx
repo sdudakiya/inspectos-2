@@ -53,7 +53,7 @@ export const AppointmentCard = memo(function AppointmentCard({
           className={cn(
             "rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider",
             a.state === "arrived"
-              ? "bg-secondary/20 text-secondary border border-secondary/40"
+              ? "bg-secondary/20 text-foreground border border-secondary/40"
               : "bg-accent text-muted-foreground",
           )}
         >
@@ -100,8 +100,8 @@ export const AppointmentCard = memo(function AppointmentCard({
 
         {bayName && (
           <div className="flex items-center gap-1.5 pl-0.5 text-[11px]">
-            <MapPin className="h-3.5 w-3.5 text-secondary shrink-0" />
-            <span className="font-medium text-secondary">{bayName}</span>
+            <MapPin className="h-3.5 w-3.5 text-foreground shrink-0" />
+            <span className="font-medium text-foreground">{bayName}</span>
           </div>
         )}
       </div>
@@ -117,7 +117,7 @@ export const AppointmentCard = memo(function AppointmentCard({
       <div className="mt-2.5 pt-2 border-t border-border/40 flex items-center justify-between gap-2">
         <Link
           to="/schedule"
-          className="text-[11px] font-semibold text-muted-foreground hover:text-primary flex items-center gap-0.5 transition-colors"
+          className="min-h-11 text-xs font-semibold text-muted-foreground hover:text-primary flex items-center gap-0.5 transition-colors"
         >
           View schedule
           <ChevronRight className="h-3 w-3" />
@@ -127,7 +127,7 @@ export const AppointmentCard = memo(function AppointmentCard({
           <Button
             size="sm"
             onClick={() => onCheckIn(a)}
-            className="h-7 text-xs font-semibold gap-1 bg-primary text-primary-foreground shadow-glow-primary/40 hover:bg-primary/90"
+            className="min-h-11 text-xs font-semibold gap-1 bg-primary text-primary-foreground shadow-glow-primary/40 hover:bg-primary/90"
           >
             <LogIn className="h-3 w-3" />
             Check in

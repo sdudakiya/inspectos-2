@@ -718,7 +718,7 @@ export function QuickAddDialog({
             <div>
               <Label>Wait type</Label>
               <Select value={f.waitType} onValueChange={(v) => setF({ ...f, waitType: v })}>
-                <SelectTrigger>
+                <SelectTrigger aria-label="Wait type">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -754,13 +754,15 @@ export function QuickAddDialog({
               {/* Preset quick buttons */}
               <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                 <span className="text-[11px] text-muted-foreground mr-1">Presets:</span>
-                <button
-                  type="button"
-                  onClick={() => setF({ ...f, eta: getPresetDatetime("today5pm") })}
-                  className="min-h-11 rounded-md border border-input bg-card px-3 py-1 text-xs font-medium text-foreground hover:bg-primary/10 hover:text-primary transition-colors"
-                >
-                  Today 5 PM
-                </button>
+                {new Date().getHours() < 17 && (
+                  <button
+                    type="button"
+                    onClick={() => setF({ ...f, eta: getPresetDatetime("today5pm") })}
+                    className="min-h-11 rounded-md border border-input bg-card px-3 py-1 text-xs font-medium text-foreground hover:bg-primary/10 hover:text-primary transition-colors"
+                  >
+                    Today 5 PM
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setF({ ...f, eta: getPresetDatetime("tomorrow12pm") })}

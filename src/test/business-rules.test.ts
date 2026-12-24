@@ -11,6 +11,15 @@ import { etaState, formatDuration } from "@/lib/time";
 import { parseAppError } from "@/lib/errors";
 
 describe("role permissions", () => {
+  it("separates advisor inspection, technician repairs and independent QC", () => {
+    expect(can("advisor", "dvi.edit")).toBe(true);
+    expect(can("advisor", "repair.perform")).toBe(false);
+    expect(can("technician", "dvi.edit")).toBe(false);
+    expect(can("technician", "repair.perform")).toBe(true);
+    expect(can("technician", "qc.signoff")).toBe(false);
+    expect(can("quality_analyst", "qc.signoff")).toBe(true);
+    expect(can("quality_analyst", "repair.perform")).toBe(false);
+  });
   it("technicians cannot check in vehicles", () =>
     expect(can("technician", "ro.create")).toBe(false));
   it("only owners and MSO admins can reopen completed orders", () => {

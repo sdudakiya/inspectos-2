@@ -14,7 +14,15 @@ type Message = {
   createdAt: string;
 };
 
-export function CustomerConversation({ token, complete }: { token: string; complete: boolean }) {
+export function CustomerConversation({
+  token,
+  complete,
+  active = true,
+}: {
+  token: string;
+  complete: boolean;
+  active?: boolean;
+}) {
   const qc = useQueryClient();
   const [body, setBody] = useState("");
   const [rating, setRating] = useState(0);
@@ -23,6 +31,7 @@ export function CustomerConversation({ token, complete }: { token: string; compl
 
   const messages = useQuery({
     queryKey: ["customer-conversation", token],
+    enabled: active,
     refetchInterval: 60000,
     retry: false,
     queryFn: async () => {
@@ -57,7 +66,7 @@ export function CustomerConversation({ token, complete }: { token: string; compl
   return (
     <section className="space-y-4 rounded-2xl border border-border/60 glass p-5 shadow-glass animate-fade-in">
       <div className="flex items-center gap-2">
-        <div className="grid h-8 w-8 place-items-center rounded-lg bg-secondary/15 text-secondary">
+        <div className="grid h-8 w-8 place-items-center rounded-lg bg-secondary/15 text-foreground">
           <MessageSquare className="h-4 w-4" />
         </div>
         <div>
@@ -84,7 +93,7 @@ export function CustomerConversation({ token, complete }: { token: string; compl
         className="conversation space-y-3 rounded-2xl p-4 max-h-96 overflow-y-auto"
       >
         {!messages.data?.length && (
-          <p className="py-6 text-center text-xs text-muted-foreground/70">
+          <p className="py-6 text-center text-xs text-muted-foreground">
             No messages yet. Send a note below to reach your service advisor.
           </p>
         )}
@@ -98,7 +107,7 @@ export function CustomerConversation({ token, complete }: { token: string; compl
                   "max-w-[85%] rounded-2xl px-3.5 py-2.5 text-xs shadow-sm",
                   isShop
                     ? "rounded-tl-xs border border-border/50 bg-surface text-foreground"
-                    : "rounded-tr-xs bg-secondary/20 text-secondary-foreground border border-secondary/30",
+                    : "rounded-tr-xs bg-secondary/20 text-foreground border border-secondary/30",
                 )}
               >
                 <div className="flex items-center gap-2 mb-1">
@@ -274,7 +283,15 @@ export function CustomerBillingAndCollection({
   currency,
   locale,
   timezone,
+  active = true,
+  workshop,
+  vehicle,
+  orderNumber,
 }: {
+  active?: boolean;
+  workshop?: string;
+  vehicle?: string;
+  orderNumber?: string;
   token: string;
   complete: boolean;
   currency: string | null;
@@ -288,6 +305,8 @@ export function CustomerBillingAndCollection({
 
   const billing = useQuery({
     queryKey: ["customer-billing", token],
+    enabled: active,
+    refetchInterval: 60000,
     retry: false,
     queryFn: async () => {
       const result = await customerOperation({ data: { action: "billing", token } });
@@ -307,12 +326,19 @@ export function CustomerBillingAndCollection({
 
   const collection = useQuery({
     queryKey: ["customer-collection", token],
-    enabled: complete,
+    enabled: complete && active,
+    refetchInterval: 60000,
     retry: false,
     queryFn: async () => {
       const result = await customerOperation({ data: { action: "collection", token } });
       if (!result.ok) throw new Error(result.message);
-      return result.data as { slots: string[]; booking: string | null };
+      return result.data as {
+        slots: string[];
+        booking: string | null;
+        collected?: boolean;
+        arrived?: boolean;
+        disabled?: boolean;
+      };
     },
   });
 
@@ -340,22 +366,44 @@ export function CustomerBillingAndCollection({
         </div>
       )}
 
+      {billing.isPending && <p role="status">Loading your invoice…</p>}
+      {billing.isSuccess && !billing.data.length && (
+        <p className="rounded-xl bg-card p-4">
+          Your invoice will appear here when the shop issues it.
+        </p>
+      )}
       {billing.data?.map((i) => {
         const balance = i.totalCents - i.collectedCents;
         return (
           <section
             key={i.id}
-            className="rounded-2xl border border-border/60 glass p-5 shadow-glass space-y-4"
+            className="customer-invoice rounded-2xl border border-border/60 glass p-5 shadow-glass space-y-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/40 pb-3">
               <div>
+                <div className="hidden print:block">
+                  <strong>{workshop}</strong>
+                  <p>
+                    {vehicle} · RO #{orderNumber}
+                  </p>
+                </div>
                 <span className="label-caps text-primary">Official Invoice</span>
                 <h2 className="font-display text-xl font-bold text-foreground">#{i.number}</h2>
               </div>
               <Button
                 size="sm"
                 variant="secondary"
-                onClick={() => window.print()}
+                onClick={(event) => {
+                  const invoice = event.currentTarget.closest("section");
+                  if (!invoice) return;
+                  invoice.setAttribute("data-print-invoice", "");
+                  window.addEventListener(
+                    "afterprint",
+                    () => invoice.removeAttribute("data-print-invoice"),
+                    { once: true },
+                  );
+                  window.print();
+                }}
                 className="min-h-11 gap-1.5 rounded-xl border border-border/50 text-xs font-semibold"
               >
                 <Printer className="h-3.5 w-3.5 text-muted-foreground" />
@@ -381,21 +429,18 @@ export function CustomerBillingAndCollection({
                   <span>Taxes & Fees</span>
                   <span className="font-mono">{money(i.taxCents, i.currency)}</span>
                 </div>
-                <div className="flex justify-between text-sm font-bold text-foreground pt-1">
-                  <span>Total Due</span>
-                  <span className="font-mono text-primary">{money(i.totalCents, i.currency)}</span>
+                <div className="flex justify-between text-muted-foreground">
+                  <span>Invoice total</span>
+                  <span className="font-mono">{money(i.totalCents, i.currency)}</span>
                 </div>
-                {balance > 0 ? (
-                  <div className="flex justify-between text-xs font-semibold text-warning pt-0.5">
-                    <span>Balance Remaining</span>
-                    <span className="font-mono">{money(balance, i.currency)}</span>
-                  </div>
-                ) : (
-                  <div className="flex justify-between text-xs font-semibold text-success pt-0.5">
-                    <span>Settled / Paid in Full</span>
-                    <span className="font-mono">{money(0, i.currency)}</span>
-                  </div>
-                )}
+                <div className="flex justify-between text-muted-foreground">
+                  <span>Net payments received</span>
+                  <span className="font-mono">{money(i.collectedCents, i.currency)}</span>
+                </div>
+                <div className="flex flex-wrap justify-between gap-2 pt-2 text-base font-bold">
+                  <span>{balance > 0 ? "Outstanding balance" : "Paid in full"}</span>
+                  <strong className="font-mono">{money(balance, i.currency)}</strong>
+                </div>
               </div>
             </div>
 
@@ -405,108 +450,132 @@ export function CustomerBillingAndCollection({
       })}
 
       {/* ── Vehicle Collection Booking ── */}
-      {complete && (
-        <section className="rounded-2xl border border-secondary/40 glass p-5 shadow-glass space-y-4">
-          <div className="flex items-center gap-2">
-            <div className="grid h-8 w-8 place-items-center rounded-lg bg-secondary/15 text-secondary">
-              <Calendar className="h-4 w-4" />
-            </div>
-            <div>
-              <h2 className="font-display text-lg font-bold text-foreground">
-                Book Vehicle Pickup
-              </h2>
-              <p className="text-xs text-muted-foreground">
-                Select a convenient 30-minute window for vehicle handover.
-              </p>
-            </div>
-          </div>
-
-          {collection.isError ? (
-            <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
-              Could not load pickup slots.{" "}
-              <button className="underline font-semibold" onClick={() => void collection.refetch()}>
-                Retry
-              </button>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {collection.data?.booking && (
-                <div className="rounded-xl border border-success/40 bg-success/10 p-3 text-xs font-medium text-success flex items-center gap-2">
-                  <Clock className="h-4 w-4 shrink-0" />
-                  <span>Confirmed Pickup Time: {date(collection.data.booking)}</span>
-                </div>
-              )}
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-foreground">
-                  Available Handover Windows ({timezone})
-                </label>
-                <select
-                  className="min-h-12 w-full rounded-xl border border-input bg-card px-3 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-secondary"
-                  disabled={busy}
-                  value={slot}
-                  onChange={(e) => setSlot(e.target.value)}
-                >
-                  <option value="">Select a pickup window</option>
-                  {collection.data?.slots.map((s) => (
-                    <option key={s} value={s}>
-                      {date(s)}
-                    </option>
-                  ))}
-                </select>
+      {complete &&
+        (collection.data?.collected || collection.data?.arrived || collection.data?.disabled ? (
+          <section role="status" className="rounded-2xl bg-card p-5">
+            <h2 className="text-xl font-semibold">
+              {collection.data.collected
+                ? "Vehicle collected"
+                : collection.data.arrived
+                  ? "You’ve arrived"
+                  : "Online scheduling is unavailable"}
+            </h2>
+            <p>
+              {collection.data.collected
+                ? "Your handover is complete. Thank you for visiting."
+                : collection.data.arrived
+                  ? "Check in with your service advisor to collect your keys."
+                  : collection.data.booking
+                    ? "Confirmed pickup · " + date(collection.data.booking)
+                    : "Contact your service advisor to arrange pickup."}
+            </p>
+          </section>
+        ) : (
+          <section className="rounded-2xl border border-secondary/40 glass p-5 shadow-glass space-y-4">
+            <div className="flex items-center gap-2">
+              <div className="grid h-8 w-8 place-items-center rounded-lg bg-secondary/15 text-foreground">
+                <Calendar className="h-4 w-4" />
               </div>
-
-              <Button
-                className="w-full h-10 rounded-xl bg-secondary text-xs font-semibold text-secondary-foreground shadow-sm transition-all active:scale-95"
-                disabled={!slot || busy}
-                onClick={async () => {
-                  setBusy(true);
-                  setMessage("");
-                  try {
-                    const result = await customerOperation({
-                      data: { action: "collection", token, start: new Date(slot).toISOString() },
-                    });
-                    if (
-                      !result.ok ||
-                      Date.parse((result.data as { booking?: string })?.booking ?? "") !==
-                        Date.parse(slot)
-                    ) {
-                      setMessage(
-                        result.ok
-                          ? "Pickup was not confirmed. Check availability."
-                          : result.message,
-                      );
-                      setSlot("");
-                      void qc.invalidateQueries({ queryKey: ["portal", token] });
-                      await collection.refetch();
-                    } else {
-                      setMessage("Your collection time is booked!");
-                      setSlot("");
-                      await collection.refetch();
-                    }
-                  } catch {
-                    setMessage("Could not book this window. Please retry.");
-                  } finally {
-                    setBusy(false);
-                  }
-                }}
-              >
-                {busy
-                  ? "Booking handover..."
-                  : collection.data?.booking
-                    ? "Change Selected Time"
-                    : "Confirm Pickup Time"}
-              </Button>
-
-              {message && (
-                <p role="status" className="text-xs font-medium text-secondary">
-                  {message}
+              <div>
+                <h2 className="font-display text-lg font-bold text-foreground">
+                  Book Vehicle Pickup
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Select a convenient 30-minute window for vehicle handover.
                 </p>
-              )}
+              </div>
             </div>
-          )}
-        </section>
-      )}
+
+            {collection.isError ? (
+              <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
+                Could not load pickup slots.{" "}
+                <button
+                  className="underline font-semibold"
+                  onClick={() => void collection.refetch()}
+                >
+                  Retry
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {collection.data?.booking && (
+                  <div className="rounded-xl border border-success/40 bg-success/10 p-3 text-xs font-medium text-success flex items-center gap-2">
+                    <Clock className="h-4 w-4 shrink-0" />
+                    <span>Confirmed Pickup Time: {date(collection.data.booking)}</span>
+                  </div>
+                )}
+
+                <div className="space-y-1.5">
+                  <label htmlFor="handover-window" className="text-xs font-medium text-foreground">
+                    Available Handover Windows ({timezone})
+                  </label>
+                  <select
+                    id="handover-window"
+                    className="min-h-12 w-full rounded-xl border border-input bg-card px-3 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-secondary"
+                    disabled={busy}
+                    value={slot}
+                    onChange={(e) => setSlot(e.target.value)}
+                  >
+                    <option value="">Select a pickup window</option>
+                    {collection.data?.slots.map((s) => (
+                      <option key={s} value={s}>
+                        {date(s)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <Button
+                  className="w-full h-10 rounded-xl bg-secondary text-xs font-semibold text-secondary-foreground shadow-sm transition-all active:scale-95"
+                  disabled={!slot || busy || !collection.data?.slots.includes(slot)}
+                  onClick={async () => {
+                    setBusy(true);
+                    setMessage("");
+                    try {
+                      const result = await customerOperation({
+                        data: { action: "collection", token, start: new Date(slot).toISOString() },
+                      });
+                      if (
+                        !result.ok ||
+                        Date.parse((result.data as { booking?: string })?.booking ?? "") !==
+                          Date.parse(slot)
+                      ) {
+                        setMessage(
+                          result.ok
+                            ? "Pickup was not confirmed. Check availability."
+                            : result.message,
+                        );
+                        setSlot("");
+                        void qc.invalidateQueries({ queryKey: ["portal", token] });
+                        await collection.refetch();
+                      } else {
+                        setMessage("Your collection time is booked!");
+                        setSlot("");
+                        await collection.refetch();
+                      }
+                    } catch {
+                      setMessage("Could not book this window. Please retry.");
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  {busy
+                    ? "Booking handover..."
+                    : collection.data?.booking
+                      ? "Change Selected Time"
+                      : "Confirm Pickup Time"}
+                </Button>
+
+                {message && (
+                  <p role="status" className="text-xs font-medium text-foreground">
+                    {message}
+                  </p>
+                )}
+              </div>
+            )}
+          </section>
+        ))}
     </div>
   );
 }

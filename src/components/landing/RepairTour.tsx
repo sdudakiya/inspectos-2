@@ -4,7 +4,7 @@ import { useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
-  Camera,
+  Wrench,
   ClipboardCheck,
   MessagesSquare,
   KeyRound,
@@ -18,17 +18,10 @@ const stages = [
     role: "Service advisor",
     icon: MessagesSquare,
     title: "A noise when braking",
-    detail: "The advisor records the driver's concern at check-in and assigns a technician.",
+    detail:
+      "The service advisor inspects the brakes, photographs 3 mm pads and sends a $240 estimate.",
     x: 16,
     y: 45,
-  },
-  {
-    role: "Technician",
-    icon: Camera,
-    title: "The pads measure 3 mm",
-    detail: "The technician adds a photo of the front pads and recommends a replacement.",
-    x: 25,
-    y: 83,
   },
   {
     role: "Car owner",
@@ -45,6 +38,15 @@ const stages = [
     detail: "The parts specialist marks the order received. The technician can now fit the pads.",
     x: 25,
     y: 17,
+  },
+  {
+    role: "Technician",
+    icon: Wrench,
+    title: "New brake pads fitted",
+    detail:
+      "The technician replaces the approved pads, records labor and sends the car for quality checks.",
+    x: 25,
+    y: 83,
   },
   {
     role: "Quality control",

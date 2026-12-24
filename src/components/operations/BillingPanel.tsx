@@ -1,3 +1,4 @@
+import { useRuntime } from "@/lib/admin";
 import { useServiceTotals } from "@/lib/use-service-totals";
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -11,13 +12,14 @@ import { ActionButton, Field, Panel, inputClass } from "./ActionForm";
 type Line = { description: string; quantity: number; unitCents: number };
 export function BillingPanel({ order }: { order: BoardOrder }) {
   const { me, can } = useAuth();
+  const enabled = useRuntime().data?.features?.billing !== false;
   const totals = useServiceTotals(order);
   const currency = totals.data?.entryCurrency;
   const invoices = useQuery(
     operationsQuery("invoices", can("reports.shop") ? me?.shop?.id : undefined, order.id!),
   );
   const payments = useQuery(
-    operationsQuery("payment_records", can("reports.shop") ? me?.shop?.id : undefined),
+    operationsQuery("payment_records", can("reports.shop") ? me?.shop?.id : undefined, order.id!),
   );
   const [customNumber, setNumber] = useState<string>();
   const usedNumbers = new Set(invoices.data?.map((invoice) => invoice.number));
@@ -69,7 +71,9 @@ export function BillingPanel({ order }: { order: BoardOrder }) {
           <p className="text-sm text-muted-foreground">No invoice issued for this service.</p>
         )}
       </Panel>
-      {!invoices.isPending &&
+      {!enabled && <p>New invoices are disabled for this workshop.</p>}
+      {enabled &&
+        !invoices.isPending &&
         !invoices.isError &&
         !invoices.data?.some((i) => i.state === "issued") &&
         (totals.isError ? (

@@ -1,3 +1,4 @@
+import { workshopHome } from "@/lib/permissions";
 import { RuntimeGate } from "@/components/admin/Runtime";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -35,7 +36,11 @@ function Workspaces() {
           )}
           {!q.data.shops.length && <p>No active shop memberships. Contact your administrator.</p>}
           {q.data.shops.map((w) => (
-            <a key={w.id} className="ticket block hover:bg-accent" href={"/app/" + w.id + "/board"}>
+            <a
+              key={w.id}
+              className="ticket block hover:bg-accent"
+              href={"/app/" + w.id + workshopHome(w.role)}
+            >
               <span className="float-right text-muted-foreground">
                 {ROLE_LABELS[w.role] ?? "Application manager"}
               </span>

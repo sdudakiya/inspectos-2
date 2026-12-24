@@ -24,7 +24,7 @@ const inviteInput = z.object({
   email: z.string().email().max(255),
   firstName: z.string().max(100),
   lastName: z.string().max(100),
-  role: z.enum(["owner", "advisor", "technician", "parts_specialist"]),
+  role: z.enum(["owner", "advisor", "technician", "quality_analyst", "parts_specialist"]),
   resend: z.boolean().optional(),
 });
 

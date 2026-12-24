@@ -85,7 +85,7 @@ export async function workshop(_ctx: unknown, action: string, args: Record<strin
       else if (action === "void")
         await sql`select operations_action('invoice_void',${id},jsonb_build_object('invoiceId',${args.invoice}::uuid))`;
       else if (action === "add")
-        await sql`select save_dvi_item(${args.dvi},'Additional findings',${args.title},'yellow','',0)`;
+        await sql`select create_dvi_finding(${args.dvi},'Additional findings',${args.title},'yellow','',0,${args.request})`;
       else if (action === "start") await sql`select dvi_start(${id},${args.template || null})`;
       else if (action === "publish") await sql`select dvi_send(${args.dvi})`;
       const [order] = await sql`select * from repair_orders where id=${id}`;

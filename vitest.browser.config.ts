@@ -28,7 +28,11 @@ export default defineConfig({
     browser: {
       commands: { workshop },
       enabled: true,
-      provider: playwright(),
+      provider: playwright(
+        process.env.CHROME_CHANNEL
+          ? { launchOptions: { channel: process.env.CHROME_CHANNEL } }
+          : {},
+      ),
       headless: true,
       instances: [{ browser: "chromium", viewport: { width: 390, height: 844 } }],
       screenshotFailures: false,

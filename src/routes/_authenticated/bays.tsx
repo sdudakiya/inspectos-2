@@ -238,7 +238,7 @@ function BayWatch() {
                     </div>
                   ) : (
                     <div className="mt-4 py-4 rounded-xl border border-dashed border-border/30 bg-card/20 text-center">
-                      <p className="text-xs font-medium text-secondary">Available</p>
+                      <p className="text-xs font-medium text-foreground">Available</p>
                     </div>
                   )}
                 </div>

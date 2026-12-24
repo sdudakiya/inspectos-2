@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth-context";
@@ -10,7 +10,7 @@ import {
 } from "@/lib/offline-inspections";
 import { Button } from "@/components/ui/button";
 export function OfflineInspectionQueue() {
-  const { me } = useAuth();
+  const { me, can } = useAuth();
   const [jobs, setJobs] = useState<OfflineJob[]>([]);
   const [busy, setBusy] = useState(false);
   const [online, setOnline] = useState(true);
@@ -38,7 +38,46 @@ export function OfflineInspectionQueue() {
       window.removeEventListener("offline", refresh);
     };
   }, [me?.userId, me?.shop?.id]);
-  if (!jobs.length && online) return null;
+  const syncing = useRef(false);
+  const shop = me?.shop?.id;
+  const user = me?.userId;
+  const editable = can("dvi.edit");
+  const flush = useCallback(
+    async (automatic: boolean) => {
+      if (!user || !shop || !editable || syncing.current) return;
+      syncing.current = true;
+      setBusy(true);
+      try {
+        const count = await syncInspections(user, shop, automatic);
+        if (count) {
+          await Promise.all(
+            ["dvi", "dvi-versions", "operations"].map((key) =>
+              qc.invalidateQueries({ queryKey: [key] }),
+            ),
+          );
+          toast.success(
+            count === 1 ? "1 queued save synced" : String(count) + " queued saves synced",
+          );
+        }
+        const remaining = await pendingInspections(user, shop);
+        if (remaining.some((j) => j.error))
+          toast.error("Review the remaining saves in the inspection outbox.");
+      } catch (e) {
+        toast.error((e as Error).message);
+      } finally {
+        syncing.current = false;
+        setBusy(false);
+      }
+    },
+    [user, shop, editable, qc],
+  );
+  useEffect(() => {
+    if (!jobs.some((j) => !j.error)) return;
+    const reconnect = () => void flush(true);
+    window.addEventListener("online", reconnect);
+    return () => window.removeEventListener("online", reconnect);
+  }, [flush, jobs]);
+  if (!jobs.length && (online || !can("dvi.edit"))) return null;
   return (
     <aside
       className="max-h-48 shrink-0 space-y-2 overflow-y-auto border-b bg-secondary px-4 py-3 text-sm"
@@ -46,7 +85,9 @@ export function OfflineInspectionQueue() {
     >
       <div className="flex flex-wrap items-center gap-3">
         <strong>
-          {online ? "Inspection outbox" : "Offline — inspection edits can be queued on this device"}
+          {online
+            ? "Inspection outbox"
+            : "Offline · Advisor inspection edits can be queued on this device"}
         </strong>
         {!!jobs.length && (
           <span>
@@ -56,20 +97,8 @@ export function OfflineInspectionQueue() {
         {jobs.length > 0 && (
           <Button
             size="sm"
-            disabled={!online || busy}
-            onClick={async () => {
-              if (!me?.shop) return;
-              setBusy(true);
-              try {
-                const count = await syncInspections(me.userId, me.shop.id);
-                await qc.invalidateQueries({ queryKey: ["dvi"] });
-                toast.success(`${count} queued saves synced`);
-              } catch (e) {
-                toast.error((e as Error).message);
-              } finally {
-                setBusy(false);
-              }
-            }}
+            disabled={!online || busy || !can("dvi.edit")}
+            onClick={() => void flush(false)}
           >
             {busy ? "Syncing…" : "Sync queued inspections"}
           </Button>

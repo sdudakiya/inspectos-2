@@ -930,7 +930,7 @@ function DviTemplatesTab() {
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        Templates are shop-specific and define the items technicians see in each inspection.
+        Templates are shop-specific and define the items service advisors see in each inspection.
       </p>
       <div className="grid gap-4 md:grid-cols-[16rem_1fr]">
         <div className="space-y-2">
@@ -1230,7 +1230,7 @@ function StaffTab() {
   });
   const { data: invites = [], refetch } = invitesResult;
   const qc = useQueryClient();
-  type InviteRole = "advisor" | "technician" | "parts_specialist" | "owner";
+  type InviteRole = "advisor" | "technician" | "quality_analyst" | "parts_specialist" | "owner";
   const [f, setF] = useState({
     email: "",
     firstName: "",
@@ -1379,11 +1379,13 @@ function StaffTab() {
             onChange={(e) => setF({ ...f, email: e.target.value })}
           />
           <Select value={f.role} onValueChange={(v) => setF({ ...f, role: v as InviteRole })}>
-            <SelectTrigger>
+            <SelectTrigger aria-label="Team member role">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {(["advisor", "technician", "parts_specialist", "owner"] as Role[]).map((r) => (
+              {(
+                ["advisor", "technician", "quality_analyst", "parts_specialist", "owner"] as Role[]
+              ).map((r) => (
                 <SelectItem key={r} value={r}>
                   {ROLE_LABELS[r]}
                 </SelectItem>
@@ -1411,13 +1413,20 @@ function StaffRole({ userId, current }: { userId: string; current: Role }) {
         value={role}
         onChange={(e) => setRole(e.target.value as Role)}
       >
-        {(["advisor", "technician", "parts_specialist", "owner", "mso_admin"] as Role[]).map(
-          (r) => (
-            <option key={r} value={r} disabled={r === "mso_admin"}>
-              {ROLE_LABELS[r]}
-            </option>
-          ),
-        )}
+        {(
+          [
+            "advisor",
+            "technician",
+            "quality_analyst",
+            "parts_specialist",
+            "owner",
+            "mso_admin",
+          ] as Role[]
+        ).map((r) => (
+          <option key={r} value={r} disabled={r === "mso_admin"}>
+            {ROLE_LABELS[r]}
+          </option>
+        ))}
       </select>
       <Button
         size="sm"

@@ -1,7 +1,13 @@
 // Mirrors public.app_role_permissions / public.role_permissions() in the database.
 // The database is the enforcement point; this static copy provides metadata and defaults.
 export type Role =
-  "app_manager" | "mso_admin" | "owner" | "advisor" | "technician" | "parts_specialist";
+  | "app_manager"
+  | "mso_admin"
+  | "owner"
+  | "advisor"
+  | "technician"
+  | "quality_analyst"
+  | "parts_specialist";
 
 export type Permission =
   | "board.view"
@@ -11,6 +17,7 @@ export type Permission =
   | "ro.archive"
   | "ro.assign_bay"
   | "dvi.view"
+  | "repair.perform"
   | "dvi.edit"
   | "dvi.send"
   | "qc.signoff"
@@ -34,24 +41,19 @@ const advisor: Permission[] = [
   "dvi.view",
   "dvi.edit",
   "dvi.send",
-  "qc.signoff",
   "messages.view",
   "messages.send",
   "customers.consent",
   "reports.shop",
 ];
-const technician: Permission[] = [
-  "board.view",
-  "ro.transition",
-  "dvi.view",
-  "dvi.edit",
-  "qc.signoff",
-];
+const technician: Permission[] = ["board.view", "ro.transition", "dvi.view", "repair.perform"];
+const quality: Permission[] = ["board.view", "dvi.view", "qc.signoff"];
 const parts: Permission[] = ["board.view", "parts.manage", "ro.transition"];
 const owner: Permission[] = [
   ...new Set<Permission>([
     ...advisor,
     ...technician,
+    ...quality,
     ...parts,
     "ro.reopen",
     "staff.manage",
@@ -68,8 +70,14 @@ export const ROLE_PERMISSIONS: Record<Role, ReadonlySet<Permission>> = {
   owner: new Set(owner),
   advisor: new Set(advisor),
   technician: new Set(technician),
+  quality_analyst: new Set(quality),
   parts_specialist: new Set(parts),
 };
+
+export const workshopHome = (role: Role) =>
+  ["advisor", "technician", "quality_analyst", "parts_specialist"].includes(role)
+    ? "/work"
+    : "/board";
 
 export const can = (role: Role | null | undefined, p: Permission): boolean =>
   !!role && ROLE_PERMISSIONS[role].has(p);
@@ -80,6 +88,7 @@ export const ROLE_LABELS: Record<Role, string> = {
   owner: "Owner",
   advisor: "Service advisor",
   technician: "Technician",
+  quality_analyst: "Quality analyst",
   parts_specialist: "Parts specialist",
 };
 
@@ -88,6 +97,7 @@ export const CONFIGURABLE_ROLES: Role[] = [
   "owner",
   "advisor",
   "technician",
+  "quality_analyst",
   "parts_specialist",
 ];
 
@@ -143,8 +153,14 @@ export const PERMISSION_CATALOG: {
   {
     key: "dvi.edit",
     group: "Inspections & QC",
-    label: "Perform inspections & repair work",
-    description: "Edit DVI findings, submit reviews, run repair tasks & labor clock",
+    label: "Perform inspections",
+    description: "Record advisor findings, photos and inspection submissions",
+  },
+  {
+    key: "repair.perform",
+    group: "Repairs",
+    label: "Perform approved repairs",
+    description: "Work on assigned repairs, record labor and complete rework",
   },
   {
     key: "dvi.send",
