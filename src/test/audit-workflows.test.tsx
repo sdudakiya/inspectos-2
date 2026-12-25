@@ -366,20 +366,23 @@ it("a completed record is read only", async () => {
   await waitFor(() => expect(screen.getByText(/All work is completed/)).toBeVisible());
   expect(screen.queryByRole("button", { name: "Approve Front brakes" })).toBeNull();
 });
-it("shows collected status without prompting for pickup again", () => {
-  render(
-    <CustomerServicePage
-      data={{ ...serviceRecord, isComplete: true, isCollected: true, status: "Vehicle collected" }}
-      refreshing={false}
-      refreshError={false}
-      onRefresh={vi.fn()}
-      onAuthorize={vi.fn()}
-    />,
-  );
-  expect(screen.getByRole("heading", { name: "Vehicle collected" })).toBeVisible();
-  expect(screen.queryByText(/You can schedule collection/)).toBeNull();
-  expect(screen.queryByText(/Promised pickup/)).toBeNull();
-});
+it.each([true, undefined])(
+  "shows collected status without prompting for pickup again when isCollected is %s",
+  (isCollected) => {
+    render(
+      <CustomerServicePage
+        data={{ ...serviceRecord, isComplete: true, isCollected, status: "Vehicle collected" }}
+        refreshing={false}
+        refreshError={false}
+        onRefresh={vi.fn()}
+        onAuthorize={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("heading", { name: "Vehicle collected" })).toBeVisible();
+    expect(screen.queryByText(/You can schedule collection/)).toBeNull();
+    expect(screen.queryByText(/Promised pickup/)).toBeNull();
+  },
+);
 
 it("can report QC failure before either check is verified", async () => {
   render(<RepairWorkPanel order={{ ...order, qc_status: "pending" }} />);

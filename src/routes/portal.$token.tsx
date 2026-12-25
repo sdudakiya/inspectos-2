@@ -6,6 +6,7 @@ import {
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { hasCollectedVehicle } from "@/lib/portal";
 import { isPortalTokenValid } from "@/lib/portal-token";
 import { authorizePortal, getPortal } from "@/api/portal.functions";
 import { CustomerServicePage } from "@/components/portal/CustomerServicePage";
@@ -166,7 +167,7 @@ function Portal() {
             vehicle={data.vehicle}
             orderNumber={String(data.roNumber)}
             token={token}
-            complete={data.isComplete || !!data.isCollected}
+            complete={data.isComplete || hasCollectedVehicle(data)}
             currency={data.shop.currency}
             locale={data.shop.locale}
             timezone={data.shop.timezone}
@@ -176,7 +177,7 @@ function Portal() {
           <CustomerConversation
             active={activeTab === "chat"}
             token={token}
-            complete={data.isComplete || !!data.isCollected}
+            complete={data.isComplete || hasCollectedVehicle(data)}
           />
         </div>
       </main>

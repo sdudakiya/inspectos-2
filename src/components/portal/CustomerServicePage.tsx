@@ -22,7 +22,12 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { APPROVAL_CONSENT, type PortalItem, type PortalPayload } from "@/lib/portal";
+import {
+  APPROVAL_CONSENT,
+  hasCollectedVehicle,
+  type PortalItem,
+  type PortalPayload,
+} from "@/lib/portal";
 import { cn } from "@/lib/utils";
 
 const CONDITION_CONFIG = {
@@ -109,7 +114,8 @@ function InspectionReview({
     if (submitted) revealReviewStep(receipt.current);
   }, [submitted]);
   const results = useRef<HTMLElement>(null);
-  const closed = data.isComplete || data.isArchived;
+  const collected = hasCollectedVehicle(data);
+  const closed = data.isComplete || data.isArchived || collected;
   const authorized = !!data.authorizedAt;
   const previousVersion = data.versions.find((version) => version.version < (data.version ?? 0));
   const changes = previousVersion ? estimateChanges(previousVersion.items, data.items) : [];
@@ -214,7 +220,7 @@ function InspectionReview({
           {data.status}
         </h2>
 
-        {!data.isCollected && (
+        {!collected && (
           <p className="mt-2 text-xs text-muted-foreground">
             {data.eta ? (
               <span className="font-medium text-foreground">Promised pickup: {date(data.eta)}</span>
@@ -224,9 +230,9 @@ function InspectionReview({
           </p>
         )}
 
-        {(data.isComplete || data.isCollected) && (
+        {(data.isComplete || collected) && (
           <div className="mt-3 rounded-xl border border-success/40 bg-success/10 p-3 text-xs font-medium text-success">
-            {data.isCollected
+            {collected
               ? "Your handover is complete. Thank you for visiting."
               : "All work is completed. You can schedule collection or contact the shop."}
           </div>
