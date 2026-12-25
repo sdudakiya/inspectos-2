@@ -760,8 +760,7 @@ it.each(["completed", "archived"])(
   },
 );
 it("approved work waits for advisor acknowledgment and active work before starting labor", () => {
-  let acknowledgment: string | undefined;
-  let state = "pending";
+  const fixture: { acknowledgment?: string; state: string } = { state: "pending" };
   mock.query.mockImplementation(({ queryKey: key }) => {
     if (key[1] === "repair-context")
       return {
@@ -769,11 +768,13 @@ it("approved work waits for advisor acknowledgment and active work before starti
           approved: ["finding"],
           sent: "sent",
           authorized: "approved",
-          acknowledged: acknowledgment,
+          acknowledged: fixture.acknowledgment,
         },
       };
     if (key[1] === "work_tasks")
-      return { data: [{ id: "task", dvi_item_id: "finding", title: "Front brakes", state }] };
+      return {
+        data: [{ id: "task", dvi_item_id: "finding", title: "Front brakes", state: fixture.state }],
+      };
     return empty;
   });
 
@@ -782,12 +783,12 @@ it("approved work waits for advisor acknowledgment and active work before starti
   expect(screen.queryByRole("button", { name: "Start / resume" })).toBeNull();
   expect(screen.getByRole("button", { name: "Start labor clock" })).toBeDisabled();
 
-  acknowledgment = "acknowledged";
+  fixture.acknowledgment = "acknowledged";
   rerender(<RepairWorkPanel order={order} />);
   expect(screen.getByRole("button", { name: "Start / resume" })).toBeEnabled();
   expect(screen.getByRole("button", { name: "Start labor clock" })).toBeDisabled();
 
-  state = "working";
+  fixture.state = "working";
   rerender(<RepairWorkPanel order={order} />);
   expect(screen.getByRole("button", { name: "Start labor clock" })).toBeEnabled();
 });
