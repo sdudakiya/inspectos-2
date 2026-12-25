@@ -60,6 +60,31 @@ describe("Cloud portal handler", () => {
     expect(rpc).toHaveBeenCalledWith("portal_get", { p_token: "a".repeat(43) });
     expect(response.headers.get("cache-control")).toBe("private, no-store");
   });
+  it("preserves collection status from the database in the customer service record", async () => {
+    rpc.mockImplementation(async (name: string) => ({
+      error: null,
+      data:
+        name === "consume_api_rate_limit"
+          ? true
+          : name === "portal_get"
+            ? {
+                ...serviceRecord,
+                isComplete: true,
+                isCollected: true,
+                status: "Vehicle collected",
+                items: [],
+                versions: [],
+              }
+            : [],
+    }));
+    const response = await handler(request("read"));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      ok: true,
+      isCollected: true,
+      status: "Vehicle collected",
+    });
+  });
   it("requires a staff JWT for invitations even with the shared secret", async () => {
     expect((await handler(request("invite"))).status).toBe(401);
     expect(rpc).not.toHaveBeenCalled();
