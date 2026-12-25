@@ -44,9 +44,11 @@ function toLocalDatetimeInput(date: Date) {
 export function TransitionDialog({
   order,
   onClose,
+  targetStatusCode,
 }: {
   order: BoardOrder | null;
   onClose: () => void;
+  targetStatusCode?: string;
 }) {
   const { data: statuses = [] } = useQuery(statusesQuery);
   const { data: vendors = [] } = useQuery(vendorsQuery);
@@ -69,7 +71,9 @@ export function TransitionDialog({
   useEffect(() => {
     if (!order) return;
     const cur = statuses.find((s) => s.id === order.current_status_id);
-    const next = statuses.find((s) => cur && s.step_order > cur.step_order);
+    const next = targetStatusCode
+      ? statuses.find((s) => s.status_code === targetStatusCode)
+      : statuses.find((s) => cur && s.step_order > cur.step_order);
     setTarget(next?.id ?? null);
     setVendor(order.parts_vendor_id ?? "");
     setQc(false);
@@ -77,7 +81,7 @@ export function TransitionDialog({
     setNotes("");
     setTech(order.assigned_technician_id ?? "");
     setBay(order.bay_id ?? "");
-  }, [order, statuses]);
+  }, [order, statuses, targetStatusCode]);
 
   const tgt = useMemo(() => statuses.find((s) => s.id === target), [statuses, target]);
   const cur = useMemo(

@@ -368,7 +368,7 @@ it("a completed record is read only", async () => {
 });
 it.each([true, undefined])(
   "shows collected status without prompting for pickup again when isCollected is %s",
-  (isCollected) => {
+  async (isCollected) => {
     render(
       <CustomerServicePage
         data={{ ...serviceRecord, isComplete: true, isCollected, status: "Vehicle collected" }}
@@ -378,7 +378,9 @@ it.each([true, undefined])(
         onAuthorize={vi.fn()}
       />,
     );
-    expect(screen.getByRole("heading", { name: "Vehicle collected" })).toBeVisible();
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "Vehicle collected" })).toBeVisible(),
+    );
     expect(screen.queryByText(/You can schedule collection/)).toBeNull();
     expect(screen.queryByText(/Promised pickup/)).toBeNull();
   },
@@ -757,6 +759,58 @@ it.each(["completed", "archived"])(
     ).toBeNull();
   },
 );
+it("approved work waits for advisor acknowledgment and active work before starting labor", () => {
+  let acknowledgment: string | undefined;
+  let state = "pending";
+  mock.query.mockImplementation(({ queryKey: key }) => {
+    if (key[1] === "repair-context")
+      return {
+        data: {
+          approved: ["finding"],
+          sent: "sent",
+          authorized: "approved",
+          acknowledged: acknowledgment,
+        },
+      };
+    if (key[1] === "work_tasks")
+      return { data: [{ id: "task", dvi_item_id: "finding", title: "Front brakes", state }] };
+    return empty;
+  });
+
+  const { rerender } = render(<RepairWorkPanel order={order} />);
+  expect(screen.getByText("Awaiting advisor acknowledgment")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Start / resume" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Start labor clock" })).toBeDisabled();
+
+  acknowledgment = "acknowledged";
+  rerender(<RepairWorkPanel order={order} />);
+  expect(screen.getByRole("button", { name: "Start / resume" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Start labor clock" })).toBeDisabled();
+
+  state = "working";
+  rerender(<RepairWorkPanel order={order} />);
+  expect(screen.getByRole("button", { name: "Start labor clock" })).toBeEnabled();
+});
+
+it("offers a repair handoff only when every requested part is resolved", async () => {
+  let state = "backordered";
+  mock.query.mockImplementation(({ queryKey: key }) =>
+    key[1] === "part_requests"
+      ? { data: [{ id: "part", title: "Front brake pads", state }] }
+      : empty,
+  );
+  const resume = vi.fn();
+  const { rerender } = render(<PartsPanel order={order} onResumeRepairs={resume} />);
+  expect(screen.queryByRole("button", { name: "Resume repairs" })).toBeNull();
+  state = "received";
+  rerender(<PartsPanel order={order} onResumeRepairs={resume} />);
+  await click("Resume repairs");
+  expect(resume).toHaveBeenCalledOnce();
+  state = "returned";
+  rerender(<PartsPanel order={order} onResumeRepairs={resume} />);
+  expect(screen.queryByRole("button", { name: "Resume repairs" })).toBeNull();
+});
+
 it("a technician can stop an existing clock on an archived order", () => {
   mock.query.mockImplementation(({ queryKey: k }) =>
     k[1] === "labor_entries"

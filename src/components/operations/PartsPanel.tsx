@@ -4,8 +4,15 @@ import { useAuth } from "@/lib/auth-context";
 import { useRuntime } from "@/lib/admin";
 import { localInput, operationsQuery, cents, isMoneyAmount, type Row } from "@/lib/operations";
 import { vendorsQuery, type BoardOrder } from "@/lib/shop-data";
+import { Button } from "@/components/ui/button";
 import { ActionButton, Field, Panel, inputClass } from "./ActionForm";
-export function PartsPanel({ order }: { order: BoardOrder }) {
+export function PartsPanel({
+  order,
+  onResumeRepairs,
+}: {
+  order: BoardOrder;
+  onResumeRepairs?: () => void;
+}) {
   const { me, can } = useAuth();
   const enabled = useRuntime().data?.features?.parts !== false;
   const parts = useQuery(operationsQuery("part_requests", me?.shop?.id, order.id!));
@@ -13,6 +20,10 @@ export function PartsPanel({ order }: { order: BoardOrder }) {
   const [title, setTitle] = useState("");
   const [sku, setSku] = useState("");
   const [quantity, setQuantity] = useState("1");
+  const partsReceived =
+    !parts.isError &&
+    parts.data?.some((part) => part.state === "received") &&
+    parts.data.every((part) => part.state === "received" || part.state === "cancelled");
   return (
     <Panel
       title="Parts requests"
@@ -41,6 +52,14 @@ export function PartsPanel({ order }: { order: BoardOrder }) {
           editable={!order.is_archived && can("parts.manage")}
         />
       ))}
+      {onResumeRepairs && partsReceived && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border p-3">
+          <p className="flex-1 text-sm">
+            Parts are received. Confirm the technician and bay before resuming repairs.
+          </p>
+          <Button onClick={onResumeRepairs}>Resume repairs</Button>
+        </div>
+      )}
       {!enabled && <p>New parts requests are disabled for this workshop.</p>}
       {enabled && !order.is_archived && can("ro.transition") && (
         <div className="grid gap-3 border-t pt-4 sm:grid-cols-3">

@@ -182,7 +182,7 @@
   {
     "function": "operations_action",
     "arguments": "p_action text, p_order uuid, p_data jsonb",
-    "sha256": "68123c6f776b2c0172ffd74d23f48fc3e012322da8d19fc822460173966bd58a"
+    "sha256": "769009a714be0326477261af80ef81d468375461a7d2cda5159b2b5e48ce92a9"
   },
   {
     "function": "operations_report",
@@ -377,7 +377,7 @@
   {
     "function": "work_queue_page",
     "arguments": "p_queue text, p_page integer",
-    "sha256": "ee96ad8af99d87c2b0f3fb7b4c35b4fc24070e45ea1d1581556fe17d9db53cab"
+    "sha256": "83f75cf192045cc9d4160825ce678e025f5d1784e2590a2ee0dcbefa68716bca"
   },
   {
     "function": "workspace_role",

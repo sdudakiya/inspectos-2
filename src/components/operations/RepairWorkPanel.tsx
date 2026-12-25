@@ -61,6 +61,7 @@ export function RepairWorkPanel({
     ) ?? [];
   const earlier = tasks.data?.filter((t) => !current.includes(t)) ?? [];
   const canStart = !!inspection?.authorized && !!inspection.acknowledged && !!current.length;
+  const hasActiveRepair = current.some((task) => task.state === "working");
   const waitingOnRepairs =
     current.some((task) => task.state !== "done") || labor.data?.some((entry) => !entry.stopped_at);
   const needsRework =
@@ -121,7 +122,13 @@ export function RepairWorkPanel({
           </p>
         ) : (
           current.map((task) => (
-            <Task key={task.id} task={task} orderId={order.id!} editable={editable && canStart} />
+            <Task
+              key={task.id}
+              task={task}
+              orderId={order.id!}
+              editable={editable && canStart}
+              awaitingAdvisor={!!inspection?.authorized && !inspection.acknowledged}
+            />
           ))
         )}
         {!!earlier.length && (
@@ -151,7 +158,7 @@ export function RepairWorkPanel({
       {(can("repair.perform") || running) && (
         <Panel
           title="Labor clock"
-          description="Record actual repair time. Stop the clock before QC or switching branches."
+          description="Start a repair before clocking in. The clock stops when the last active repair is blocked or finished."
         >
           {((editable && features?.labor !== false) || running) && (
             <div className="flex flex-wrap items-center gap-3">
@@ -160,7 +167,7 @@ export function RepairWorkPanel({
                 action={running ? "clock_stop" : "clock_start"}
                 orderId={order.id}
                 data={{ note: laborNote }}
-                disabled={!running && !canStart}
+                disabled={!running && (!canStart || !hasActiveRepair)}
               >
                 {running ? "Stop labor clock" : "Start labor clock"}
               </ActionButton>
@@ -292,10 +299,12 @@ function Task({
   task,
   orderId,
   editable,
+  awaitingAdvisor = false,
 }: {
   task: import("@/lib/operations").Row<"work_tasks">;
   orderId: string;
   editable: boolean;
+  awaitingAdvisor?: boolean;
 }) {
   const [note, setNote] = useState(task.blocker ?? "");
   return (
@@ -303,7 +312,7 @@ function Task({
       <div className="flex flex-wrap justify-between gap-2">
         <strong>{task.title}</strong>
         <span key={task.state} className="amount-change text-sm text-muted-foreground">
-          {taskStateLabel[task.state]}
+          {awaitingAdvisor ? "Awaiting advisor acknowledgment" : taskStateLabel[task.state]}
         </span>
       </div>
       {task.completed_at && (

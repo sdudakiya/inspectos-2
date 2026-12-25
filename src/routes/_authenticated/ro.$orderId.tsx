@@ -181,6 +181,7 @@ function OrderPage() {
   const loadError =
     orderResult.isError || statusesResult.isError || baysResult.isError || staffResult.isError;
   const [moving, setMoving] = useState(false);
+  const [resumeRepairs, setResumeRepairs] = useState(false);
 
   if (isLoading) {
     return (
@@ -669,7 +670,20 @@ function OrderPage() {
 
         {canParts && (
           <TabsContent value="parts" className="mt-4">
-            <PartsPanel order={order} />
+            <PartsPanel
+              order={order}
+              onResumeRepairs={
+                !order.is_archived &&
+                status?.status_code === "WAITING_PARTS" &&
+                can("ro.transition") &&
+                statuses.some((step) => step.status_code === "IN_LABOR")
+                  ? () => {
+                      setResumeRepairs(true);
+                      setMoving(true);
+                    }
+                  : undefined
+              }
+            />
           </TabsContent>
         )}
 
@@ -720,6 +734,7 @@ function OrderPage() {
             <ol className="space-y-2">
               {history.map((h) => {
                 const p = h.payload as Record<string, unknown>;
+                const workflowLabel = workflowHistoryLabel(h.event_type, p);
                 return (
                   <li
                     key={h.id}
@@ -736,6 +751,8 @@ function OrderPage() {
                           {formatDuration(Number(p.durationSeconds ?? 0))}
                           {p.notes ? ` — ${p.notes}` : ""}
                         </>
+                      ) : workflowLabel ? (
+                        workflowLabel
                       ) : h.event_type === "WORKFLOW_QC" ? (
                         <>
                           Quality check {p.passed ? "passed" : "failed"} · {String(p.note ?? "")}
@@ -777,10 +794,53 @@ function OrderPage() {
 
       <TransitionDialog
         order={moving && !order.is_archived ? order : null}
-        onClose={() => setMoving(false)}
+        targetStatusCode={resumeRepairs ? "IN_LABOR" : undefined}
+        onClose={() => {
+          setMoving(false);
+          setResumeRepairs(false);
+        }}
       />
     </div>
   );
+}
+
+function workflowHistoryLabel(event: string, payload: Record<string, unknown>) {
+  const state = String(payload.state ?? "");
+  const action =
+    event === "WORKFLOW_TASK"
+      ? {
+          pending: "Repair returned for rework",
+          working: "Repair started or resumed",
+          blocked: "Repair blocked",
+          done: "Repair completed",
+        }[state]
+      : event === "WORKFLOW_PART_UPDATE"
+        ? {
+            ordered: "Part ordered",
+            received: "Part received",
+            backordered: "Part backordered",
+            returned: "Part returned",
+            cancelled: "Part request cancelled",
+          }[state]
+        : event === "WORKFLOW_PART_CREATE"
+          ? "Part requested"
+          : event === "WORKFLOW_CLOCK_START"
+            ? "Labor clock started"
+            : event === "WORKFLOW_CLOCK_STOP"
+              ? "Labor clock stopped"
+              : undefined;
+  if (!action) return undefined;
+  const title = typeof payload.title === "string" ? payload.title : "";
+  const note = typeof payload.note === "string" ? payload.note : "";
+  const count = Number(payload.laborStopped ?? 0);
+  return [
+    action,
+    title,
+    note,
+    count > 0 ? `${count} labor clock${count === 1 ? "" : "s"} stopped` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 function Stat({ label, children }: { label: string; children: React.ReactNode }) {

@@ -8,6 +8,7 @@ import { BillingPanel } from "@/components/operations/BillingPanel";
 import { InspectionPanel } from "@/components/ro/InspectionPanel";
 import type { workshop } from "./workshop";
 import type { Status } from "@/lib/shop-data";
+import { pendingInspections, syncInspections } from "@/lib/offline-inspections";
 declare module "vitest/browser" {
   interface BrowserCommands {
     workshop: (action: string, args: Record<string, string>) => ReturnType<typeof workshop>;
@@ -21,15 +22,19 @@ const api = vi.hoisted(() => ({
   from: vi.fn(),
   navigate: vi.fn(),
   auth: vi.fn(),
+  getUser: vi.fn(),
 }));
 vi.mock("@/lib/auth-context", () => ({ useAuth: api.auth }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: api.rpc, from: api.from } }));
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: { rpc: api.rpc, from: api.from, auth: { getUser: api.getUser } },
+}));
 vi.mock("@/api/shop.functions", () => api);
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => api.navigate }));
 async function open(flow: string) {
   const fixture = await commands.workshop("setup", { flow });
   const { order, statuses, id, user, dvi, items, invoices, templates } = fixture;
   const shop = order.shop_id;
+  api.getUser.mockResolvedValue({ data: { user: { id: user } } });
   api.auth.mockReturnValue({
     me: { userId: user, shop: { id: shop, currency_code: "USD", locale: "en-US" } },
     can: () => true,
@@ -63,7 +68,9 @@ async function open(flow: string) {
     await run("move", { id: data.orderId, status: data.statusId, version: data.expectedVersion });
     return { ok: true };
   });
+  let loseFirstFindingResponse = flow === "offline-advisor";
   api.rpc.mockImplementation(async (name, args) => {
+    if (name === "current_shop_id") return { data: shop, error: null };
     if (name === "operations_action" && args.p_action === "invoice_void") {
       await run("void", { id: args.p_order, invoice: args.p_data.invoiceId });
     } else if (name === "create_dvi_finding") {
@@ -72,6 +79,10 @@ async function open(flow: string) {
         title: args.p_title,
         request: args.p_request_id,
       });
+      if (loseFirstFindingResponse) {
+        loseFirstFindingResponse = false;
+        throw new Error("Connection lost after the database saved the finding");
+      }
       qc.setQueryData(key, { dvi: result.dvi, items: result.items, template: null });
     } else if (name === "dvi_start") {
       const result = await run("start", { template: args.p_template ?? "" });
@@ -100,7 +111,7 @@ async function open(flow: string) {
       )}
     </QueryClientProvider>,
   );
-  return { read: () => run("read"), close, statuses: statuses as Status[], qc };
+  return { read: () => run("read"), close, statuses: statuses as Status[], qc, user, shop };
 }
 const click = (name: string) => userEvent.click(screen.getByRole("button", { name }));
 it.each([
@@ -175,4 +186,20 @@ it("archived drafts retain findings without edit or submission actions", async (
     }),
   ).toBeNull();
   expect((await read()).items).toHaveLength(1);
+});
+
+it("an advisor recovers a lost finding response through the inspection outbox", async () => {
+  const { read, user, shop } = await open("offline-advisor");
+  const title = "Offline brake finding";
+  await userEvent.fill(screen.getByLabelText("Additional finding title"), title);
+  await click("Add finding");
+  await vi.waitFor(async () => {
+    expect(await pendingInspections(user, shop)).toMatchObject([{ title }]);
+  });
+
+  const original = (await read()).items.find((item: { title: string }) => item.title === title);
+  expect(original).toBeDefined();
+  expect(await syncInspections(user, shop)).toBe(1);
+  expect(await pendingInspections(user, shop)).toEqual([]);
+  expect((await read()).items).toEqual([original]);
 });

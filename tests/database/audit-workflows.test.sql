@@ -124,6 +124,7 @@ INSERT INTO auth.users(id,email) VALUES('40000000-0000-4000-8000-000000000004','
 SET ROLE authenticated;
 SELECT assign_technician(:'ro','40000000-0000-4000-8000-000000000004');
 SET request.jwt.claim.sub='40000000-0000-4000-8000-000000000004';
+SELECT operations_action('task',:'ro',jsonb_build_object('id',:'task','state','working'));
 SELECT operations_action('clock_start',:'ro');
 SET request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
 SELECT assign_technician(:'ro',NULL);

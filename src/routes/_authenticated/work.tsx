@@ -31,6 +31,7 @@ type QueueOrder = BoardOrder & {
   finished: number;
   open_parts: number;
   status_label: string;
+  blocked?: number;
   question?: string;
   waiting?: { id: string; due_at: string; title: string }[];
   version?: number;
@@ -239,14 +240,18 @@ function Work() {
                       {queue === "mine" && (
                         <span className="text-xs font-semibold">
                           {o.qc_status === "failed"
-                            ? "Rework · Review QC notes"
+                            ? o.blocked
+                              ? "Rework blocked · Review QC notes"
+                              : "Rework · Review QC notes"
                             : waitingOnAdvisor
                               ? "Awaiting advisor clearance"
                               : !o.tasks
                                 ? "No repairs authorized"
-                                : o.tasks === doneCount
-                                  ? "Repairs complete"
-                                  : "Approved for repair"}
+                                : o.blocked
+                                  ? `${o.blocked} blocked ${o.blocked === 1 ? "repair" : "repairs"}`
+                                  : o.tasks === doneCount
+                                    ? "Repairs complete"
+                                    : "Approved for repair"}
                         </span>
                       )}
                       {queue === "handoffs" && !d.submitted_at && (

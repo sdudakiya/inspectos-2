@@ -15,7 +15,7 @@ export async function workshop(_ctx: unknown, action: string, args: Record<strin
   });
   try {
     return await db.begin(async (sql) => {
-      const user = args.user ?? randomUUID();
+      let user = args.user ?? randomUUID();
       if (action === "setup" || action === "adminSetup")
         await sql`insert into auth.users(id,email,raw_user_meta_data) values(${user},${user + "@example.invalid"},'{"shop_name":"Browser"}')`;
       if (action === "adminSetup") await sql`select grant_app_manager(${user})`;
@@ -38,6 +38,17 @@ export async function workshop(_ctx: unknown, action: string, args: Record<strin
         id = (
           await sql`select quick_add_order('{"customer":{"firstName":"Ana","lastName":"Lee","phoneMobile":"+14155552671"},"vehicle":{"year":2021,"make":"Toyota","model":"Camry"}}') as id`
         )[0]!.id;
+        if (args.flow === "offline-advisor") {
+          const advisor = randomUUID();
+          const email = advisor + "@example.invalid";
+          await sql`insert into staff_invites(shop_id,email,role) values(current_shop_id(),${email},'advisor')`;
+          await sql`reset role`;
+          await sql`insert into auth.users(id,email) values(${advisor},${email})`;
+          await sql`set local role authenticated`;
+          await sql`select set_config('request.jwt.claim.sub',${advisor},true)`;
+          user = advisor;
+          await sql`select dvi_start(${id},null)`;
+        }
         if (args.flow === "archive-empty" || args.flow === "archive-draft") {
           if (args.flow === "archive-draft") {
             const [{ d }] = await sql`select dvi_start(${id},null) d`;

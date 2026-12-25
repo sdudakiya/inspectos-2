@@ -1,4 +1,4 @@
--- Read-only release verification. Run after migration 0034; no application data is changed.
+-- Read-only release verification. Run after migration 0036; no application data is changed.
 DO $verify$
 DECLARE missing text; bad text;
 BEGIN
@@ -39,7 +39,7 @@ BEGIN
  WITH expected(name,arguments,hash) AS (VALUES
 ('stock_balances','p_page integer','5f6c77ce68a9d2978519daad108cd1398d8b348db6853a0280e7929f29d1cd7a'),
 ('repair_context','p_order uuid','50d8535480a6808e84ddd48c49cec7682291d9e5b10f69521cbd61456c30c82b'),
-('work_queue_page','p_queue text, p_page integer','ee96ad8af99d87c2b0f3fb7b4c35b4fc24070e45ea1d1581556fe17d9db53cab'),
+('work_queue_page','p_queue text, p_page integer','83f75cf192045cc9d4160825ce678e025f5d1784e2590a2ee0dcbefa68716bca'),
 ('admin_change','action_name text, payload jsonb','1d6b777569fbe5f3d14c4f4df74b4267bce6241bd3337489187091b88740163a'),
 ('create_dvi_finding','p_dvi uuid, p_category text, p_title text, p_condition text, p_notes text, p_cost numeric, p_request_id uuid','625ba429caa728a3dab1174b890d230f9b23eaeef8f6a7dae8572a4262e063c3'),
 ('save_inspection_template','p_title text, p_categories jsonb, p_default boolean, p_template uuid','10dd258a4bd1b1ff5864d50e0192e902295645beafdd4450291e83a4f836ed2b'),
@@ -61,7 +61,7 @@ BEGIN
 ('has_permission','_perm text','84dd3352e42f1b2cbc7da69dd49f007ee1376c83a0b628623829d69a3e312232'),
 ('manage_branch','p_name text, p_shop uuid','0cf1dca5c20a6a1e60f3223304b2ae3b4f6823f2a32d7959c2a23adaf6e6ba6f'),
 ('my_permissions','','3d5e8edec4d1f7b28f56b5ecf9e1ed4aebb44739d9dd4c68b3930ea108ca530d'),
-('operations_action','p_action text, p_order uuid, p_data jsonb','68123c6f776b2c0172ffd74d23f48fc3e012322da8d19fc822460173966bd58a'),
+('operations_action','p_action text, p_order uuid, p_data jsonb','769009a714be0326477261af80ef81d468375461a7d2cda5159b2b5e48ce92a9'),
 ('post_service_update','p_order uuid, p_message text, p_kind text','6389f4304167cd8499429f35a41b6eeb55594b3dcfe4dad136a6e3a896b3530b'),
 ('role_permissions','_role app_role','0dd33ea39e8ab1ef33e94cede023261b6bb818da101813d839e00c107aa2d0a1'),
 ('set_role_permissions','p_role app_role, p_permissions text[]','dd8d960e9322d131069d452c2876ef91e950bd7f0339dce57a1f6c068ab3c965'),
@@ -80,6 +80,6 @@ BEGIN
  ) SELECT string_agg(e.name, ', ') INTO bad FROM expected e
  WHERE NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.pronamespace='public'::regnamespace AND p.proname=e.name AND pg_get_function_identity_arguments(p.oid)=e.arguments AND encode(extensions.digest(p.prosrc,'sha256'),'hex')=e.hash);
  IF bad IS NOT NULL THEN RAISE EXCEPTION 'Critical function body missing or different from release: %',bad; END IF;
- RAISE NOTICE 'PASS: persona workflow tables, RLS, columns, RPC grants and critical function hashes match release 0034';
+ RAISE NOTICE 'PASS: persona workflow tables, RLS, columns, RPC grants and critical function hashes match release 0036';
 END
 $verify$;

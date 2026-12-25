@@ -18,6 +18,7 @@ const FRIENDLY: Record<string, string> = {
   WORK_NOT_AUTHORIZED:
     "Customer approval and advisor acknowledgment are required before repair work.",
   WORK_INCOMPLETE: "Complete all approved repair tasks before quality control.",
+  NO_ACTIVE_REPAIR: "Start or resume an approved repair before starting the labor clock.",
   LABOR_RUNNING: "Stop the running labor clock first.",
   SLOT_FULL: "This time is full or the selected bay is already booked.",
   COOLDOWN_ACTIVE: "Just changed — wait a moment before moving it again.",

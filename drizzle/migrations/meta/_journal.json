@@ -253,6 +253,13 @@
       "when": 1795819200000,
       "tag": "0035_restrict_app_role_permissions_read",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1795905600000,
+      "tag": "0036_repair_labor_and_blocked_queue",
+      "breakpoints": true
     }
   ]
 }
