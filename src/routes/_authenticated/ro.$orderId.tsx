@@ -382,7 +382,9 @@ function OrderPage() {
               className="h-2.5 w-2.5 shrink-0 rounded-full"
               style={{ backgroundColor: status?.color_hex || "var(--primary)" }}
             />
-            <span className="truncate font-semibold">{status?.label}</span>
+            <span className="truncate font-semibold">
+              {order.is_collected ? "Vehicle collected" : status?.label}
+            </span>
           </span>
         </Stat>
 
@@ -394,15 +396,15 @@ function OrderPage() {
         </Stat>
 
         {/* Promised ETA */}
-        <Stat label="Promised pickup">
+        <Stat label={order.is_collected ? "Pickup" : "Promised pickup"}>
           <span
             className={cn(
               "font-mono font-medium",
-              eta?.tone === "late" && "text-destructive",
-              eta?.tone === "soon" && "text-warning",
+              !order.is_collected && eta?.tone === "late" && "text-destructive",
+              !order.is_collected && eta?.tone === "soon" && "text-warning",
             )}
           >
-            {eta ? eta.label : "Not confirmed"}
+            {order.is_collected ? "Complete" : (eta?.label ?? "Not confirmed")}
           </span>
         </Stat>
 

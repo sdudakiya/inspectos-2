@@ -1929,6 +1929,7 @@ export type Database = {
           vehicle_model: string | null;
           license_plate: string | null;
           vin: string | null;
+          is_collected: boolean | null;
         };
         Relationships: [];
       };

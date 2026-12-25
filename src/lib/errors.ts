@@ -9,6 +9,8 @@ const FRIENDLY: Record<string, string> = {
   QC_RECHECK_REQUIRED: "A quality analyst must record a fresh pass in Work & QC after rework.",
   REWORK_REQUIRED: "Return the affected task for rework and complete it before passing QC.",
   ALREADY_COLLECTED: "This vehicle has already been collected.",
+  OUTSTANDING_BALANCE: "Settle the outstanding invoice balance before confirming key handover.",
+  HANDOVER_RETRY: "The order or invoice is being updated. Try confirming handover again.",
   ARRIVAL_REQUIRED: "Mark the customer as arrived before recording handover.",
   ORDER_NOT_READY: "Finish the repair and quality checks before handover.",
   PICKUP_EXISTS: "A pickup already exists. Reschedule the existing appointment.",

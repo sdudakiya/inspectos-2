@@ -36,7 +36,7 @@ export function OrderCard({
   const inStatus = order.status_updated_at
     ? (now - new Date(order.status_updated_at).getTime()) / 1000
     : 0;
-  const eta = etaState(order.eta_due_at, now);
+  const eta = order.is_collected ? null : etaState(order.eta_due_at, now);
   const dviStatus = order.dvi_status ?? "not_started";
   if (!order.id) return null;
 
@@ -62,9 +62,15 @@ export function OrderCard({
                   : "text-muted-foreground",
             )}
           >
-            <Clock3 size={14} />
-            {formatDuration(inStatus)}
-            {eta && " · " + eta.label}
+            {order.is_collected ? (
+              "Vehicle collected"
+            ) : (
+              <>
+                <Clock3 size={14} />
+                {formatDuration(inStatus)}
+                {eta && " · " + eta.label}
+              </>
+            )}
           </span>
         </div>
         <div className="car-name flex items-center justify-between gap-3">

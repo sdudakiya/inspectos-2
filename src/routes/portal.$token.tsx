@@ -166,7 +166,7 @@ function Portal() {
             vehicle={data.vehicle}
             orderNumber={String(data.roNumber)}
             token={token}
-            complete={data.isComplete}
+            complete={data.isComplete || !!data.isCollected}
             currency={data.shop.currency}
             locale={data.shop.locale}
             timezone={data.shop.timezone}
@@ -176,7 +176,7 @@ function Portal() {
           <CustomerConversation
             active={activeTab === "chat"}
             token={token}
-            complete={data.isComplete}
+            complete={data.isComplete || !!data.isCollected}
           />
         </div>
       </main>

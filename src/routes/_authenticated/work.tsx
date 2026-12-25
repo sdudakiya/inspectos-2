@@ -221,7 +221,7 @@ function Work() {
 
                     <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
                       <span className="rounded-md bg-accent/60 px-2 py-0.5 text-[11px] font-semibold text-foreground">
-                        {o.status_label}
+                        {o.is_collected ? "Vehicle collected" : o.status_label}
                       </span>
 
                       {o.tasks > 0 && (

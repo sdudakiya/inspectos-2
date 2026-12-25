@@ -806,7 +806,9 @@ function AppointmentCard({
                 stateColors[a.state] ?? "bg-card text-foreground",
               )}
             >
-              {a.state.replace("_", " ")}
+              {a.kind === "collection" && a.state === "completed"
+                ? "Vehicle collected"
+                : a.state.replace("_", " ")}
             </span>
             <span className="rounded-md bg-accent/60 px-2 py-0.5 text-xs font-medium text-foreground capitalize">
               {a.kind}

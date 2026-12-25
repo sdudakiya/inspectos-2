@@ -366,6 +366,36 @@ it("a completed record is read only", async () => {
   await waitFor(() => expect(screen.getByText(/All work is completed/)).toBeVisible());
   expect(screen.queryByRole("button", { name: "Approve Front brakes" })).toBeNull();
 });
+it("shows collected status without prompting for pickup again", () => {
+  render(
+    <CustomerServicePage
+      data={{ ...serviceRecord, isComplete: true, isCollected: true, status: "Vehicle collected" }}
+      refreshing={false}
+      refreshError={false}
+      onRefresh={vi.fn()}
+      onAuthorize={vi.fn()}
+    />,
+  );
+  expect(screen.getByRole("heading", { name: "Vehicle collected" })).toBeVisible();
+  expect(screen.queryByText(/You can schedule collection/)).toBeNull();
+  expect(screen.queryByText(/Promised pickup/)).toBeNull();
+});
+
+it("can report QC failure before either check is verified", async () => {
+  render(<RepairWorkPanel order={{ ...order, qc_status: "pending" }} />);
+  const submit = screen.getByRole("button", { name: "Record QC outcome" });
+  input(screen.getByLabelText(/QC findings/), "Unable to verify the brake repair.");
+  expect(submit).toBeDisabled();
+  input(screen.getByLabelText("Outcome"), "false");
+  expect(submit).toBeEnabled();
+  await press(submit);
+  expect(mock.rpc).toHaveBeenCalledWith("operations_action", {
+    p_action: "qc",
+    p_order: "ro",
+    p_data: expect.objectContaining({ passed: false, roadTest: false, repairCheck: false }),
+  });
+});
+
 it("staff estimate excludes a priced Good item which the portal excludes", async () => {
   const data = {
     dvi: { id: "d", version: 1 },

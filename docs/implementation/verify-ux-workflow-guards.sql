@@ -1,4 +1,4 @@
--- Read-only release verification. Run after migration 0033; no application data is changed.
+-- Read-only release verification. Run after migration 0034; no application data is changed.
 DO $verify$
 DECLARE missing text; bad text;
 BEGIN
@@ -30,6 +30,12 @@ BEGIN
      AND tgfoid='public.guard_archived_inspection()'::regprocedure AND tgenabled IN ('O','A')) <> 3 THEN
    RAISE EXCEPTION 'Missing or disabled archived inspection guard';
  END IF;
+ IF NOT EXISTS(SELECT FROM pg_trigger t JOIN pg_proc p ON p.oid=t.tgfoid
+     WHERE t.tgrelid='public.appointments'::regclass AND t.tgname='enforce_collection'
+       AND t.tgenabled IN ('O','A') AND p.oid='shop_admin.guard_handover()'::regprocedure
+       AND encode(extensions.digest(p.prosrc,'sha256'),'hex')='d485f89fc6afdf0648bbc9de091b60ac841b5e8c2115c224d3467b1108b23478') THEN
+   RAISE EXCEPTION 'Missing or outdated collection guard';
+ END IF;
  WITH expected(name,arguments,hash) AS (VALUES
 ('stock_balances','p_page integer','5f6c77ce68a9d2978519daad108cd1398d8b348db6853a0280e7929f29d1cd7a'),
 ('repair_context','p_order uuid','50d8535480a6808e84ddd48c49cec7682291d9e5b10f69521cbd61456c30c82b'),
@@ -55,16 +61,16 @@ BEGIN
 ('has_permission','_perm text','84dd3352e42f1b2cbc7da69dd49f007ee1376c83a0b628623829d69a3e312232'),
 ('manage_branch','p_name text, p_shop uuid','0cf1dca5c20a6a1e60f3223304b2ae3b4f6823f2a32d7959c2a23adaf6e6ba6f'),
 ('my_permissions','','3d5e8edec4d1f7b28f56b5ecf9e1ed4aebb44739d9dd4c68b3930ea108ca530d'),
-('operations_action','p_action text, p_order uuid, p_data jsonb','039e9f0fa037993dfe94621ef1d384eee99e6f26a024d0d95b49a1e760a9c7d1'),
+('operations_action','p_action text, p_order uuid, p_data jsonb','68123c6f776b2c0172ffd74d23f48fc3e012322da8d19fc822460173966bd58a'),
 ('post_service_update','p_order uuid, p_message text, p_kind text','6389f4304167cd8499429f35a41b6eeb55594b3dcfe4dad136a6e3a896b3530b'),
 ('role_permissions','_role app_role','0dd33ea39e8ab1ef33e94cede023261b6bb818da101813d839e00c107aa2d0a1'),
 ('set_role_permissions','p_role app_role, p_permissions text[]','dd8d960e9322d131069d452c2876ef91e950bd7f0339dce57a1f6c068ab3c965'),
 ('set_staff_active','p_user_id uuid, p_active boolean','f01620c1951d82bc64160efbac9131449161b886443bbfd4bb9cad4678b26cc2'),
 ('portal_authorize','p_token text, p_decisions jsonb, p_signature_key text, p_ip text, p_ua text, p_consent text','d0a82b7289b0d002f6efb8a8b4dd439741cf7f70ec918ed38136287facc13905'),
 ('portal_billing','p_token text','bda23bd38dff3405ce591e376b63d92b4ea334ccafacffff92d356de2278fedd'),
-('portal_collection','p_token text, p_start timestamp with time zone','19bb134e1610c0aaac646c6da529140b94ce9884c480d14c1b49a668a7981598'),
+('portal_collection','p_token text, p_start timestamp with time zone','afeb0b011819ffead0fdf92c71fc9056c035976c345141327195778cffb7fd7f'),
 ('portal_conversation','p_token text, p_body text, p_rating integer','57868c1dbab212cf1732927b297c2aef2b0733ea8a8f8e52b399261a35436352'),
-('portal_get','p_token text','5c6e3270eafbb526aa040cc099de0aefed0970849e97dde0800134077ea7b66f'),
+('portal_get','p_token text','dbfdff2094bd086a2db0169fe3a80ef2859b4c08846d10176bbba72a5e45fbd6'),
 ('record_parts_stock','','90a3b860e538be69cc1e2c78bdca683156691442b1f477b48beac0709e80c6a6'),
 ('request_replacement_link','p_token text, p_phone text','bac3f744d8200f77e7caf2e26d8be8eb5c2b290c57dd0024444b49ec776a5df9'),
 ('save_dvi_item','p_dvi uuid, p_category text, p_title text, p_condition text, p_notes text, p_cost numeric, p_item uuid, p_expected_updated_at timestamp with time zone','00f3a396e5c5f14ae4f29e3e8efccc74e5c7f376655331028b0fa2ab2cb5818e'),
@@ -74,6 +80,6 @@ BEGIN
  ) SELECT string_agg(e.name, ', ') INTO bad FROM expected e
  WHERE NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.pronamespace='public'::regnamespace AND p.proname=e.name AND pg_get_function_identity_arguments(p.oid)=e.arguments AND encode(extensions.digest(p.prosrc,'sha256'),'hex')=e.hash);
  IF bad IS NOT NULL THEN RAISE EXCEPTION 'Critical function body missing or different from release: %',bad; END IF;
- RAISE NOTICE 'PASS: persona workflow tables, RLS, columns, RPC grants and critical function hashes match release 0033';
+ RAISE NOTICE 'PASS: persona workflow tables, RLS, columns, RPC grants and critical function hashes match release 0034';
 END
 $verify$;

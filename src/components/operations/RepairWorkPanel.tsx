@@ -208,7 +208,7 @@ export function RepairWorkPanel({
         <Panel
           className="quality-check"
           title="Quality control"
-          description={`Current outcome: ${order.qc_status}. Verify repairs and the road test, then record a pass or failure.`}
+          description={`Current outcome: ${order.qc_status}. A pass requires both checks. To report a failure, describe what failed or could not be verified.`}
         >
           <div className="flex items-center gap-3 text-sm font-semibold" role="status">
             <div className="progress-track flex-1" aria-hidden="true">
@@ -277,9 +277,7 @@ export function RepairWorkPanel({
               inspections.isPending ||
               tasks.isPending ||
               labor.isPending ||
-              (passed && (needsRework || waitingOnRepairs)) ||
-              !roadTest ||
-              !repairCheck ||
+              (passed && (needsRework || waitingOnRepairs || !roadTest || !repairCheck)) ||
               note.trim().length < 3
             }
           >

@@ -214,17 +214,21 @@ function InspectionReview({
           {data.status}
         </h2>
 
-        <p className="mt-2 text-xs text-muted-foreground">
-          {data.eta ? (
-            <span className="font-medium text-foreground">Promised pickup: {date(data.eta)}</span>
-          ) : (
-            "The shop has not set a collection time yet."
-          )}
-        </p>
+        {!data.isCollected && (
+          <p className="mt-2 text-xs text-muted-foreground">
+            {data.eta ? (
+              <span className="font-medium text-foreground">Promised pickup: {date(data.eta)}</span>
+            ) : (
+              "The shop has not set a collection time yet."
+            )}
+          </p>
+        )}
 
-        {data.isComplete && (
+        {(data.isComplete || data.isCollected) && (
           <div className="mt-3 rounded-xl border border-success/40 bg-success/10 p-3 text-xs font-medium text-success">
-            All work is completed. You can schedule collection or contact the shop.
+            {data.isCollected
+              ? "Your handover is complete. Thank you for visiting."
+              : "All work is completed. You can schedule collection or contact the shop."}
           </div>
         )}
 

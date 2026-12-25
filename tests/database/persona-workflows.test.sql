@@ -2,8 +2,8 @@
 BEGIN;
 CREATE FUNCTION pg_temp.assert_true(ok boolean,label text) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN IF ok IS DISTINCT FROM true THEN RAISE EXCEPTION 'FAIL: %',label; END IF; RAISE NOTICE 'PASS: %',label; END $$;
-CREATE FUNCTION pg_temp.reject(query text,label text) RETURNS void LANGUAGE plpgsql AS $$
-BEGIN BEGIN EXECUTE query; EXCEPTION WHEN OTHERS THEN RAISE NOTICE 'PASS: % (%: %)',label,SQLSTATE,SQLERRM; RETURN; END; RAISE EXCEPTION 'FAIL: % (call succeeded)',label; END $$;
+CREATE FUNCTION pg_temp.reject(query text,label text,expected text DEFAULT NULL) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN BEGIN EXECUTE query; EXCEPTION WHEN OTHERS THEN IF expected IS NOT NULL AND SQLERRM<>expected THEN RAISE; END IF; RAISE NOTICE 'PASS: % (%: %)',label,SQLSTATE,SQLERRM; RETURN; END; RAISE EXCEPTION 'FAIL: % (call succeeded)',label; END $$;
 INSERT INTO auth.users(id,email,raw_user_meta_data) VALUES
 ('10000000-0000-4000-8000-000000000001','ops-a@example.invalid','{"shop_name":"Ops A"}'),
 ('20000000-0000-4000-8000-000000000002','ops-b@example.invalid','{"shop_name":"Ops B"}'),
@@ -102,7 +102,8 @@ SELECT operations_action('clock_stop',:'ro','{"note":"Finished repairs"}');
 RESET ROLE;
 SET request.jwt.claim.sub='80000000-0000-4000-8000-000000000008';
 SET ROLE authenticated;
-SELECT operations_action('qc',:'ro','{"roadTest":true,"repairCheck":true,"passed":false,"note":"Repeat road test"}');
+SELECT pg_temp.reject(format('SELECT operations_action(''qc'',%L,''{"roadTest":false,"repairCheck":true,"passed":true,"note":"Road test missing"}'')',:'ro'),'QC pass requires both checks','VALIDATION_FAILED');
+SELECT operations_action('qc',:'ro','{"roadTest":false,"repairCheck":false,"passed":false,"note":"Repeat road test"}');
 SELECT pg_temp.assert_true(work_queue_page('recheck')->'items'->0->>'id'=:'ro' AND repair_context(:'ro')->>'failure'='Repeat road test','QA sees failed jobs and rework notes');
 RESET ROLE;
 SET request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
@@ -208,11 +209,20 @@ SET ROLE authenticated;
 SELECT id AS handover FROM appointments WHERE repair_order_id=:'ro' AND kind='collection' AND state='booked' \gset
 SELECT pg_temp.reject(format('SELECT operations_action(''appointment'',%L,jsonb_build_object(''title'',''Second pickup'',''phone'',''+14155552671'',''kind'',''collection'',''startsAt'',now()+interval ''3 days'',''endsAt'',now()+interval ''3 days 30 minutes''))',:'ro'),'second collection rejected');
 SELECT operations_action('appointment_state',NULL,jsonb_build_object('id',:'handover','state','arrived'));
+SELECT operations_action('invoice',:'ro','{"number":"OPS-002","lines":[{"description":"Brake pads","quantity":1,"unitCents":5000}],"note":"Replacement synthetic invoice"}');
+SELECT id AS pickup_invoice FROM invoices WHERE repair_order_id=:'ro' AND state='issued' \gset
+SELECT operations_action('payment',:'ro',jsonb_build_object('invoiceId',:'pickup_invoice','amountCents',5000,'method','cash','reference','Test-1','requestId',gen_random_uuid()));
+SELECT operations_action('refund',:'ro',jsonb_build_object('invoiceId',:'pickup_invoice','amountCents',2500,'method','cash','reference','Test-refund','requestId',gen_random_uuid()));
+SELECT pg_temp.reject(format('SELECT operations_action(''appointment_state'',NULL,jsonb_build_object(''id'',%L,''state'',''completed''))',:'handover'),'refund restores outstanding balance and blocks handover','OUTSTANDING_BALANCE');
+SELECT pg_temp.assert_true((SELECT state='arrived' AND collected_at IS NULL FROM appointments WHERE id=:'handover'),'rejected handover preserves arrival');
+SELECT operations_action('payment',:'ro',jsonb_build_object('invoiceId',:'pickup_invoice','amountCents',2500,'method','cash','reference','Test-2','requestId',gen_random_uuid()));
 SELECT operations_action('appointment_state',NULL,jsonb_build_object('id',:'handover','state','completed'));
+SELECT pg_temp.assert_true((SELECT is_collected FROM board_orders WHERE id=:'ro'),'staff order reflects collection');
 SELECT pg_temp.assert_true((SELECT collected_by=auth.uid() AND collected_at IS NOT NULL FROM appointments WHERE id=:'handover'),'records handover staff and time');
 RESET ROLE;
 SET ROLE service_role;
 SELECT pg_temp.assert_true(portal_collection(:'token')->>'collected'='true','portal shows completed handover');
+SELECT pg_temp.assert_true(portal_get(:'token') @> '{"status":"Vehicle collected","isCollected":true}','portal service status reflects collection');
 SELECT pg_temp.reject(format('SELECT portal_collection(%L,%L)',:'token',:'collection_slot'),'collected vehicle cannot rebook');
 RESET ROLE;
 SET ROLE authenticated;
