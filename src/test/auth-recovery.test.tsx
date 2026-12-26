@@ -60,3 +60,27 @@ it.each(["profiles", "shops", "workspace_role", "my_permissions", "current_shop_
     }
   },
 );
+
+it("restores signed-in shop membership automatically on reconnect", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    fixture.failed = "current_shop_id";
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <AuthProvider>
+          <Destination />
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("membership");
+
+    fixture.failed = "";
+    fireEvent(window, new Event("online"));
+
+    expect(await screen.findByText("Board")).toBeVisible();
+    expect(screen.queryByRole("alert")).toBeNull();
+  } finally {
+    fixture.failed = "";
+    log.mockRestore();
+  }
+});

@@ -65,8 +65,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let active = true;
     let generation = 0;
     let currentUserId: string | null = null;
+    let currentSession: Session | null = null;
     const applySession = (nextSession: Session | null) => {
       if (!active) return;
+      currentSession = nextSession;
       const nextUserId = nextSession?.user.id ?? null;
       if (nextUserId !== currentUserId) {
         currentUserId = nextUserId;
@@ -107,6 +109,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       applySession(s);
     });
+    const reconnect = () => {
+      // Supabase can retain the session even when membership reads fail offline.
+      if (currentSession) applySession(currentSession);
+    };
+    window.addEventListener("online", reconnect);
     supabase.auth
       .getSession()
       .then(({ data }) => {
@@ -120,7 +127,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
     return () => {
       active = false;
-
+      window.removeEventListener("online", reconnect);
       sub.subscription.unsubscribe();
     };
   }, [queryClient, attempt]);
