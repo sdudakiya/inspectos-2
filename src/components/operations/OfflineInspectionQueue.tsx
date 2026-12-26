@@ -71,12 +71,11 @@ export function OfflineInspectionQueue() {
     },
     [user, shop, editable, qc],
   );
+  const hasPendingSaves = jobs.some((job) => !job.error);
   useEffect(() => {
-    if (!jobs.some((j) => !j.error)) return;
-    const reconnect = () => void flush(true);
-    window.addEventListener("online", reconnect);
-    return () => window.removeEventListener("online", reconnect);
-  }, [flush, jobs]);
+    // The outbox read can finish after the browser fires its online event.
+    if (online && hasPendingSaves) void flush(true);
+  }, [flush, hasPendingSaves, online]);
   if (!jobs.length && (online || !can("dvi.edit"))) return null;
   return (
     <aside
