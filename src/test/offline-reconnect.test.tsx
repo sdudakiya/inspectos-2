@@ -54,7 +54,7 @@ it("syncs once when the queued finding becomes visible after reconnect", async (
         <OfflineInspectionQueue />
       </QueryClientProvider>,
     );
-    await screen.findByText(/inspection edits and appointments can be queued/);
+    await screen.findByText(/inspection edits, appointments and stock adjustments can be queued/);
     act(() => window.dispatchEvent(new Event("inspection-outbox")));
     act(() => {
       online = true;

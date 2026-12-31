@@ -256,3 +256,26 @@ it("syncs a queued order transition with its idempotency request", async () => {
   });
   expect(await pendingInspections("user", "shop")).toEqual([]);
 });
+
+it("syncs a stock adjustment with its original idempotency request", async () => {
+  if (!globalThis.indexedDB) installStore();
+  const requestId = crypto.randomUUID();
+  const args = { sku: "PAD-1", title: "Brake pads", quantity: 4, note: "Opening count" };
+  await queueInspection({
+    id: "stock:" + requestId,
+    requestId,
+    kind: "stock",
+    shopId: "shop",
+    userId: "user",
+    createdAt: "2026-01-01",
+    title: "Stock adjustment · PAD-1",
+    args,
+  });
+  save.mockClear().mockResolvedValue({ data: {}, error: null });
+  expect(await syncInspections("user", "shop")).toBe(1);
+  expect(save).toHaveBeenCalledWith("adjust_stock_idempotent", {
+    p_request_id: requestId,
+    p_data: args,
+  });
+  expect(await pendingInspections("user", "shop")).toEqual([]);
+});

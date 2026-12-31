@@ -1935,6 +1935,7 @@ export type Database = {
       };
     };
     Functions: {
+      adjust_stock_idempotent: { Args: { p_request_id: string; p_data: Json }; Returns: Json };
       acknowledge_approval: { Args: { p_dvi: string }; Returns: undefined };
       admin_change: { Args: { action_name: string; payload: Json }; Returns: Json };
       admin_read: { Args: { section: string; target?: string }; Returns: Json };

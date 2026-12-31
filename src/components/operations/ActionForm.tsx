@@ -3,6 +3,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { operate } from "@/lib/operations";
+import { useAuth } from "@/lib/auth-context";
+import { queueInspection } from "@/lib/offline-inspections";
+import { supabase } from "@/integrations/supabase/client";
 import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -44,6 +47,7 @@ export function ActionButton({
 }) {
   const [busy, setBusy] = useState(false);
   const qc = useQueryClient();
+  const { me } = useAuth();
 
   return (
     <Button
@@ -58,7 +62,46 @@ export function ActionButton({
       onClick={async () => {
         setBusy(true);
         try {
-          await operate(action, orderId, data);
+          let queued = false;
+          if (action === "stock_adjust") {
+            const payload = data ?? {};
+            const stock = {
+              sku: String(payload.sku ?? "").trim(),
+              title: String(payload.title ?? "").trim(),
+              quantity: Number(payload.quantity),
+              note: String(payload.note ?? "").trim(),
+            };
+            const requestId = crypto.randomUUID();
+            const queue = async () => {
+              if (!me?.shop?.id)
+                throw new Error("Reconnect to your workshop before queueing stock.");
+              await queueInspection({
+                id: `stock:${requestId}`,
+                requestId,
+                kind: "stock",
+                userId: me.userId,
+                shopId: me.shop.id,
+                title: `Stock adjustment · ${stock.sku}`,
+                createdAt: new Date().toISOString(),
+                args: stock,
+              });
+              queued = true;
+            };
+            if (!navigator.onLine) await queue();
+            else {
+              try {
+                const { error } = await supabase.rpc("adjust_stock_idempotent", {
+                  p_request_id: requestId,
+                  p_data: stock,
+                });
+                if (error) throw new Error(error.message);
+              } catch (error) {
+                if (!navigator.onLine) await queue();
+                else throw error;
+              }
+            }
+            if (queued) toast.message("Stock adjustment queued for sync");
+          } else await operate(action, orderId, data);
           onDone?.();
           await Promise.all([
             qc.invalidateQueries({ queryKey: ["operations"] }),
@@ -72,7 +115,7 @@ export function ActionButton({
             qc.invalidateQueries({ queryKey: ["reports"] }),
             qc.invalidateQueries({ queryKey: ["vendors"] }),
           ]);
-          toast.success(confirmations[action] ?? "Saved");
+          if (!queued) toast.success(confirmations[action] ?? "Saved");
         } catch (error) {
           if (action === "invoice")
             void qc.invalidateQueries({ queryKey: ["service-totals", orderId] });

@@ -50,7 +50,8 @@ export function OfflineInspectionQueue() {
   const syncing = useRef(false);
   const shop = me?.shop?.id;
   const user = me?.userId;
-  const editable = can("dvi.edit") || can("ro.create") || can("ro.transition");
+  const editable =
+    can("dvi.edit") || can("ro.create") || can("ro.transition") || can("parts.manage");
   const flush = useCallback(
     async (automatic: boolean) => {
       if (!user || !shop || !editable || syncing.current) return;
@@ -95,7 +96,7 @@ export function OfflineInspectionQueue() {
         <strong>
           {online
             ? "Offline work outbox"
-            : "Offline · check-ins, order changes, inspection edits and appointments can be queued on this device"}
+            : "Offline · check-ins, order changes, inspection edits, appointments and stock adjustments can be queued on this device"}
         </strong>
         {!!jobs.length && (
           <span>
@@ -170,6 +171,16 @@ export function OfflineInspectionQueue() {
                 </p>
               </details>
             )}
+            {job.kind === "stock" && (
+              <details>
+                <summary className="cursor-pointer underline">View stock adjustment</summary>
+                <p className="max-w-lg whitespace-pre-wrap py-2">
+                  {job.args.sku} · {job.args.quantity > 0 ? "+" : ""}
+                  {job.args.quantity} · {job.args.note}
+                  {" · Pending server permission and stock validation"}
+                </p>
+              </details>
+            )}
             {job.kind === "checkin" && (
               <details>
                 <summary className="cursor-pointer underline">View check-in details</summary>
@@ -196,7 +207,8 @@ export function OfflineInspectionQueue() {
       ))}
       <p className="text-xs text-muted-foreground">
         Queued data is saved in this browser for this account and shop. Conflicts remain here for
-        review; syncing does not overwrite a newer finding.
+        review; syncing does not overwrite a newer finding. Stock changes are provisional until the
+        server accepts them.
       </p>
     </aside>
   );

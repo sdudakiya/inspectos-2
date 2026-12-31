@@ -281,6 +281,13 @@
       "when": 1796002800000,
       "tag": "0040_offline_transition_receipts",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796006400000,
+      "tag": "0041_offline_stock_receipts",
+      "breakpoints": true
     }
   ]
 }

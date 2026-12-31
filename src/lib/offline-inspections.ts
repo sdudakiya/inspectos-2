@@ -66,6 +66,11 @@ export type OfflineJob = Common &
         orderId?: string;
         args: OfflineAppointmentArgs;
       }
+    | {
+        kind: "stock";
+        requestId: string;
+        args: { sku: string; title: string; quantity: number; note: string };
+      }
   );
 export type OfflineStorageDurability = "persistent" | "best-effort";
 async function requestPersistentStorage(): Promise<OfflineStorageDurability> {
@@ -265,11 +270,17 @@ export async function syncInspections(
         });
         if (error) throw error;
         onCheckin?.(job, data);
-      } else {
+      } else if (job.kind === "appointment") {
         const { error } = await supabase.rpc("book_appointment", {
           p_request_id: job.requestId,
           p_data: job.args,
           p_order: job.orderId,
+        });
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.rpc("adjust_stock_idempotent", {
+          p_request_id: job.requestId,
+          p_data: job.args,
         });
         if (error) throw error;
       }
