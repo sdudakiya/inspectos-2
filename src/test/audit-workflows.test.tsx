@@ -386,6 +386,28 @@ it("switching from ready to appointment clears hidden signoff", async () => {
     data: expect.objectContaining({ statusId: "appt", qcSignoff: undefined }),
   });
 });
+
+it("prevents selecting a skipped forward status while keeping backward rework available", async () => {
+  const statuses = [
+    { id: "appt", label: "Appointment Booked", step_order: 1, status_code: "APPT" },
+    { id: "intake", label: "Intake", step_order: 2, status_code: "CHECKED_IN" },
+    { id: "diagnosis", label: "Diagnosis", step_order: 3, status_code: "DIAGNOSIS" },
+    { id: "ready", label: "Vehicle Ready", step_order: 4, status_code: "COMPLETED_READY" },
+  ];
+  mock.query.mockImplementation(({ queryKey: k }) =>
+    k[0] === "statuses" ? { data: statuses } : empty,
+  );
+  mock.transition.mockResolvedValue({ ok: true });
+  render(<TransitionDialog order={{ ...order, current_status_id: "intake" }} onClose={vi.fn()} />);
+
+  expect(screen.getByRole("button", { name: /^Diagnosis$/ })).toBeEnabled();
+  expect(screen.getByRole("button", { name: /Vehicle Ready/ })).toBeDisabled();
+  await click("Appointment Booked");
+  await click("Move to Appointment Booked");
+  expect(mock.transition).toHaveBeenCalledWith({
+    data: expect.objectContaining({ statusId: "appt" }),
+  });
+});
 it("a completed record is read only", async () => {
   render(
     <CustomerServicePage

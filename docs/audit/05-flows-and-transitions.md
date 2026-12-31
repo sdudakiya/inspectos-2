@@ -66,7 +66,7 @@ sequenceDiagram
   Fn-->>UI: result; invalidate board/order; show toast
 ```
 
-The seed pipeline labels/order are APPT → CHECKED_IN → DVI_INSPECTION → WAITING_PARTS → IN_LABOR → QUALITY_CONTROL → COMPLETED_READY. The transition function enforces business guards, but accepts a target status ID rather than enforcing only the immediately adjacent step; the app permits selecting any listed status. Special guards apply when leaving DVI and entering configured states. [Seeded pipeline](../../drizzle/migrations/0001_shopos_business_functions.sql#L8-L17) · [final guards](../../drizzle/migrations/0004_transition_guards_tech_bay_dvi.sql#L3-L98) · [dialog targets](../../src/components/board/TransitionDialog.tsx#L107-L143)
+The seed pipeline labels/order are APPT → CHECKED_IN → DVI_INSPECTION → WAITING_PARTS → IN_LABOR → QUALITY_CONTROL → COMPLETED_READY. Forward moves must target the next configured pipeline status; the database rejects skips, and the dialog disables later forward statuses. Backward moves remain available for rework and still run the existing guards. [Seeded pipeline](../../drizzle/migrations/0001_shopos_business_functions.sql#L8-L17) · [sequence guard](../../drizzle/migrations/0046_enforce_transition_sequence.sql) · [dialog targets](../../src/components/board/TransitionDialog.tsx)
 
 ## 4. DVI send → customer portal approval
 

@@ -43,7 +43,8 @@ SELECT pg_temp.assert_true(EXISTS(SELECT 1 FROM audit_events WHERE repair_order_
 SAVEPOINT late_dvi;
 SELECT quick_add_order('{"customer":{"firstName":"Late","lastName":"Order","phoneMobile":"+14155552679"},"vehicle":{"year":2023,"make":"Ford","model":"Escape"}}') AS late_ro \gset
 RESET ROLE;
-UPDATE repair_orders SET status_updated_at=now()-interval '1 hour' WHERE id=:'late_ro';
+UPDATE repair_orders SET current_status_id=(SELECT id FROM status_pipelines WHERE shop_id=:'shop' AND status_code='QUALITY_CONTROL'),
+ status_updated_at=now()-interval '1 hour' WHERE id=:'late_ro';
 SET ROLE authenticated;
 SELECT transition_order(:'late_ro',:'ready',p_qc_signoff=>true);
 SELECT dvi_start(:'late_ro',NULL) AS late_dvi \gset
@@ -71,6 +72,10 @@ SELECT dvi_send(:'dvi')->>'token' AS token \gset
 SELECT record_inspection_share(:'dvi');
 SAVEPOINT closed;
 SELECT assign_bay(:'ro',:'bay');
+RESET ROLE;
+UPDATE repair_orders SET current_status_id=(SELECT id FROM status_pipelines WHERE shop_id=:'shop' AND status_code='QUALITY_CONTROL'),
+ status_updated_at=now()-interval '1 hour' WHERE id=:'ro';
+SET ROLE authenticated;
 SELECT transition_order(:'ro',:'ready',p_qc_signoff=>true);
 SET ROLE service_role;
 SELECT portal_collection(:'token')->'slots'->>0 AS slot \gset
@@ -146,6 +151,10 @@ SELECT operations_action('review_inspection',:'ro');
 SELECT dvi_send(:'v2')->>'token' AS link2 \gset
 SELECT pg_temp.assert_true((SELECT state='superseded' FROM work_tasks WHERE id=:'task'),'23 obsolete task retired');
 SELECT record_inspection_share(:'v2');
+RESET ROLE;
+UPDATE repair_orders SET current_status_id=(SELECT id FROM status_pipelines WHERE shop_id=:'shop' AND status_code='QUALITY_CONTROL'),
+ status_updated_at=now()-interval '1 hour' WHERE id=:'ro';
+SET ROLE authenticated;
 SELECT transition_order(:'ro',:'ready',p_qc_signoff=>true);
 SELECT operations_action('appointment',NULL,jsonb_build_object('customerId',customer_id,'vehicleId',vehicle_id,'title','Booked','phone','123456','kind','service','startsAt',now()+interval '1 day','endsAt',now()+interval '1 day 30 minutes')) FROM repair_orders WHERE id=:'ro';
 SELECT pg_temp.assert_true(EXISTS(SELECT 1 FROM appointments a JOIN repair_orders r ON r.customer_id=a.customer_id AND r.vehicle_id=a.vehicle_id WHERE r.id=:'ro'),'18 appointment linked');

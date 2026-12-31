@@ -119,6 +119,8 @@ SET request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
 SET ROLE authenticated;
 SELECT id AS terminal_id FROM status_pipelines WHERE shop_id=:'shop' AND is_terminal AND requires_qc_signoff LIMIT 1 \gset
 RESET ROLE;
+UPDATE repair_orders SET current_status_id=(SELECT id FROM status_pipelines WHERE shop_id=:'shop' AND status_code='QUALITY_CONTROL')
+ WHERE id=:'ro';
 SET request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
 SET ROLE authenticated;
 SELECT pg_temp.reject(format('SELECT transition_order(%L,%L,p_qc_signoff=>true)',:'ro',:'terminal_id'),'failed QC cannot be signed off inline');

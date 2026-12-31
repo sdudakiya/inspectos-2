@@ -82,10 +82,17 @@ export function TransitionDialog({
   useEffect(() => {
     if (!order) return;
     const cur = statuses.find((s) => s.id === order.current_status_id);
-    const next = targetStatusCode
+    const nextForward = statuses
+      .filter((s) => cur && s.step_order > cur.step_order)
+      .sort((a, b) => a.step_order - b.step_order)[0];
+    const requested = targetStatusCode
       ? statuses.find((s) => s.status_code === targetStatusCode)
-      : statuses.find((s) => cur && s.step_order > cur.step_order);
-    setTarget(next?.id ?? null);
+      : undefined;
+    const requestedAllowed =
+      requested &&
+      cur &&
+      (requested.step_order <= cur.step_order || requested.id === nextForward?.id);
+    setTarget((requestedAllowed ? requested?.id : nextForward?.id) ?? null);
     setVendor(order.parts_vendor_id ?? "");
     setQc(false);
     setEta("");
@@ -98,6 +105,13 @@ export function TransitionDialog({
   const cur = useMemo(
     () => statuses.find((s) => s.id === order?.current_status_id),
     [statuses, order],
+  );
+  const nextForward = useMemo(
+    () =>
+      statuses
+        .filter((s) => cur && s.step_order > cur.step_order)
+        .sort((a, b) => a.step_order - b.step_order)[0],
+    [cur, statuses],
   );
   const startsLabor = tgt?.status_code === "IN_LABOR";
   const dviBlocked =
@@ -245,11 +259,13 @@ export function TransitionDialog({
           <div className="grid grid-cols-1 gap-1.5">
             {statuses.map((s) => {
               const current = s.id === order?.current_status_id;
+              const skippedForwardStage =
+                !!cur && s.step_order > cur.step_order && s.id !== nextForward?.id;
               return (
                 <Button
                   variant="ghost"
                   key={s.id}
-                  disabled={current}
+                  disabled={current || skippedForwardStage}
                   onClick={() => {
                     setQc(false);
                     setTarget(s.id);
@@ -258,6 +274,7 @@ export function TransitionDialog({
                     "h-auto w-full items-center justify-start gap-3 whitespace-normal rounded-md border px-3 py-2 text-left text-sm transition-colors",
                     target === s.id ? "border-primary bg-primary/10" : "hover:bg-accent",
                     current && "cursor-default opacity-50",
+                    skippedForwardStage && "cursor-not-allowed opacity-50",
                   )}
                 >
                   <span
@@ -266,6 +283,11 @@ export function TransitionDialog({
                   />
                   <span className="flex-1">{s.label}</span>
                   {current && <span className="label-caps">Current</span>}
+                  {skippedForwardStage && (
+                    <span className="text-[10px] text-muted-foreground">
+                      complete prior stage first
+                    </span>
+                  )}
                   {s.requires_parts_vendor && (
                     <span className="text-[10px] text-muted-foreground">vendor</span>
                   )}
