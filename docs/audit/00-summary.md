@@ -12,7 +12,7 @@
 - Removed the unused Meta Cloud API sender and public inbound WhatsApp webhook. Staff communication now uses WhatsApp Web links, with a history record for link openings and no claim of delivery. Historical schema fields were retained. [WhatsApp Web action](../../src/components/ro/WhatsAppLinkButton.tsx) · [opening record](../../src/api/shop.functions.ts)
 - Removed the route from the generated route tree and added a routing regression test that ensures no inbound WhatsApp webhook is exposed. [Route tree](../../src/routeTree.gen.ts) · [test](../../src/test/app-routing.test.tsx)
 - Formatted the four release-gallery capture scripts so the repository-wide blocking lint command passes.
-- Added direct `dev` pushes to the GitHub verification workflow. CI passed on `e5648e9` with PostgreSQL security checks and the Node production build, and on `25715ab` with the offline asset-cache tests. The browser-storage durability changes in this update will receive their CI run after push.
+- Added direct `dev` pushes to the GitHub verification workflow. CI passed on `e5648e9` with PostgreSQL security checks and the Node production build, on `25715ab` with the offline asset-cache tests, and on `e76ac24` with browser-storage durability changes.
 - Local validation now passes with 162 unit/component tests across 24 files, typecheck, lint, and production build. Hosted state remains unverified. See [validation](08-validation-report.md).
 
 ## Remaining release blockers and limits
