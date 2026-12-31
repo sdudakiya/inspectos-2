@@ -35,6 +35,7 @@ async function shopOf(supabase: SupabaseClient<Database>): Promise<string | null
 }
 
 const transitionInput = z.object({
+  requestId: z.string().uuid(),
   orderId: z.string().uuid(),
   statusId: z.string().uuid(),
   expectedVersion: z.number().int().optional(),
@@ -56,7 +57,8 @@ export const transitionOrder = createServerFn({ method: "POST" })
   .validator((d: z.infer<typeof transitionInput>) => transitionInput.parse(d))
   .handler(
     async ({ data, context }): Promise<FnResult<{ version: number; notified: string | null }>> => {
-      const { data: res, error } = await context.supabase.rpc("transition_order", {
+      const { data: res, error } = await context.supabase.rpc("transition_order_idempotent", {
+        p_request_id: data.requestId,
         p_order: data.orderId,
         p_status: data.statusId,
         p_expected_version: data.expectedVersion,

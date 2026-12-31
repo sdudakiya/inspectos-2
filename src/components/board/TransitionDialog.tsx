@@ -42,6 +42,16 @@ function toLocalDatetimeInput(date: Date) {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 }
 
+function isTransportFailure(error: unknown) {
+  const value = error as { name?: string; message?: string } | null;
+  return (
+    value?.name === "TypeError" ||
+    /failed to fetch|fetch failed|network request failed|networkerror|load failed/i.test(
+      value?.message ?? "",
+    )
+  );
+}
+
 export function TransitionDialog({
   order,
   onClose,
@@ -135,9 +145,9 @@ export function TransitionDialog({
           startsLabor && tech && tech !== order.assigned_technician_id ? tech : undefined,
         p_bay: baysEnabled && startsLabor && bay && bay !== order.bay_id ? bay : undefined,
       };
-      if (!navigator.onLine) {
+      const requestId = crypto.randomUUID();
+      const queueTransition = async () => {
         if (!me?.userId || !me.shop?.id) throw new Error("Sign in to save this order change.");
-        const requestId = crypto.randomUUID();
         const durability = await queueInspection({
           id: "transition:" + requestId,
           kind: "transition",
@@ -156,22 +166,39 @@ export function TransitionDialog({
             "The server will recheck permissions, workflow guards and the order version when the connection returns.",
         });
         onClose();
+      };
+      if (!navigator.onLine) {
+        await queueTransition();
         return;
       }
-      const res = await transitionOrder({
-        data: {
-          orderId: data.p_order,
-          statusId: data.p_status,
-          expectedVersion: data.p_expected_version,
-          etaMinutes: data.p_eta_minutes,
-          partsVendorId: data.p_parts_vendor,
-          qcSignoff: data.p_qc_signoff,
-          notes: data.p_notes,
-          technicianId: data.p_technician,
-          bayId: data.p_bay,
-        },
-      });
+      let res;
+      try {
+        res = await transitionOrder({
+          data: {
+            requestId,
+            orderId: data.p_order,
+            statusId: data.p_status,
+            expectedVersion: data.p_expected_version,
+            etaMinutes: data.p_eta_minutes,
+            partsVendorId: data.p_parts_vendor,
+            qcSignoff: data.p_qc_signoff,
+            notes: data.p_notes,
+            technicianId: data.p_technician,
+            bayId: data.p_bay,
+          },
+        });
+      } catch (error) {
+        if (!navigator.onLine || isTransportFailure(error)) {
+          await queueTransition();
+          return;
+        }
+        throw error;
+      }
       if (!res.ok) {
+        if (isTransportFailure(res.error)) {
+          await queueTransition();
+          return;
+        }
         const e = parseAppError(res.error);
         toast.error(e.retryAfterSeconds ? `${e.message} (${e.retryAfterSeconds}s)` : e.message);
         if (e.code === "STALE_VERSION") {

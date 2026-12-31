@@ -515,6 +515,36 @@ it("queues an offline order transition with its expected version", async () => {
     connection.mockRestore();
   }
 });
+it("queues a transition with the same request ID after an uncertain network failure", async () => {
+  mock.query.mockImplementation(({ queryKey: k }) =>
+    k[0] === "statuses"
+      ? {
+          data: [
+            { id: "intake", step_order: 1, status_code: "CHECKED_IN", label: "Checked in" },
+            { id: "diagnosis", step_order: 2, status_code: "DIAGNOSIS", label: "Diagnosis" },
+          ],
+        }
+      : empty,
+  );
+  mock.transition.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  render(
+    <TransitionDialog
+      order={{ ...order, ro_number: "1001", current_status_id: "intake", row_version: 4 }}
+      onClose={vi.fn()}
+    />,
+  );
+  await click("Move to Diagnosis");
+  await waitFor(() => expect(mock.queue).toHaveBeenCalledOnce());
+  const transitionRequest = mock.transition.mock.calls.at(-1)?.[0].data;
+  expect(transitionRequest.requestId).toEqual(expect.any(String));
+  expect(mock.queue).toHaveBeenCalledWith(
+    expect.objectContaining({
+      kind: "transition",
+      requestId: transitionRequest.requestId,
+      args: expect.objectContaining({ p_expected_version: 4 }),
+    }),
+  );
+});
 it("a delayed approval response for the previous version cannot mark the new version submitted", async () => {
   const sent = deferred<{ ok: boolean }>();
   const options = {
