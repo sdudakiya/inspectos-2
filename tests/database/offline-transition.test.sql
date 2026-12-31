@@ -56,8 +56,11 @@ SELECT pg_temp.reject(format(
 RESET ROLE;
 SET ROLE service_role;
 SELECT pg_temp.assert_true(
- (SELECT row_version=:'version'::int FROM repair_orders WHERE id=:'order_id')
- AND (SELECT count(*)=1 FROM audit_events WHERE repair_order_id=:'order_id' AND event_type='STATUS_TRANSITION'),
- 'cross-shop transition attempt leaves order and audit history unchanged'
+ (SELECT row_version=:'version'::int FROM repair_orders WHERE id=:'order_id'),
+ 'cross-shop transition attempt leaves order version unchanged'
+);
+SELECT pg_temp.assert_true(
+ (SELECT count(*)=1 FROM audit_events WHERE repair_order_id=:'order_id' AND event_type='STATUS_TRANSITION'),
+ 'cross-shop transition attempt leaves audit history unchanged'
 );
 ROLLBACK;
