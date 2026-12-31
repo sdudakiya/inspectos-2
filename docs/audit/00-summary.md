@@ -13,6 +13,7 @@
 - Removed the route from the generated route tree and added a routing regression test that ensures no inbound WhatsApp webhook is exposed. [Route tree](../../src/routeTree.gen.ts) · [test](../../src/test/app-routing.test.tsx)
 - Formatted the four release-gallery capture scripts so the repository-wide blocking lint command passes.
 - Added direct `dev` pushes to the GitHub verification workflow. CI passed on `e5648e9` with PostgreSQL security checks and the Node production build, on `25715ab` with the offline asset-cache tests, and on `e76ac24` with browser-storage durability changes.
+- The CI gate now installs Chromium and executes the existing real-browser workshop flows plus SQL and concurrency tests against one disposable database. This full gate passed on `9861663`.
 - Local validation now passes with 162 unit/component tests across 24 files, typecheck, lint, and production build. Hosted state remains unverified. See [validation](08-validation-report.md).
 
 ## Remaining release blockers and limits
