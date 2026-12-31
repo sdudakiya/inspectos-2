@@ -117,6 +117,19 @@ SELECT pg_temp.assert_true(
  AND (SELECT state='void' FROM invoices WHERE id=:'invoice_id'),
  'invoice void retry returns the original result without repeating the mutation'
 );
+SELECT gen_random_uuid() AS large_invoice_request_id \gset
+SELECT jsonb_build_object(
+ 'number','INV-LARGE-OFFLINE',
+ 'lines',(SELECT jsonb_agg(jsonb_build_object('description',repeat('Brake repair ',15),'quantity',1,'unitCents',0) ORDER BY n) FROM generate_series(1,100) n),
+ 'taxCents',0,
+ 'note','Large offline repair invoice'
+) AS large_invoice_data \gset
+SELECT operations_action_idempotent(:'large_invoice_request_id','invoice',:'order_id',:'large_invoice_data'::jsonb) AS large_invoice_result \gset
+SELECT pg_temp.assert_true(
+ operations_action_idempotent(:'large_invoice_request_id','invoice',:'order_id',:'large_invoice_data'::jsonb)=:'large_invoice_result'::jsonb
+ AND (SELECT jsonb_array_length(lines)=100 FROM invoices WHERE repair_order_id=:'order_id' AND number='INV-LARGE-OFFLINE'),
+ '100-line invoice sync accepts its supported payload size and retries without duplication'
+);
 SELECT id AS part_id FROM part_requests WHERE repair_order_id=:'order_id' AND sku='OFFLINE-PAD-1' \gset
 SELECT operations_action('part_update',:'order_id',jsonb_build_object('id',:'part_id','state','ordered','vendorId',:'vendor_id','unitCostCents',1250));
 SELECT gen_random_uuid() AS receipt_request_id \gset

@@ -330,6 +330,13 @@
       "when": 1798754776736,
       "tag": "0047_offline_billing_receipts",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1798755776736,
+      "tag": "0048_expand_invoice_receipt_payload",
+      "breakpoints": true
     }
   ]
 }
