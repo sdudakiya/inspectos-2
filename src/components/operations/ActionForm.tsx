@@ -28,7 +28,17 @@ const confirmations: Record<string, string> = {
   followup: "Follow-up saved",
   followup_done: "Follow-up completed",
 };
-type WorkActionName = "task" | "clock_start" | "clock_stop" | "part_create" | "part_update";
+type WorkActionName =
+  | "task"
+  | "clock_start"
+  | "clock_stop"
+  | "part_create"
+  | "part_update"
+  | "invoice"
+  | "payment"
+  | "refund"
+  | "invoice_void"
+  | "payment_failed";
 
 export function ActionButton({
   primary = false,
@@ -106,7 +116,18 @@ export function ActionButton({
             }
             if (queued) toast.message("Stock adjustment queued for sync");
           } else if (
-            ["task", "clock_start", "clock_stop", "part_create", "part_update"].includes(action) &&
+            [
+              "task",
+              "clock_start",
+              "clock_stop",
+              "part_create",
+              "part_update",
+              "invoice",
+              "payment",
+              "refund",
+              "invoice_void",
+              "payment_failed",
+            ].includes(action) &&
             orderId
           ) {
             const requestId = crypto.randomUUID();
@@ -117,21 +138,25 @@ export function ActionButton({
             };
             const queue = async () => {
               if (!me?.shop?.id)
-                throw new Error("Reconnect to your workshop before queueing repair work.");
+                throw new Error("Reconnect to your workshop before queueing this action.");
               await queueInspection({
-                id: `work:${requestId}`,
+                id: `action:${requestId}`,
                 requestId,
                 kind: "work_action",
                 userId: me.userId,
                 shopId: me.shop.id,
                 title:
-                  action === "task"
-                    ? "Repair task change"
-                    : action === "part_create"
-                      ? `Part request · ${String(data?.title ?? "New part")}`
-                      : action === "part_update"
-                        ? "Parts request update"
-                        : "Labor clock change",
+                  action === "invoice"
+                    ? "Invoice issue"
+                    : ["payment", "refund", "invoice_void", "payment_failed"].includes(action)
+                      ? "Invoice payment update"
+                      : action === "task"
+                        ? "Repair task change"
+                        : action === "part_create"
+                          ? `Part request · ${String(data?.title ?? "New part")}`
+                          : action === "part_update"
+                            ? "Parts request update"
+                            : "Labor clock change",
                 createdAt: new Date().toISOString(),
                 args: workAction,
               });
@@ -140,12 +165,23 @@ export function ActionButton({
             if (!navigator.onLine) await queue();
             else {
               try {
-                const { error } = await supabase.rpc("operations_action_idempotent", {
-                  p_request_id: requestId,
-                  p_action: workAction.action,
-                  p_order: orderId,
-                  p_data: workAction.data as Json,
-                });
+                const { error } =
+                  action === "payment_failed"
+                    ? await supabase.rpc("record_failed_payment_attempt", {
+                        p_order: orderId,
+                        p_invoice: String(data?.invoiceId ?? ""),
+                        p_request_id: requestId,
+                        p_amount_cents: Number(data?.amountCents ?? 0),
+                        p_method: String(data?.method ?? ""),
+                        p_reference: String(data?.reference ?? ""),
+                        p_reason: String(data?.reason ?? ""),
+                      })
+                    : await supabase.rpc("operations_action_idempotent", {
+                        p_request_id: requestId,
+                        p_action: workAction.action,
+                        p_order: orderId,
+                        p_data: workAction.data as Json,
+                      });
                 if (error) throw new Error(parseAppError(error).message);
               } catch (error) {
                 if (!navigator.onLine) await queue();
@@ -154,21 +190,14 @@ export function ActionButton({
             }
             if (queued)
               toast.message(
-                action.startsWith("part_")
-                  ? "Parts change queued for sync"
-                  : "Repair action queued for sync",
+                action === "invoice"
+                  ? "Invoice queued for sync"
+                  : ["payment", "refund", "invoice_void", "payment_failed"].includes(action)
+                    ? "Billing action queued for sync"
+                    : action.startsWith("part_")
+                      ? "Parts change queued for sync"
+                      : "Repair action queued for sync",
               );
-          } else if (action === "payment_failed") {
-            const { error } = await supabase.rpc("record_failed_payment_attempt", {
-              p_order: orderId ?? "",
-              p_invoice: String(data?.invoiceId ?? ""),
-              p_request_id: String(data?.requestId ?? ""),
-              p_amount_cents: Number(data?.amountCents ?? 0),
-              p_method: String(data?.method ?? ""),
-              p_reference: String(data?.reference ?? ""),
-              p_reason: String(data?.reason ?? ""),
-            });
-            if (error) throw new Error(parseAppError(error).message);
           } else await operate(action, orderId, data);
           onDone?.();
           await Promise.all([

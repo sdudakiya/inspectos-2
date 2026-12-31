@@ -316,3 +316,37 @@ it("retries a repair task action with the original idempotency request", async (
   expect(save.mock.calls).toEqual([expected, expected]);
   expect(await pendingInspections("user", "shop")).toEqual([]);
 });
+
+it("syncs a queued invoice through the transactional action receipt", async () => {
+  if (!globalThis.indexedDB) installStore();
+  const requestId = crypto.randomUUID();
+  const args = {
+    action: "invoice" as const,
+    orderId: "order-1",
+    data: {
+      number: "INV-104",
+      lines: [{ description: "Brake pads", quantity: 1, unitCents: 24000 }],
+      taxCents: 0,
+      note: "Approved repair work",
+    },
+  };
+  await queueInspection({
+    id: `action:${requestId}`,
+    requestId,
+    kind: "work_action",
+    shopId: "shop",
+    userId: "user",
+    createdAt: "2026-01-01",
+    title: "Invoice issue",
+    args,
+  });
+  save.mockClear().mockResolvedValue({ data: {}, error: null });
+  expect(await syncInspections("user", "shop")).toBe(1);
+  expect(save).toHaveBeenCalledWith("operations_action_idempotent", {
+    p_request_id: requestId,
+    p_action: "invoice",
+    p_order: "order-1",
+    p_data: args.data,
+  });
+  expect(await pendingInspections("user", "shop")).toEqual([]);
+});

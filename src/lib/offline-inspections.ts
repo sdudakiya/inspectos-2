@@ -75,7 +75,17 @@ export type OfflineJob = Common &
         kind: "work_action";
         requestId: string;
         args: {
-          action: "task" | "clock_start" | "clock_stop" | "part_create" | "part_update";
+          action:
+            | "task"
+            | "clock_start"
+            | "clock_stop"
+            | "part_create"
+            | "part_update"
+            | "invoice"
+            | "payment"
+            | "refund"
+            | "invoice_void"
+            | "payment_failed";
           orderId: string;
           data: Record<string, unknown>;
         };
@@ -290,6 +300,18 @@ export async function syncInspections(
         const { error } = await supabase.rpc("adjust_stock_idempotent", {
           p_request_id: job.requestId,
           p_data: job.args,
+        });
+        if (error) throw error;
+      } else if (job.args.action === "payment_failed") {
+        const data = job.args.data;
+        const { error } = await supabase.rpc("record_failed_payment_attempt", {
+          p_order: job.args.orderId,
+          p_invoice: String(data.invoiceId ?? ""),
+          p_request_id: job.requestId,
+          p_amount_cents: Number(data.amountCents ?? 0),
+          p_method: String(data.method ?? ""),
+          p_reference: String(data.reference ?? ""),
+          p_reason: String(data.reason ?? ""),
         });
         if (error) throw error;
       } else {

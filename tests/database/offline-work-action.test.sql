@@ -64,6 +64,19 @@ SELECT pg_temp.reject(format(
  'SELECT operations_action_idempotent(%L,%L,%L,%L::jsonb)',
  :'part_request_id','part_create',:'order_id','{"title":"Changed part","sku":"OFFLINE-PAD-1","quantity":2}'
 ),'part request ID cannot be reused with changed details','IDEMPOTENCY_KEY_REUSED');
+SELECT gen_random_uuid() AS invoice_request_id \gset
+SELECT operations_action_idempotent(:'invoice_request_id','invoice',:'order_id',
+ '{"number":"INV-OFFLINE-1","lines":[{"description":"Brake pads","quantity":1,"unitCents":24000}],"taxCents":0,"note":"Approved offline repair"}') AS invoice_result \gset
+SELECT pg_temp.assert_true(
+ operations_action_idempotent(:'invoice_request_id','invoice',:'order_id',
+ '{"number":"INV-OFFLINE-1","lines":[{"description":"Brake pads","quantity":1,"unitCents":24000}],"taxCents":0,"note":"Approved offline repair"}')=:'invoice_result'::jsonb
+ AND (SELECT count(*)=1 FROM invoices WHERE repair_order_id=:'order_id' AND number='INV-OFFLINE-1'),
+ 'invoice retry returns the original result without issuing a duplicate'
+);
+SELECT pg_temp.reject(format(
+ 'SELECT operations_action_idempotent(%L,%L,%L,%L::jsonb)',
+ :'invoice_request_id','invoice',:'order_id','{"number":"INV-OFFLINE-2","lines":[{"description":"Brake pads","quantity":1,"unitCents":24000}],"taxCents":0,"note":"Changed invoice payload"}'
+),'invoice request ID cannot be reused with changed details','IDEMPOTENCY_KEY_REUSED');
 SELECT id AS part_id FROM part_requests WHERE repair_order_id=:'order_id' AND sku='OFFLINE-PAD-1' \gset
 SELECT operations_action('part_update',:'order_id',jsonb_build_object('id',:'part_id','state','ordered','vendorId',:'vendor_id','unitCostCents',1250));
 SELECT gen_random_uuid() AS receipt_request_id \gset
