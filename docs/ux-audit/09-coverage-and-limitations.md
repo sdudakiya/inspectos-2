@@ -10,6 +10,7 @@
 This audit evaluated all user-facing interfaces, workflows, and role permissions of ClaritAuto running on `https://dev-inspectos.kalindimarketing.com`.
 
 ### Coverage Breakdown:
+
 - **Routes & Pages Evaluated:** 100% of top-level application routes (`/board`, `/work`, `/schedule`, `/bays`, `/history`, `/reports`, `/branches`, `/settings`, `/ro/:id`, `/portal/:token`, `/customer`).
 - **User Personas Tested:** 6 distinct roles (MSO Owner, Shop Owner, Service Advisor, Technician, Parts Specialist, Vehicle Owner).
 - **Core Business Lifecycle:** 100% of the primary repair order lifecycle executed end-to-end with live persistent data (Check-in -> DVI -> Estimate -> Customer Portal -> Authorization -> Acknowledgment -> Parts -> Labor -> QC -> Invoicing -> Payment Settlement).
@@ -19,18 +20,21 @@ This audit evaluated all user-facing interfaces, workflows, and role permissions
 
 ## 2. Limitations & Environmental Constraints
 
-While the audit achieved comprehensive end-to-end coverage, several external integrations were evaluated under specific mock or staging conditions:
+This file records an earlier UX audit snapshot, not proof of production end-to-end coverage. Current local checks and hosted verification limits are in the [current validation report](../audit/08-validation-report.md).
 
-### 1. WhatsApp & SMS Multi-Channel Messaging
-- **Operational Mode:** The staging environment operates in `WHATSAPP_MODE=mock`.
-- **Testing Approach:** WhatsApp link generation and message payload structures (`src/api/whatsapp.server.ts`) were verified through the UI, but external delivery to physical telecommunications carriers was simulated.
-- **Audit Finding:** The "Send WhatsApp" buttons correctly generate formatted WhatsApp Web deep links with URL-encoded parameters (`https://wa.me/?text=...`), which fall back gracefully when Meta API credentials are not configured.
+### 1. WhatsApp Web messaging
+
+- **Current behavior:** Staff opens a prepared WhatsApp Web link, reviews the message, and sends it manually.
+- **History boundary:** The application records that the link was opened. It cannot verify sending, delivery, or reading.
+- **Integration boundary:** No Meta API sender, SMS channel, inbound WhatsApp processing, or WhatsApp webhook is present in the current source.
 
 ### 2. Payment Gateway & Real-Time Card Processing
+
 - **Operational Mode:** The application is architected around manual payment logging (cash, outside card terminal, bank transfer) rather than direct in-app Stripe / payment processor charging.
 - **Testing Approach:** Invoicing, line-item tax calculations, manual payment recording, and balance reconciliation were tested to $0.00 balance due. Real credit card transactions through payment gateways were out of scope.
 
 ### 3. Native Mobile Device Hardware Features
+
 - **Operational Mode:** Tested via Chromium mobile viewport emulation and desktop browsers.
 - **Testing Approach:** Physical smartphone camera sensors, hardware gyroscopes, and biometric authentication (FaceID) could not be tested on physical iOS/Android hardware, though mobile touch targets (44px+) and viewport responsiveness were verified.
 

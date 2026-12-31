@@ -28,7 +28,6 @@ import { Route as AdminSplatRouteImport } from './routes/admin.$'
 import { Route as InviteInviteIdRouteImport } from './routes/invite.$inviteId'
 import { Route as PortalTokenRouteImport } from './routes/portal.$token'
 import { Route as AuthenticatedRoOrderIdRouteImport } from './routes/_authenticated/ro.$orderId'
-import { Route as ApiPublicWebhooksWhatsappRouteImport } from './routes/api/public/webhooks/whatsapp'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -124,12 +123,6 @@ const AuthenticatedRoOrderIdRoute = AuthenticatedRoOrderIdRouteImport.update({
   path: '/ro/$orderId',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const ApiPublicWebhooksWhatsappRoute =
-  ApiPublicWebhooksWhatsappRouteImport.update({
-    id: '/api/public/webhooks/whatsapp',
-    path: '/api/public/webhooks/whatsapp',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -150,7 +143,6 @@ export interface FileRoutesByFullPath {
   '/invite/$inviteId': typeof InviteInviteIdRoute
   '/portal/$token': typeof PortalTokenRoute
   '/ro/$orderId': typeof AuthenticatedRoOrderIdRoute
-  '/api/public/webhooks/whatsapp': typeof ApiPublicWebhooksWhatsappRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -171,7 +163,6 @@ export interface FileRoutesByTo {
   '/invite/$inviteId': typeof InviteInviteIdRoute
   '/portal/$token': typeof PortalTokenRoute
   '/ro/$orderId': typeof AuthenticatedRoOrderIdRoute
-  '/api/public/webhooks/whatsapp': typeof ApiPublicWebhooksWhatsappRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -194,7 +185,6 @@ export interface FileRoutesById {
   '/invite/$inviteId': typeof InviteInviteIdRoute
   '/portal/$token': typeof PortalTokenRoute
   '/_authenticated/ro/$orderId': typeof AuthenticatedRoOrderIdRoute
-  '/api/public/webhooks/whatsapp': typeof ApiPublicWebhooksWhatsappRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -217,7 +207,6 @@ export interface FileRouteTypes {
     | '/invite/$inviteId'
     | '/portal/$token'
     | '/ro/$orderId'
-    | '/api/public/webhooks/whatsapp'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -238,7 +227,6 @@ export interface FileRouteTypes {
     | '/invite/$inviteId'
     | '/portal/$token'
     | '/ro/$orderId'
-    | '/api/public/webhooks/whatsapp'
   id:
     | '__root__'
     | '/'
@@ -260,7 +248,6 @@ export interface FileRouteTypes {
     | '/invite/$inviteId'
     | '/portal/$token'
     | '/_authenticated/ro/$orderId'
-    | '/api/public/webhooks/whatsapp'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -273,7 +260,6 @@ export interface RootRouteChildren {
   WorkspacesRoute: typeof WorkspacesRoute
   InviteInviteIdRoute: typeof InviteInviteIdRoute
   PortalTokenRoute: typeof PortalTokenRoute
-  ApiPublicWebhooksWhatsappRoute: typeof ApiPublicWebhooksWhatsappRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -411,13 +397,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRoOrderIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/api/public/webhooks/whatsapp': {
-      id: '/api/public/webhooks/whatsapp'
-      path: '/api/public/webhooks/whatsapp'
-      fullPath: '/api/public/webhooks/whatsapp'
-      preLoaderRoute: typeof ApiPublicWebhooksWhatsappRouteImport
-      parentRoute: typeof rootRouteImport
-    }
   }
 }
 
@@ -468,7 +447,6 @@ const rootRouteChildren: RootRouteChildren = {
   WorkspacesRoute: WorkspacesRoute,
   InviteInviteIdRoute: InviteInviteIdRoute,
   PortalTokenRoute: PortalTokenRoute,
-  ApiPublicWebhooksWhatsappRoute: ApiPublicWebhooksWhatsappRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -2,11 +2,13 @@
 
 This runbook separates repository work from Supabase/Cloudflare/GitHub account work. Never paste database passwords, service-role keys, or customer data into chat or commit them.
 
-## Current repository status (6 Nov 2026)
+## Current repository status (31 Dec 2026)
 
 - Local development now launches Node with `--use-system-ca` through the `dev` script. This fixes the local certificate-chain issue without disabling TLS verification.
-- ESLint is clean locally, and CI now fails on lint errors. The React Refresh rule is an error; its allow-list contains only the intentional helper exports in the shared Radix wrappers.
-- The current test suite (23 tests), TypeScript check, migration-journal check, and production build pass locally.
+- Repository lint, TypeScript, 157 unit/component tests, six edge tests, migration-journal check, and production build with public placeholders pass locally. The disposable PostgreSQL suite could not run in this environment because `pg_config` is unavailable; see the [validation report](../audit/08-validation-report.md).
+- The migration journal contains 37 migrations. Remote database state and Drizzle migration ledger have not been independently queried. The local migration URL is still an HTTPS URL rather than a PostgreSQL URI.
+- The GitHub workflow is `.github/workflows/verify.yml`, triggered for pull requests and pushes to `main`; direct pushes to `dev` do not trigger it. Branch protection is unverified.
+- The PWA has a manifest, public recovery page, and standard icons. It does not cache authenticated app routes or provide full offline-first workflows.
 - The checked-in Supabase project reference matches the local project identifiers. The local `LOVABLE_DB_MIGRATION_URL` is still an HTTPS URL, not a PostgreSQL connection URI, so `db:migrate` cannot safely be used until it is replaced locally with the connection string from the Supabase Dashboard.
 - The owner reports applying migrations 0005 and 0006 in the SQL Editor. The remote schema and Drizzle migration ledger have not been independently queried.
 
@@ -34,8 +36,8 @@ The local migration URL currently fails step 2; no remote query or migration was
 
 1. Create a distinct Supabase project and hosting environment for staging; never point staging at production data.
 2. Bind separate environment variables/secrets to each deployment: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`. Keep the service-role key server-only. Add a separate migration URI only to the protected migration job.
-3. Use synthetic customer, vehicle, repair-order, and staff data in staging. Disable live WhatsApp there; keep the existing mock default.
-4. Require the existing CI workflow to pass before deployment. Add protected GitHub Environments (at minimum staging and production), require approval for production, and scope deployment secrets to the matching environment.
+3. Use synthetic customer, vehicle, repair-order, and staff data in staging. Outbound customer communication is staff-reviewed WhatsApp Web; there is no API sender or inbound webhook to configure.
+4. Require `.github/workflows/verify.yml` checks before deployment and confirm branch protection. Add protected GitHub Environments (at minimum staging and production), require approval for production, and scope deployment secrets to the matching environment.
 5. Confirm the actual hosting account/domain and deployment command before adding an automated deploy job; the build currently emits a Cloudflare-compatible Nitro bundle, but this repository does not prove which account or domain is deployed.
 
 ## 3. Backups and restore drills
@@ -47,7 +49,7 @@ The local migration URL currently fails step 2; no remote query or migration was
 
 ## 4. Monitoring and proxy headers
 
-1. Configure hosting/Cloudflare and Supabase Auth/Postgres logs, error alerts, uptime checks, and an owner/on-call contact. Alert on repeated auth failures, server errors, rate-limit RPC failures, webhook failures, and backup failures; avoid logging access tokens, signatures, or customer payloads.
+1. Configure hosting/Cloudflare and Supabase Auth/Postgres logs, error alerts, uptime checks, and an owner/on-call contact. Alert on repeated auth failures, server errors, rate-limit RPC failures, and backup failures; avoid logging access tokens or customer payloads.
 2. The rate limiter reads `cf-connecting-ip`, then `x-real-ip`/`x-forwarded-for`. If the origin is Cloudflare, restrict direct origin access to Cloudflare and ensure the edge overwrites/strips client-supplied forwarding headers. Otherwise, trust only the hosting provider's documented client-IP header. Never treat arbitrary `X-Forwarded-For` as authoritative.
 3. Verify from a staging request that the recorded rate-limit subject uses the real client IP and cannot be changed by adding a forged forwarding header.
 
@@ -71,7 +73,7 @@ Run against staging only, with two synthetic shops and separate users. Keep prod
 - Create a repair order in Shop A; verify Shop B cannot find it through the board, search, detail route, server functions, Realtime, or direct Supabase API/RLS queries.
 - Exercise status guards, technician/bay assignment, DVI submit/send, portal token validity/expiry, approval/rejection, duplicate/partial decisions, and replay.
 - Confirm rate limits fail closed if the RPC is unavailable and behave correctly behind the real proxy.
-- Confirm WhatsApp remains simulated and no Meta request is made in staging.
+- Confirm staff messages open WhatsApp Web and that application history records link openings without claiming send, delivery, or read receipts.
 - Save sanitized evidence (test IDs/results, not tokens or personal data) and rerun after migrations or auth/RLS changes.
 
 No hosted acceptance test has been performed from this local workspace; it needs the staging URL and synthetic test accounts.

@@ -8,12 +8,7 @@ type RateLimitResult = "allowed" | "limited" | "unavailable";
  */
 export async function checkRequestRateLimit(args: {
   request: Request;
-  bucket:
-    | "portal_read"
-    | "portal_authorize"
-    | "whatsapp_webhook"
-    | "portal_workflow"
-    | "portal_workflow_read";
+  bucket: "portal_read" | "portal_authorize" | "portal_workflow" | "portal_workflow_read";
   subject?: string;
   windowSeconds: number;
   maxRequests: number;

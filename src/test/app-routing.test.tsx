@@ -14,4 +14,12 @@ describe("App routing", () => {
 
     expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
   });
+
+  it("does not expose an inbound WhatsApp webhook route", () => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+
+    const matches = router.matchRoutes("/api/public/webhooks/whatsapp");
+
+    expect(matches.at(-1)?.routeId).toBe(rootRouteId);
+  });
 });

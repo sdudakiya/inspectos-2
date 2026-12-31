@@ -10,11 +10,11 @@
 - [x] Bays (BayWatch) with conflict refusal
 - [x] Digital inspection (findings, costs, photos)
 - [x] Customer approval portal (token link, signature)
-- [x] WhatsApp messages (templates, consent, milestones, receipts webhook)
+- [x] WhatsApp Web communication (templates, consent, prepared links, link-opening history; manual Send)
 - [x] Settings (shop, pipeline, bays, vendors, staff)
 - [x] Photo markup and account/shop-scoped offline inspection outbox — opened inspections queue edits/photos, with explicit sync and retained conflicts
 - [x] WhatsApp click-to-chat — manual check-in, progress, inspection-link, and vehicle-ready messages; staff press Send in WhatsApp; link openings recorded without delivery claims
-- [ ] Automatic WhatsApp API sending — optional future integration; requires Meta credentials and approved templates
+- [x] Remove Meta API sender and inbound webhook to keep WhatsApp Web as the sole outbound channel
 - [x] Import existing data — user chose to enter customers, orders and staff themselves (4 Nov 2026)
 
 - [x] Persona work queues, inspection submit/review, approved repair checklists and labor clocks

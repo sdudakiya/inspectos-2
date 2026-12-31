@@ -1,6 +1,6 @@
 # 05 — Key flows and state transitions
 
-The sequences below reconstruct source behavior, not a live-system trace. Remote credentials, actual database migration state, Meta configuration, and network outcomes are **UNVERIFIED**. [Supabase config](../../supabase/config.toml#L1) · [WhatsApp sender](../../src/api/whatsapp.server.ts#L86-L108)
+The sequences below reconstruct current source behavior, not a live-system trace. Remote credentials, actual database migration state, and network outcomes are **UNVERIFIED**. [Supabase config](../../supabase/config.toml#L1)
 
 ## 1. Sign up, invited staff, and sign in
 
@@ -36,7 +36,6 @@ sequenceDiagram
   participant Fn as quickAddOrder server function
   participant Auth as JWT middleware
   participant DB as Postgres RPC: quick_add_order
-  participant WA as WhatsApp sender
   Advisor->>UI: Search/select or enter customer + vehicle + visit
   UI->>UI: validateCheckin + Zod payload
   UI->>Fn: POST authenticated request
@@ -44,9 +43,7 @@ sequenceDiagram
   Fn->>DB: quick_add_order(payload)
   DB->>DB: validate tenant ownership; assign CHECKED_IN; allocate RO number; audit
   DB-->>Fn: RO UUID
-  Fn->>WA: milestone checked_in (if flag/template permits)
-  WA-->>Fn: simulated by default; live send only with WHATSAPP_MODE=live
-  Fn-->>UI: order ID/notification result
+  Fn-->>UI: order ID
   UI-->>Advisor: success, navigate to /ro/:orderId
 ```
 
@@ -60,21 +57,16 @@ sequenceDiagram
   participant UI as TransitionDialog
   participant Fn as transitionOrder server function
   participant DB as transition_order RPC
-  participant WA as Mock or Meta provider
   Staff->>UI: Choose target + optional vendor/QC/ETA/tech/bay/notes
   UI->>Fn: orderId + expectedVersion + fields
   Fn->>DB: authenticated RPC
   DB->>DB: lock RO; check shop, version, cooldown, DVI/QC, terminal reopen, technician/bay/vendor
   DB->>DB: update current_status_id/status timestamp/ETA/row_version; write audit event
   DB-->>Fn: version/status/terminal/customer
-  opt status maps to enabled milestone
-    Fn->>WA: send template if customer opted in
-    WA->>WA: Persist simulated by default; Meta API only with WHATSAPP_MODE=live
-  end
   Fn-->>UI: result; invalidate board/order; show toast
 ```
 
-The seed pipeline labels/order are APPT → CHECKED_IN → DVI_INSPECTION → WAITING_PARTS → IN_LABOR → QUALITY_CONTROL → COMPLETED_READY. The transition function enforces business guards, but accepts a target status ID rather than enforcing only the immediately adjacent step; the app permits selecting any listed status. Special guards apply when leaving DVI and entering configured states. [Seeded pipeline](../../drizzle/migrations/0001_shopos_business_functions.sql#L8-L17) · [final guards](../../drizzle/migrations/0004_transition_guards_tech_bay_dvi.sql#L3-L98) · [dialog targets](../../src/components/board/TransitionDialog.tsx#L107-L143) · [WhatsApp state](../../src/api/whatsapp.server.ts#L86-L124)
+The seed pipeline labels/order are APPT → CHECKED_IN → DVI_INSPECTION → WAITING_PARTS → IN_LABOR → QUALITY_CONTROL → COMPLETED_READY. The transition function enforces business guards, but accepts a target status ID rather than enforcing only the immediately adjacent step; the app permits selecting any listed status. Special guards apply when leaving DVI and entering configured states. [Seeded pipeline](../../drizzle/migrations/0001_shopos_business_functions.sql#L8-L17) · [final guards](../../drizzle/migrations/0004_transition_guards_tech_bay_dvi.sql#L3-L98) · [dialog targets](../../src/components/board/TransitionDialog.tsx#L107-L143)
 
 ## 4. DVI send → customer portal approval
 
@@ -86,15 +78,13 @@ sequenceDiagram
   participant Fn as sendInspection + portal server functions
   participant DB as Postgres DVI RPCs
   participant Storage as dvi-media
-  participant WA as WhatsApp sender
   Technician->>UI: Edit findings, notes, costs, upload/mark up photo
   UI->>DB: dvi_items upsert; Storage upload + dvi_media row
   Technician->>Fn: sendInspection(dviId)
   Fn->>DB: dvi_send
   DB->>DB: require dvi.send; require finding; hash random token; expiry 7 days; set sent; audit
   DB-->>Fn: plaintext one-time token + RO/customer IDs
-  Fn->>WA: dvi_ready template with portal token (if opted in)
-  Fn-->>UI: portal URL; user may copy/share
+  Fn-->>UI: portal URL; staff may open WhatsApp Web with a prepared link
   Customer->>Fn: GET portal(token)
   Fn->>DB: portal_resolve(token hash + expiry)
   Fn->>Storage: sign finding-photo URLs for 1 hour
@@ -110,32 +100,29 @@ The token is 32 random bytes, base64url-like encoded, SHA-256 hashed in storage,
 
 The owner-facing inspection panel is refreshed via a Realtime subscription on `dvi_inspections` and React Query invalidation. No email/push notification to the shop after authorization was found; an in-app update is the evidenced path, while other notifications are **UNVERIFIED**. [Realtime](../../src/lib/shop-data.ts#L77-L95) · [publication](../../drizzle/migrations/0000_shopos_core_schema.sql#L377-L379)
 
-## 5. WhatsApp delivery receipt webhook
+## 5. WhatsApp Web link opening
 
 ```mermaid
 sequenceDiagram
-  participant Meta as Meta WhatsApp
-  participant Hook as GET/POST webhook route
-  participant DB as service-role Supabase
-  Meta->>Hook: GET verify token + challenge
-  Hook-->>Meta: challenge (if token matches)
-  Meta->>Hook: POST raw receipt + x-hub-signature-256
-  Hook->>Hook: HMAC-SHA256 verify using app secret
-  Hook->>DB: lookup messages by provider_message_id
-  Hook->>DB: insert unique webhook_events provider/event_id
-  Hook->>DB: update delivery_status/error_code
-  Hook-->>Meta: 200 OK
+  actor Staff
+  participant UI as WhatsAppLinkButton
+  participant Fn as recordWhatsAppOpening
+  participant DB as shop-scoped message history
+  Staff->>UI: Open prepared WhatsApp Web link
+  UI->>Fn: customer/order/template action
+  Fn->>DB: check permission, shop, and customer consent; record opening
+  UI-->>Staff: WhatsApp Web opens for review and manual send
 ```
 
-Receipts are deduplicated by provider/message/status event key; unknown message IDs are ignored. Invalid signatures return 401. The handler returns 200 for malformed JSON after a valid signature. [Webhook](../../src/routes/api/public/webhooks/whatsapp.ts#L6-L73) · [unique key](../../drizzle/migrations/0000_shopos_core_schema.sql#L212-L218)
+The history event records that the link was opened. WhatsApp Web does not provide this app with send, delivery, or read receipts, and the app does not infer those states. [Link action](../../src/components/ro/WhatsAppLinkButton.tsx) · [server function](../../src/api/shop.functions.ts)
 
 ## State model and guardrails
 
-| State/data | Transition evidence | Notes |
-|---|---|---|
-| RO `current_status_id` | RPC sets target status and `status_updated_at`, increments `row_version`. | No payment/shipping states or payment tables/flows in the supplied schema. [RO schema](../../drizzle/migrations/0000_shopos_core_schema.sql#L120-L145) · [transition](../../drizzle/migrations/0004_transition_guards_tech_bay_dvi.sql#L80-L98) |
+| State/data                                        | Transition evidence                                                                   | Notes                                                                                                                                                                                                                                                                                     |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| RO `current_status_id`                            | RPC sets target status and `status_updated_at`, increments `row_version`.             | No payment/shipping states or payment tables/flows in the supplied schema. [RO schema](../../drizzle/migrations/0000_shopos_core_schema.sql#L120-L145) · [transition](../../drizzle/migrations/0004_transition_guards_tech_bay_dvi.sql#L80-L98)                                           |
 | DVI `not_started → in_progress → sent → approved` | Quick add/start sets in progress; send sets sent; portal authorization sets approved. | `submitted_at` exists and `dvi_submit` SQL exists, but no caller was found in UI/server source; this appears unused. [DVI columns](../../drizzle/migrations/0000_shopos_core_schema.sql#L151-L170) · [submit/send](../../drizzle/migrations/0001_shopos_business_functions.sql#L285-L318) |
-| QC `pending → passed` | Optional authorized `p_qc_signoff` sets passed; terminal status may require QC. | UI currently offers QC checkbox for terminal target requiring QC. [Guard](../../drizzle/migrations/0004_transition_guards_tech_bay_dvi.sql#L45-L49) · [UI](../../src/components/board/TransitionDialog.tsx#L64-L70) |
-| Message `queued → simulated` or `queued → sent → delivered → read` / `failed` | Sender inserts queued-default row; mock mode updates it to `simulated`; live mode sends externally only when explicitly enabled. | Simulated rows are not deduped against later live sends. [Status constraint](../../drizzle/migrations/0005_security_limits_and_staff_activation.sql#L7-L9) · [sender](../../src/api/whatsapp.server.ts#L84-L112) · [webhook progression](../../src/routes/api/public/webhooks/whatsapp.ts#L5-L6) |
+| QC `pending → passed`                             | Optional authorized `p_qc_signoff` sets passed; terminal status may require QC.       | UI currently offers QC checkbox for terminal target requiring QC. [Guard](../../drizzle/migrations/0004_transition_guards_tech_bay_dvi.sql#L45-L49) · [UI](../../src/components/board/TransitionDialog.tsx#L64-L70)                                                                       |
+| WhatsApp history event                            | Staff action records that a prepared WhatsApp Web link was opened.                    | This is not a send/delivery receipt. Historical delivery-status columns remain in the schema but current code does not update them from a provider. [Opening function](../../src/api/shop.functions.ts) · [history panel](../../src/components/ro/MessagesPanel.tsx)                      |
 
-There is no payment lifecycle such as `pending → paid → shipped` in the checked-in application schema or route set; invoice number is only a nullable RO field. **UNVERIFIED:** any external billing or shop accounting platform is not represented here. [RO fields](../../drizzle/migrations/0000_shopos_core_schema.sql#L120-L145) · [route tree](../../src/routeTree.gen.ts#L11-L55)
+Itemized invoice and external payment/refund records are part of the current workflow. The app does not process funds or integrate accounting systems. [Billing panel](../../src/components/operations/BillingPanel.tsx) · [workflow guide](../implementation/persona-workflows.md#enforced-handoffs)

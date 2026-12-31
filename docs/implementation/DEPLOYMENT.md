@@ -1,6 +1,6 @@
 # ClaritAuto release deployment
 
-This is a source release for the owner to deploy. No hosted database, storage, environment, or application was changed by this work. Local PostgreSQL tests use Supabase API stubs; hosted Storage, PostgREST, Realtime and authentication still require the acceptance checks below.
+This is a source release for the owner to deploy. No hosted database, storage, environment, or application was changed by this work. The CI database suite uses a disposable PostgreSQL cluster; the current local environment lacks `pg_config`, so that suite was not rerun here. Hosted Storage, PostgREST, Realtime and authentication still require the acceptance checks below.
 
 Follow the [workshop release checklist](persona-workflows.md#deployment) for the current role, offline and handover changes. The [0016 checklist](SUPABASE-MANUAL-0016.md) covers the earlier customer workflow bridge.
 
@@ -19,14 +19,14 @@ Hostinger serves the Node application. The `customer-portal` Edge Function runs 
 1. Generate a random shared secret locally, for example with `openssl rand -hex 32`. Keep the value private and do not commit it.
 2. In Lovable, add a custom secret named `HOSTINGER_BACKEND_SECRET` with that value. Add `APP_ORIGIN=https://inspectos.kalindimarketing.com` for staff invite redirects. Leave Lovable's built-in `SUPABASE_*` credentials managed by Lovable.
 3. Sync the repository changes to the Lovable-connected branch without rewriting its history. Ask Lovable: "Deploy the existing supabase/functions/customer-portal Edge Function, including its _shared dependencies. Keep verify_jwt=false as configured; the handler must verify x-backend-secret before doing any work and validate staff JWTs for staff actions. Use the managed credentials only inside Cloud. Do not make portal RPCs executable by anon or authenticated."
-4. Confirm the Cloud database has the schema/functions through migration 0033. Apply 0029 in its own committed transaction before 0030. Ask Lovable to inspect and apply any missing migrations through its managed backend tooling; do not run direct database migration commands against Lovable Cloud.
+4. Confirm the Cloud database has the schema/functions through the latest migration in `drizzle/migrations/meta/_journal.json` (currently 0036). Apply enum migration 0029 in its own committed transaction before 0030. Ask Lovable to inspect and apply any missing migrations through its managed backend tooling; do not run direct database migration commands against Lovable Cloud.
 5. Set Hostinger runtime variables `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `HOSTINGER_BACKEND_SECRET`. Use the same project URL as the frontend and the exact same shared secret as Cloud. Keep the existing public `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` for builds. Do not add any `VITE_` version of the shared secret.
 6. Rebuild and restart Hostinger with the updated source. Use `npm run start:node` so the runtime configuration check runs. Setting the secret on an older build does not enable the bridge.
 7. Reopen an existing customer link and verify it renders. Confirm an unknown token is rejected, an incorrect bridge secret returns HTTP 401, and staff actions without a valid user JWT are denied. Check Cloud logs if the bridge returns 401 (mismatched secret), 404 (function not deployed), or 503 (missing/short Cloud secret). Test approvals only with a synthetic inspection.
 
 The `verify_jwt=false` setting allows customers without staff accounts to reach the handler; the shared-secret check remains mandatory. This is a server-to-server endpoint, and the browser must never receive the shared secret. Database portal and rate-limit RPCs remain service-only.
 
-The separate provider-send code in `src/api/whatsapp.server.ts` and the incoming webhook route still use a local admin client. They are not migrated by this portal bridge. Before enabling real Meta sending/webhooks with this hosting arrangement, move those paths into managed Cloud functions too; the current release uses click-to-chat and simulated provider delivery.
+Customer communication uses WhatsApp Web links. Staff reviews and sends each prepared message in WhatsApp Web; the app records that the link was opened and makes no delivery claim. The unused Meta sender and inbound webhook were removed to match the product communication requirement. Historical database provider columns/tables remain for compatibility and are not used by the application.
 
 Reference: [Lovable Edge Functions](https://docs.lovable.dev/features/edge-functions) and [Lovable secrets](https://docs.lovable.dev/features/secrets). The deployment and live acceptance checks must be completed in the connected accounts; local tests do not deploy the function or set hosting secrets.
 

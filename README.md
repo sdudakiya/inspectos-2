@@ -73,15 +73,15 @@ Raw tokens are not saved in message history. Published estimates are immutable;
 use a new version for additional work.
 
 History labels link clicks **Opened in WhatsApp**. It cannot confirm sending,
-delivery, or reading. Internally these entries use the existing `simulated` status
-with `template_vars.whatsapp_action = whatsapp_link_opened`, keeping old simulated
-messages distinct without a database migration. History recording uses the existing
-server-side Supabase service-role configuration. If recording fails, the WhatsApp
-link still opens and the app shows a warning.
+delivery, or reading. Entries use the existing `simulated` database status plus
+`template_vars.whatsapp_action = whatsapp_link_opened`, so they are not confused
+with a provider delivery receipt. History recording uses the server-side Supabase
+service-role configuration. If recording fails, the WhatsApp link still opens and
+the app shows a warning.
 
-Check-in, status transitions, and inspection sharing no longer send automatic Meta
-API notifications. No Meta credentials or template approval are required for this
-flow; existing API/webhook code is retained but is not called by these actions.
+Check-in, status transitions, and inspection sharing do not send automatic
+notifications. The unused Meta API sender and inbound webhook were removed. No Meta
+credentials or provider template approval are required.
 
 ## Persona workflows
 
@@ -89,4 +89,4 @@ Advisors inspect vehicles, publish estimates and acknowledge customer decisions.
 
 Customers can ask questions, see invoices, book collection and leave feedback through their service link. The `/customer` page provides verified-email vehicle/service history without creating staff access. Open inspections can queue edits/photos on the device for later conflict-safe sync.
 
-This release requires the database through **0033** (commit **0029** before **0030**), the updated frontend/Node server and, for managed Cloud deployments, the updated `customer-portal` function. See [workflow release and deployment instructions](docs/implementation/persona-workflows.md). Payments remain manual records; WhatsApp remains click-to-chat.
+This source includes migrations through **0036** (commit **0029** before **0030**), the frontend/Node server, and, for managed Cloud deployments, the `customer-portal` function. Verify the deployed database journal before applying migrations. See [workflow release and deployment instructions](docs/implementation/persona-workflows.md). Payments remain manual records; WhatsApp remains click-to-chat.

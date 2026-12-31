@@ -1,12 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { can } from "@/lib/permissions";
 import { toE164 } from "@/lib/phone";
-import {
-  milestoneTemplateFor,
-  renderPreview,
-  sanitizeVar,
-  shouldSendLiveWhatsApp,
-} from "@/lib/whatsapp-templates";
+import { renderPreview, sanitizeVar } from "@/lib/whatsapp-templates";
 import { etaState, formatDuration } from "@/lib/time";
 import { parseAppError } from "@/lib/errors";
 
@@ -51,17 +46,15 @@ describe("phone numbers", () => {
 });
 
 describe("WhatsApp templates", () => {
-  it("keeps WhatsApp simulated unless live mode is explicitly enabled", () => {
-    expect(shouldSendLiveWhatsApp(undefined)).toBe(false);
-    expect(shouldSendLiveWhatsApp("mock")).toBe(false);
-    expect(shouldSendLiveWhatsApp("live")).toBe(true);
-  });
-  it("check-in and ready statuses send milestone messages", () => {
-    expect(milestoneTemplateFor("CHECKED_IN", false)).toBe("checked_in");
-    expect(milestoneTemplateFor("COMPLETED_READY", true)).toBe("vehicle_ready");
-    expect(milestoneTemplateFor("IN_LABOR", false)).toBeNull();
-    expect(milestoneTemplateFor("CANCELLED", true)).toBeNull();
-  });
+  it("renders staff-reviewed template text", () =>
+    expect(
+      renderPreview("checked_in", {
+        customer_name: "Ana",
+        vehicle: "2021 Toyota Camry",
+        shop_name: "Joe's",
+        shop_phone: "555",
+      }),
+    ).toContain("checked in your 2021 Toyota Camry"));
   it("strips newlines and repeated spaces from variables", () =>
     expect(sanitizeVar(" a\n\tb   c ")).toBe("a b c"));
   it("renders the vehicle-ready text", () =>
