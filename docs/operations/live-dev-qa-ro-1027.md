@@ -22,3 +22,12 @@
 - [`c9e4114`](https://github.com/sdudakiya/inspectos-2/commit/c9e4114f1198a8947b6d0ced0ef7c78bb9fbe3bb) restores signed-in shop membership on reconnect. The first hosted retest exposed a membership lookup failure that hid the inspection and prevented the outbox from running. After deploying this fix, the original queued item recovered on reload. The passing run used a separate finding and synced automatically on reconnect.
 
 All 156 tests passed after the fixes. No blockers remain for this synthetic flow. QC sign-off was verified under the Owner role.
+
+## Production deployment and read-only smoke test
+
+[PR #6](https://github.com/sdudakiya/inspectos-2/pull/6) promoted the tested `dev` tree to `main` in merge commit [`a9b1dc8608e4a5a3a34fd2154cd34334f741549a`](https://github.com/sdudakiya/inspectos-2/commit/a9b1dc8608e4a5a3a34fd2154cd34334f741549a). The [post-merge verification workflow](https://github.com/sdudakiya/inspectos-2/actions/runs/52929865169) passed.
+
+- **Deployment confirmed.** Production and live dev served byte-identical staff bundles from the promoted build. The production bundles contained both the automatic outbox sync condition and the shop membership recovery listener. [Production staff Work route](https://inspectos.kalindimarketing.com/work)
+- **Read-only smoke test passed.** The production homepage rendered, and opening the staff Work route while signed out redirected to the sign-in form with `/work` preserved as the return destination. [Production homepage](https://inspectos.kalindimarketing.com/)
+
+No production customer records were changed. Exactly-once reconnect sync was exercised on live dev. Production verification covered the deployed code and read-only navigation.
