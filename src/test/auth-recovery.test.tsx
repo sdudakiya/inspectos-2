@@ -1,4 +1,4 @@
-import { it, vi, expect } from "vitest";
+import { it, vi, expect, afterEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AuthProvider } from "@/lib/auth";
@@ -37,6 +37,22 @@ function Destination() {
   const { loading, me } = useAuth();
   return <p>{loading ? "Loading" : me?.shop ? "Board" : "Customer"}</p>;
 }
+function RecoveryDestination() {
+  const { loading, me, session } = useAuth();
+  return (
+    <p>
+      {loading
+        ? "Loading"
+        : session && !me
+          ? "Session restored for offline recovery"
+          : "Not signed in"}
+    </p>
+  );
+}
+afterEach(() => {
+  window.history.replaceState(null, "", "/");
+  fixture.failed = "";
+});
 it.each(["profiles", "shops", "workspace_role", "my_permissions", "current_shop_id"])(
   "35 failed %s lookup offers retry without customer routing",
   async (table) => {
@@ -81,6 +97,25 @@ it("restores signed-in shop membership automatically on reconnect", async () => 
     expect(screen.queryByRole("alert")).toBeNull();
   } finally {
     fixture.failed = "";
+    log.mockRestore();
+  }
+});
+
+it("keeps the data-free recovery route available when offline shop verification fails", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    window.history.replaceState(null, "", "/offline-recovery?offline=true");
+    fixture.failed = "current_shop_id";
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <AuthProvider>
+          <RecoveryDestination />
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText("Session restored for offline recovery")).toBeVisible();
+    expect(screen.queryByRole("alert")).toBeNull();
+  } finally {
     log.mockRestore();
   }
 });

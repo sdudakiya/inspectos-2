@@ -1,5 +1,6 @@
 import { it, expect, vi, afterEach } from "vitest";
 import {
+  pendingForUser,
   pendingInspections,
   queueInspection,
   syncInspections,
@@ -86,6 +87,12 @@ it.each([
   expect(await queueInspection(findingJob())).toBe(durability);
   expect(persist).toHaveBeenCalledOnce();
   expect(await pendingInspections("user", "shop")).toHaveLength(1);
+});
+it("shows only the signed-in user's pending work in offline recovery", async () => {
+  installStore();
+  await queueInspection(findingJob());
+  await queueInspection({ ...findingJob(), id: "other-user", userId: "other" });
+  expect(await pendingForUser("user")).toEqual([expect.objectContaining({ id: "finding" })]);
 });
 it("syncs an appointment with the original idempotency key and clears it only after acceptance", async () => {
   installStore();

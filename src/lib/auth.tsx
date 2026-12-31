@@ -152,6 +152,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   if (
     failed &&
     session &&
+    window.location.pathname !== "/offline-recovery" &&
     !window.location.pathname.startsWith("/portal/") &&
     window.location.pathname !== "/reset-password"
   )

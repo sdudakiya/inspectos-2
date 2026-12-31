@@ -40,3 +40,5 @@ jobs:
           VITE_SUPABASE_URL: https://ci-placeholder.invalid
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder
         run: npm run build:node
+      - name: Verify cold offline recovery in production Chromium
+        run: node tests/browser/offline-shell.mjs

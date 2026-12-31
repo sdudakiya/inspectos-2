@@ -14,6 +14,7 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as CustomerRouteImport } from './routes/customer'
 import { Route as DemoRouteImport } from './routes/demo'
+import { Route as OfflineRecoveryRouteImport } from './routes/offline-recovery'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as WorkspacesRouteImport } from './routes/workspaces'
 import { Route as AuthenticatedBaysRouteImport } from './routes/_authenticated/bays'
@@ -51,6 +52,11 @@ const CustomerRoute = CustomerRouteImport.update({
 const DemoRoute = DemoRouteImport.update({
   id: '/demo',
   path: '/demo',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OfflineRecoveryRoute = OfflineRecoveryRouteImport.update({
+  id: '/offline-recovery',
+  path: '/offline-recovery',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
@@ -129,6 +135,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRouteWithChildren
   '/customer': typeof CustomerRoute
   '/demo': typeof DemoRoute
+  '/offline-recovery': typeof OfflineRecoveryRoute
   '/reset-password': typeof ResetPasswordRoute
   '/workspaces': typeof WorkspacesRoute
   '/bays': typeof AuthenticatedBaysRoute
@@ -149,6 +156,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminRouteWithChildren
   '/customer': typeof CustomerRoute
   '/demo': typeof DemoRoute
+  '/offline-recovery': typeof OfflineRecoveryRoute
   '/reset-password': typeof ResetPasswordRoute
   '/workspaces': typeof WorkspacesRoute
   '/bays': typeof AuthenticatedBaysRoute
@@ -171,6 +179,7 @@ export interface FileRoutesById {
   '/admin': typeof AdminRouteWithChildren
   '/customer': typeof CustomerRoute
   '/demo': typeof DemoRoute
+  '/offline-recovery': typeof OfflineRecoveryRoute
   '/reset-password': typeof ResetPasswordRoute
   '/workspaces': typeof WorkspacesRoute
   '/_authenticated/bays': typeof AuthenticatedBaysRoute
@@ -193,6 +202,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/customer'
     | '/demo'
+    | '/offline-recovery'
     | '/reset-password'
     | '/workspaces'
     | '/bays'
@@ -213,6 +223,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/customer'
     | '/demo'
+    | '/offline-recovery'
     | '/reset-password'
     | '/workspaces'
     | '/bays'
@@ -234,6 +245,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/customer'
     | '/demo'
+    | '/offline-recovery'
     | '/reset-password'
     | '/workspaces'
     | '/_authenticated/bays'
@@ -256,6 +268,7 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRouteWithChildren
   CustomerRoute: typeof CustomerRoute
   DemoRoute: typeof DemoRoute
+  OfflineRecoveryRoute: typeof OfflineRecoveryRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   WorkspacesRoute: typeof WorkspacesRoute
   InviteInviteIdRoute: typeof InviteInviteIdRoute
@@ -297,6 +310,13 @@ declare module '@tanstack/react-router' {
       path: '/demo'
       fullPath: '/demo'
       preLoaderRoute: typeof DemoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/offline-recovery': {
+      id: '/offline-recovery'
+      path: '/offline-recovery'
+      fullPath: '/offline-recovery'
+      preLoaderRoute: typeof OfflineRecoveryRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reset-password': {
@@ -443,6 +463,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRouteWithChildren,
   CustomerRoute: CustomerRoute,
   DemoRoute: DemoRoute,
+  OfflineRecoveryRoute: OfflineRecoveryRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   WorkspacesRoute: WorkspacesRoute,
   InviteInviteIdRoute: InviteInviteIdRoute,

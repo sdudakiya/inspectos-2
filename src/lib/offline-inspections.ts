@@ -111,6 +111,11 @@ export async function pendingInspections(userId: string, shopId: string) {
     .filter((job) => job.userId === userId && job.shopId === shopId)
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
+export async function pendingForUser(userId: string) {
+  return ((await transaction("readonly", (store) => store.getAll())) as OfflineJob[])
+    .filter((job) => job.userId === userId)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
 export async function queueInspection(job: OfflineJob): Promise<OfflineStorageDurability> {
   if (scope?.visit) throw new Error("Support Mode requires an online connection.");
   const durability = await requestPersistentStorage();
