@@ -1,6 +1,4 @@
 import { useId } from "react";
-import assembled from "@/assets/fastback.jpg";
-import exploded from "@/assets/fastback-exploded.jpg";
 
 // Paths and offsets are in the same 670 × 502 illustration coordinates.
 // Back-to-front order keeps the frame behind the body and the near wheels in front.
@@ -84,7 +82,18 @@ export function Vehicle({ progress }: { progress: number }) {
       }
     >
       <defs>
-        <image id={id} href={exploded} width="670" height="502" />
+        <g id={id}>
+          {parts.map((part, index) => (
+            <path
+              key={part.name}
+              d={part.path}
+              fill={index === 3 ? "#527a92" : index === 4 ? "#304b5c" : "#d9e5ec"}
+              stroke="#28485a"
+              strokeWidth="2"
+              strokeLinejoin="round"
+            />
+          ))}
+        </g>
         {parts.map((part) => (
           <clipPath key={part.name} id={id + part.name.replaceAll(" ", "-")}>
             <path d={part.path} />
@@ -111,10 +120,8 @@ export function Vehicle({ progress }: { progress: number }) {
           ))}
         </g>
       )}
-      <image
-        href={assembled}
-        width="670"
-        height="502"
+      <use
+        href={"#" + id}
         opacity={1 - reveal}
         transform={`translate(${67 * zoom} ${40 * zoom}) scale(${1 - 0.2 * zoom})`}
       />

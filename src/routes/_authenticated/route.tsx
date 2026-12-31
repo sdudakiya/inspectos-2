@@ -25,7 +25,7 @@ import {
   Warehouse,
   Wrench,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, type MouseEventHandler } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { ROLE_LABELS } from "@/lib/permissions";
@@ -109,18 +109,21 @@ const NAV_ITEMS = [
   { to: "/settings", label: "Settings", icon: Settings, bottom: false, perm: null },
 ] as const;
 
-function AppShell() {
+const AppShell = () => {
   const { me, can, signOut } = useAuth();
 
   const navigate = useNavigate();
+  const exitWorkspace: MouseEventHandler<HTMLButtonElement> = async () => {
+    await signOut();
+    await navigate({ to: "/" });
+  };
 
   const [moreOpen, setMoreOpen] = useState(false);
   const [quickAdd, setQuickAdd] = useState(false);
   useBoardRealtime(me?.shop?.id);
 
   const matches = useMatches();
-  const activePath = matches[matches.length - 1]?.pathname ?? "";
-
+  const activePath = matches.at(-1)?.pathname ?? "";
   const checkPerm = (perm: string | null) => {
     if (!perm) return true;
     if (perm.includes("||")) return perm.split("||").some((p) => can(p.trim() as never));
@@ -196,10 +199,7 @@ function AppShell() {
           <button
             aria-label="Sign out"
             className="rounded-lg p-2 text-muted-foreground active:bg-accent active:text-foreground"
-            onClick={async () => {
-              await signOut();
-              navigate({ to: "/" });
-            }}
+            onClick={exitWorkspace}
           >
             <LogOut className="h-4 w-4" />
           </button>
@@ -284,7 +284,7 @@ function AppShell() {
       {can("ro.create") && quickAdd && <QuickAddDialog open onClose={() => setQuickAdd(false)} />}
     </div>
   );
-}
+};
 
 function ShopSetupBanner() {
   return (
@@ -310,19 +310,20 @@ function ShopSetupBanner() {
 }
 
 function BottomTab({ item, active }: { item: (typeof NAV_ITEMS)[number]; active: boolean }) {
-  return (
-    <Link
-      to={item.to}
-      aria-current={active ? "page" : undefined}
-      className={cn(
-        "flex min-h-[44px] min-w-[44px] flex-col items-center justify-center gap-0.5 rounded-lg transition-colors",
-        active ? "text-primary" : "text-muted-foreground active:text-foreground",
-      )}
-    >
-      <item.icon className={cn("h-5 w-5", active && "stroke-[2.5]")} />
-      <span className={cn("text-[11px] font-semibold leading-none", active && "font-semibold")}>
-        {item.label}
-      </span>
-    </Link>
+  const { icon: Icon, label, to } = item;
+  const content = (
+    <>
+      <Icon className={cn("size-5", active && "stroke-[2.5]")} />
+      <span className="text-[11px] font-semibold leading-none">{label}</span>
+    </>
   );
+  const tabProps = {
+    to,
+    children: content,
+    className: cn(
+      "flex min-h-11 min-w-11 flex-col items-center justify-center gap-0.5 rounded-lg transition-colors",
+      active ? "text-primary" : "text-muted-foreground active:text-foreground",
+    ),
+  };
+  return <Link {...tabProps} aria-current={active ? "page" : undefined} />;
 }

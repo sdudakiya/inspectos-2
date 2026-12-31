@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title id="title">ClaritAuto</title>
+  <rect width="128" height="128" rx="28" fill="#132736"/>
+  <path d="M28 76c0-22 16-38 37-38 14 0 26 7 33 19l-15 8c-4-7-10-11-18-11-11 0-19 8-19 22s8 22 19 22c8 0 14-4 18-11l15 8c-7 12-19 19-33 19-21 0-37-16-37-38Z" fill="#ff7055"/>
+  <circle cx="91" cy="39" r="8" fill="#d9e5ec"/>
+</svg>

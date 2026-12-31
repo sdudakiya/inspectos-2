@@ -2,7 +2,7 @@
 const prefix = "claritauto-public-";
 const version = prefix + "1";
 const fallback = "/offline.html";
-const files = [fallback, "/manifest.webmanifest", "/app-192.png", "/app-512.png"];
+const files = [fallback, "/manifest.webmanifest", "/claritauto-mark.svg"];
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(version).then((cache) => cache.addAll(files)));
 });

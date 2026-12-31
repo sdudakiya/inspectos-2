@@ -1,11 +1,11 @@
-import { useState } from "react";
+import * as React from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 export function Verification() {
   const { signOut } = useAuth();
-  const [factor, set] = useState<{ id: string; qr?: string }>();
-  const [error, fail] = useState(""),
-    [busy, wait] = useState(false);
+  const [factor, set] = React.useState<{ id: string; qr?: string }>();
+  const [error, fail] = React.useState("");
+  const [busy, wait] = React.useState(false);
   async function verify(code?: string) {
     wait(true);
     fail("");

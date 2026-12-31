@@ -85,14 +85,19 @@ const err = (e: unknown) => toast.error(parseAppError(e).message);
 function Settings() {
   const { can, me } = useAuth();
   const { section } = Route.useSearch();
+  const shopSettings = can("settings.shop");
+  const sections = [
+    ["profile", "My Profile", User, true],
+    ["shop", "Shop Profile", Store, shopSettings],
+    ["staff", "Staff & Roles", Users, can("staff.manage")],
+    ["bays", "Bays & Vendors", Warehouse, shopSettings],
+    ["pipeline", "Pipeline", GitBranch, can("settings.pipeline")],
+    ["dvi", "DVI Templates", ClipboardCheck, shopSettings],
+    ["access", "Access Management", ShieldCheck, can("roles.manage")],
+    ["appearance", "Appearance", Palette, true],
+  ] as const;
   const defaultTab =
-    section === "access" && can("roles.manage")
-      ? "access"
-      : section === "shop" && can("settings.shop")
-        ? "shop"
-        : can("settings.shop")
-          ? "shop"
-          : "profile";
+    section === "access" && can("roles.manage") ? "access" : shopSettings ? "shop" : "profile";
   return (
     <div className="settings-page page max-w-5xl space-y-6 animate-fade-in">
       <div>
@@ -102,50 +107,14 @@ function Settings() {
       <Tabs key={`${section ?? ""}:${defaultTab}`} defaultValue={defaultTab} className="space-y-6">
         <div className="overflow-x-auto pb-1 scrollbar-none">
           <TabsList className="settings-nav">
-            <TabsTrigger value="profile" className="h-auto font-semibold">
-              <User className="h-3.5 w-3.5" />
-              <span>My Profile</span>
-            </TabsTrigger>
-            {can("settings.shop") && (
-              <TabsTrigger value="shop" className="h-auto font-semibold">
-                <Store className="h-3.5 w-3.5" />
-                <span>Shop Profile</span>
-              </TabsTrigger>
-            )}
-            {can("staff.manage") && (
-              <TabsTrigger value="staff" className="h-auto font-semibold">
-                <Users className="h-3.5 w-3.5" />
-                <span>Staff & Roles</span>
-              </TabsTrigger>
-            )}
-            {can("settings.shop") && (
-              <TabsTrigger value="bays" className="h-auto font-semibold">
-                <Warehouse className="h-3.5 w-3.5" />
-                <span>Bays & Vendors</span>
-              </TabsTrigger>
-            )}
-            {can("settings.pipeline") && (
-              <TabsTrigger value="pipeline" className="h-auto font-semibold">
-                <GitBranch className="h-3.5 w-3.5" />
-                <span>Pipeline</span>
-              </TabsTrigger>
-            )}
-            {can("settings.shop") && (
-              <TabsTrigger value="dvi" className="h-auto font-semibold">
-                <ClipboardCheck className="h-3.5 w-3.5" />
-                <span>DVI Templates</span>
-              </TabsTrigger>
-            )}
-            {can("roles.manage") && (
-              <TabsTrigger value="access" className="h-auto font-semibold">
-                <ShieldCheck className="h-3.5 w-3.5" />
-                <span>Access Management</span>
-              </TabsTrigger>
-            )}
-            <TabsTrigger value="appearance" className="h-auto font-semibold">
-              <Palette className="h-3.5 w-3.5" />
-              <span>Appearance</span>
-            </TabsTrigger>
+            {sections
+              .filter(([, , , allowed]) => allowed)
+              .map(([id, title, Icon]) => (
+                <TabsTrigger key={id} value={id} className="h-auto font-semibold">
+                  <Icon className="size-3.5" />
+                  <span>{title}</span>
+                </TabsTrigger>
+              ))}
           </TabsList>
         </div>
 

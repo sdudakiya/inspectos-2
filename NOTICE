@@ -1,0 +1,15 @@
+Clarit Auto
+Copyright © 2026 Sourabh Dudakiya, trading as Kalindi Marketing, for the proprietary portions.
+
+Clarit Auto was rebuilt from sdudakiya/ShopOs. The reference revision reviewed
+was 4ad08417d291913efbb9ccac62e89a7e6564233d, under Apache License 2.0.
+Clarit Auto changes include a React and TanStack Start application, Supabase
+integration, revised database migrations, permissions and workshop workflows.
+No separate upstream NOTICE file was found at that revision.
+
+The accompanying third-party notices include the Apache licence, attribution
+for UI components and icons, and the Barlow and DM Sans font licences.
+Third-party names identify sources and imply no endorsement.
+
+Hosted copies are available at /legal/license.txt, /legal/notice.txt and
+/legal/third-party-notices.txt. Keep these files with distributed copies.
