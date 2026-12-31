@@ -1,7 +1,8 @@
 // No private pages, API responses, vehicle media, portal URLs or session data in Cache Storage.
 const prefix = "claritauto-public-";
-const version = prefix + "2";
+const version = prefix + "3";
 const fallback = "/offline.html";
+const maxAssetEntries = 128;
 const files = [
   fallback,
   "/manifest.webmanifest",
@@ -36,6 +37,25 @@ self.addEventListener("fetch", (event) => {
   } else if (!url.search && files.includes(url.pathname)) {
     event.respondWith(
       caches.open(version).then(async (cache) => (await cache.match(request)) || fetch(request)),
+    );
+  } else if (!url.search && url.pathname.startsWith("/assets/")) {
+    // Vite fingerprints these public JS/CSS chunks. Keep visited chunks for
+    // offline route navigation; never cache API responses or rendered pages.
+    event.respondWith(
+      caches.open(version).then(async (cache) => {
+        const cached = await cache.match(request);
+        if (cached) return cached;
+        const response = await fetch(request);
+        if (response.ok && response.type === "basic") {
+          await cache.put(request, response.clone());
+          const assets = (await cache.keys()).filter((entry) =>
+            new URL(entry.url).pathname.startsWith("/assets/"),
+          );
+          for (const stale of assets.slice(0, Math.max(0, assets.length - maxAssetEntries)))
+            await cache.delete(stale);
+        }
+        return response;
+      }),
     );
   }
 });

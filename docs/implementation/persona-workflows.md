@@ -31,7 +31,7 @@ Advisors can queue new findings, edits and evidence for an already-open inspecti
 
 IndexedDB stores pending work in this browser, scoped by shop and user. On reconnection the open app checks the active identity and shop and retries pending jobs without prior errors. **Sync queued inspections** also retries failed jobs. A late response cannot clear a newer edit. Pending work blocks submission, review and publication on this device. Reconcile pending changes before switching accounts, clearing browser storage or publishing from another device.
 
-The production manifest supports installation over HTTPS. The service worker caches the public recovery page, manifest and icons. Opening a closed app offline shows the recovery page. Opening a new inspection, signing in and sending estimates require connectivity. There is no background upload after all tabs close.
+The production manifest supports installation over HTTPS. The service worker caches the public recovery page, manifest, icons, and fingerprinted app assets after they are visited. Opening a closed app offline still shows the recovery page. Opening a new inspection, signing in and sending estimates require connectivity. There is no background upload after all tabs close.
 
 ## Operational boundaries
 

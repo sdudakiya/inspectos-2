@@ -6,11 +6,13 @@
 
 ## Work completed in the current goal cycle
 
-- IndexedDB outbox read failures now appear in the inspection queue UI instead of being swallowed; the readiness audit distinguishes existing DVI offline support from workflows that remain online-only. [Outbox UI](../../src/components/operations/OfflineInspectionQueue.tsx) · [offline library](../../src/lib/offline-inspections.ts) · [gaps](07-gaps-and-roadmap.md)
-- PWA metadata now includes 180, 192, and 512 pixel brand icons. The service worker caches the public icon assets and bumps its cache version. [Manifest](../../public/manifest.webmanifest) · [service worker](../../public/sw.js)
+- IndexedDB outbox read failures now appear in the inspection queue UI instead of being swallowed. [Outbox UI](../../src/components/operations/OfflineInspectionQueue.tsx) · [offline library](../../src/lib/offline-inspections.ts)
+- PWA metadata includes 180, 192, and 512 pixel brand icons. The service worker caches public icons and up to 128 previously visited fingerprinted app assets for in-session offline navigation; it never caches rendered private pages or API responses. Focused tests cover offline chunk reads, cache eviction, and private-data exclusions. [Manifest](../../public/manifest.webmanifest) · [service worker](../../public/sw.js) · [tests](../../src/test/service-worker.test.ts)
 - Removed the unused Meta Cloud API sender and public inbound WhatsApp webhook. Staff communication now uses WhatsApp Web links, with a history record for link openings and no claim of delivery. Historical schema fields were retained. [WhatsApp Web action](../../src/components/ro/WhatsAppLinkButton.tsx) · [opening record](../../src/api/shop.functions.ts)
 - Removed the route from the generated route tree and added a routing regression test that ensures no inbound WhatsApp webhook is exposed. [Route tree](../../src/routeTree.gen.ts) · [test](../../src/test/app-routing.test.tsx)
 - Formatted the four release-gallery capture scripts so the repository-wide blocking lint command passes.
+- Added direct `dev` pushes to the GitHub verification workflow. The workflow passed on commit `e5648e9`, including PostgreSQL security checks and the Node production build. The current service-worker changes are covered by local tests; the next pushed revision will run through CI.
+- Local validation now passes with 160 unit/component tests across 24 files, typecheck, lint, and production build. Hosted state remains unverified. See [validation](08-validation-report.md).
 
 ## Remaining release blockers and limits
 
