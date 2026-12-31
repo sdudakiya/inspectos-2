@@ -147,7 +147,8 @@ export function BillingPanel({ order }: { order: BoardOrder }) {
                 !description.trim() ||
                 !isMoneyAmount(unit) ||
                 !Number.isInteger(Number(quantity)) ||
-                Number(quantity) < 1
+                Number(quantity) < 1 ||
+                Number(quantity) > 10000
               }
               onClick={() => {
                 setLines([

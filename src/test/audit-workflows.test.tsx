@@ -773,6 +773,16 @@ it("05 uses the resolved order currency in the invoice draft", async () => {
   await click("Add line");
   expect(screen.getByText(/Invoice total/)).toHaveTextContent("₹100.00");
 });
+it("05 blocks invoice line quantities beyond the server limit", () => {
+  mock.query.mockImplementation(({ queryKey: k }) =>
+    k[0] === "service-totals" ? { data: { entryCurrency: "USD" } } : empty,
+  );
+  render(<BillingPanel order={order} />);
+  input(screen.getByLabelText("Description"), "Workshop labor");
+  input(screen.getByLabelText("Unit amount"), "100");
+  input(screen.getByLabelText("Quantity"), "10001");
+  expect(screen.getByRole("button", { name: "Add line" })).toBeDisabled();
+});
 it("21 ignores archived and ready occupants but retains active assignments", () => {
   const active = { ...order, current_status_id: "intake", bay_id: "bay" };
   expect(
