@@ -47,7 +47,7 @@
   {
     "function": "book_appointment",
     "arguments": "p_request_id uuid, p_data jsonb, p_order uuid",
-    "sha256": "4ed41ee2b2970ff0aba518041793aaeb59c7c421837c4a4a5b593714bacf5e7d"
+    "sha256": "13da34bf919f00b275410f5e89b523960bb33bc6f67befd45082b4231a3c1b05"
   },
   {
     "function": "capture_appointment_booking_receipt",
