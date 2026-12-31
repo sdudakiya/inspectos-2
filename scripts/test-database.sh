@@ -22,7 +22,6 @@ while IFS= read -r migration; do
 done < <(node --input-type=module -e 'import fs from "node:fs"; const j=JSON.parse(fs.readFileSync("drizzle/migrations/meta/_journal.json")); j.entries.forEach(e=>console.log(`drizzle/migrations/${e.tag}.sql`));')
 if [[ "${BROWSER_TESTS:-0}" == 1 ]]; then
   ./node_modules/.bin/vitest run --mode browser --config vitest.browser.config.ts
-  exit 0
 fi
 for test_file in tests/database/*.test.sql; do
   "$pg_bin/psql" -X -q -v ON_ERROR_STOP=1 -f "$test_file" >/dev/null
