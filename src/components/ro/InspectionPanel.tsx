@@ -87,7 +87,7 @@ export function InspectionPanel({
               jobs.filter((job) =>
                 job.kind === "finding"
                   ? job.args.p_dvi === data?.dvi?.id
-                  : job.dviId === data?.dvi?.id,
+                  : job.kind === "photo" && job.dviId === data?.dvi?.id,
               ),
             );
         })

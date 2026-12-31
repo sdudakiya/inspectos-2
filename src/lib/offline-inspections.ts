@@ -3,6 +3,18 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { parseAppError } from "./errors";
 type SaveArgs = Database["public"]["Functions"]["save_dvi_item"]["Args"];
+export type OfflineAppointmentArgs = {
+  title: string;
+  phone: string;
+  kind: "service" | "collection";
+  startsAt: string;
+  endsAt: string;
+  promisedPickupAt: string | null;
+  bayId: string | null;
+  customerId?: string;
+  vehicleId?: string;
+  note?: string;
+};
 type Common = {
   id: string;
   userId: string;
@@ -17,6 +29,12 @@ export type OfflineJob = Common &
   (
     | { kind: "finding"; args: SaveArgs }
     | { kind: "photo"; itemId: string; dviId: string; image: Blob; original: File }
+    | {
+        kind: "appointment";
+        requestId: string;
+        orderId?: string;
+        args: OfflineAppointmentArgs;
+      }
   );
 export type OfflineStorageDurability = "persistent" | "best-effort";
 async function requestPersistentStorage(): Promise<OfflineStorageDurability> {
@@ -192,7 +210,15 @@ export async function syncInspections(userId: string, shopId: string, automatic 
           )
             throw error;
         }
-      } else await uploadQueuedPhoto(job);
+      } else if (job.kind === "photo") await uploadQueuedPhoto(job);
+      else {
+        const { error } = await supabase.rpc("book_appointment", {
+          p_request_id: job.requestId,
+          p_data: job.args,
+          p_order: job.orderId,
+        });
+        if (error) throw error;
+      }
       await settleJob(job);
       saved++;
     } catch (error) {

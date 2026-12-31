@@ -54,7 +54,7 @@ it("syncs once when the queued finding becomes visible after reconnect", async (
         <OfflineInspectionQueue />
       </QueryClientProvider>,
     );
-    await screen.findByText(/Advisor inspection edits can be queued/);
+    await screen.findByText(/inspection edits and appointments can be queued/);
     act(() => window.dispatchEvent(new Event("inspection-outbox")));
     act(() => {
       online = true;
@@ -63,7 +63,7 @@ it("syncs once when the queued finding becomes visible after reconnect", async (
     expect(outbox.syncInspections).not.toHaveBeenCalled();
 
     await act(async () => completeRead([finding]));
-    await waitFor(() => expect(screen.queryByLabelText("Offline inspection queue")).toBeNull());
+    await waitFor(() => expect(screen.queryByLabelText("Offline work outbox")).toBeNull());
     expect(outbox.syncInspections).toHaveBeenCalledExactlyOnceWith("advisor", "shop", true);
   } finally {
     connection.mockRestore();

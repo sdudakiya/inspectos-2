@@ -139,6 +139,28 @@ try {
     ),
   );
   console.log("PASS: concurrent appointments serialize on shop capacity");
+  const [{ booking_request: bookingRequest }] =
+    await db`SELECT gen_random_uuid() AS booking_request`;
+  const offlineBooking = {
+    title: "Offline booking retry",
+    phone: "+14155552671",
+    kind: "service",
+    startsAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+    endsAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000 + 60 * 60 * 1000).toISOString(),
+  };
+  const submitBooking = (client) =>
+    client.begin(async (tx) => {
+      await auth(tx);
+      return (
+        await tx`SELECT book_appointment(${bookingRequest},${tx.json(offlineBooking)}::jsonb) AS id`
+      )[0].id;
+    });
+  const bookingRetries = await Promise.all([submitBooking(writer), submitBooking(publisher)]);
+  assert.equal(bookingRetries[0], bookingRetries[1]);
+  const [{ count: receiptCount }] =
+    await db`SELECT count(*)::int AS count FROM appointments WHERE shop_id=${shop} AND title='Offline booking retry'`;
+  assert.equal(receiptCount, 1);
+  console.log("PASS: concurrent offline appointment retries create one booking");
   const [appointment] =
     await db`SELECT id FROM appointments WHERE shop_id=${shop} AND title='Concurrent visit'`;
   const [identity] = await db`SELECT customer_id FROM repair_orders WHERE id=${fixture.order}`;

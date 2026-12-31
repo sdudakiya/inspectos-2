@@ -2,7 +2,7 @@ import { privatePageHead } from "@/lib/page-head";
 import { LoadingRows } from "@/components/ui/skeleton";
 import { useRuntime } from "@/lib/admin";
 import { createFileRoute } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, useEffect, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
@@ -24,6 +24,13 @@ import { Button } from "@/components/ui/button";
 import { QuickAddDialog } from "@/components/board/QuickAddDialog";
 import { appointmentCheckIn } from "@/lib/checkin-validation";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
+import {
+  pendingInspections,
+  queueInspection,
+  syncInspections,
+  type OfflineAppointmentArgs,
+} from "@/lib/offline-inspections";
 
 export const Route = createFileRoute("/_authenticated/schedule")({
   head: () =>
@@ -88,6 +95,7 @@ function Schedule() {
   const [checkIn, setCheckIn] = useState<Row<"appointments"> | null>(null);
   const initialCheckIn = useMemo(() => (checkIn ? appointmentCheckIn(checkIn) : null), [checkIn]);
   const { me, can } = useAuth();
+  const queryClient = useQueryClient();
   const scheduling = useRuntime().data?.features?.scheduling !== false;
   const canSchedule = can("ro.create") || can("ro.assign_bay");
   const [day, setDay] = useState(localInput(new Date()).slice(0, 10));
@@ -98,13 +106,15 @@ function Schedule() {
   const statuses = useQuery(statusesQuery);
   const [title, setTitle] = useState("");
   const [phone, setPhone] = useState("");
-  const [kind, setKind] = useState("service");
+  const [kind, setKind] = useState<"service" | "collection">("service");
   const [orderId, setOrder] = useState("");
   const [starts, setStarts] = useState("");
   const [ends, setEnds] = useState("");
   const [bayId, setBay] = useState("");
   const [note, setNote] = useState("");
   const [showBooking, setShowBooking] = useState(false);
+  const [bookingBusy, setBookingBusy] = useState(false);
+  const [bookingRequestId, setBookingRequestId] = useState(() => crypto.randomUUID());
   const arrivedPickup = appointments.data?.some(
     (a) => a.kind === "collection" && a.state === "arrived",
   );
@@ -140,6 +150,7 @@ function Schedule() {
     setBay("");
     setStarts("");
     setEnds("");
+    setBookingRequestId(crypto.randomUUID());
     setDebouncedSearch("");
   }
   const searchTerm =
@@ -320,6 +331,80 @@ function Schedule() {
     durationMs <= (kind === "service" ? 90 * 24 : 12) * 3600 * 1000 &&
     !isPast &&
     (kind !== "collection" || Boolean(orderId));
+
+  async function submitBooking() {
+    if (!isBookingValid || !me?.userId || !me.shop?.id) return;
+    const startsAt = iso(sTime);
+    const endsAt = iso(kind === "service" ? sTime + 30 * 60_000 : eTime);
+    if (!startsAt || !endsAt) return;
+    const args: OfflineAppointmentArgs = {
+      title: title.trim(),
+      phone: phone.trim(),
+      kind,
+      startsAt,
+      endsAt,
+      promisedPickupAt: kind === "service" ? iso(eTime) : null,
+      bayId: bayId || null,
+      customerId: selectedCustomer?.id,
+      vehicleId: selectedCustomer?.vehicleId,
+      note,
+    };
+    const jobId = "appointment:" + bookingRequestId;
+    setBookingBusy(true);
+    let durability: "persistent" | "best-effort";
+    try {
+      durability = await queueInspection({
+        id: jobId,
+        kind: "appointment",
+        requestId: bookingRequestId,
+        orderId: orderId || undefined,
+        shopId: me.shop.id,
+        userId: me.userId,
+        title: args.title,
+        createdAt: new Date().toISOString(),
+        args,
+      });
+    } catch {
+      toast.error("Could not save this booking on the device. The appointment was not queued.");
+      setBookingBusy(false);
+      return;
+    }
+    const wasOnline = navigator.onLine;
+    resetBooking();
+    if (wasOnline) {
+      try {
+        await syncInspections(me.userId, me.shop.id, false);
+      } catch {
+        // The outbox retains the booking and shows the sync error.
+      }
+    }
+    try {
+      const remaining = await pendingInspections(me.userId, me.shop.id);
+      const queued = remaining.find((job) => job.id === jobId);
+      if (!queued) {
+        toast.success("Appointment booked");
+        void queryClient.invalidateQueries({ queryKey: ["operations", "appointments"] });
+      } else {
+        const reason = queued.error
+          ? " " + queued.error
+          : wasOnline
+            ? " It remains queued for retry."
+            : " It will be checked when the connection returns.";
+        toast.message("Booking saved on this device; slot not confirmed", {
+          description:
+            durability === "persistent"
+              ? "Persistent browser storage is enabled." + reason
+              : "Browser storage is best effort." + reason,
+        });
+      }
+    } catch {
+      toast.error(
+        "Booking was written to the outbox, but its status could not be read. Keep this page open and check the outbox.",
+      );
+    } finally {
+      setBookingBusy(false);
+    }
+  }
 
   if (!canSchedule) {
     return (
@@ -534,7 +619,13 @@ function Schedule() {
               )}
 
             <Field label="Visit Type">
-              <select className={inputClass} value={kind} onChange={(e) => setKind(e.target.value)}>
+              <select
+                className={inputClass}
+                value={kind}
+                onChange={(e) =>
+                  setKind(e.target.value === "collection" ? "collection" : "service")
+                }
+              >
                 <option value="service">Service Drop-off</option>
                 <option value="collection">Vehicle Collection / Pickup</option>
               </select>
@@ -682,29 +773,9 @@ function Schedule() {
             >
               Cancel
             </Button>
-            <ActionButton
-              action="appointment"
-              orderId={orderId || null}
-              data={{
-                title,
-                customerId: selectedCustomer?.id,
-                vehicleId: selectedCustomer?.vehicleId,
-                phone,
-                kind,
-                startsAt: iso(sTime),
-                endsAt: iso(kind === "service" ? sTime + 30 * 60_000 : eTime),
-                promisedPickupAt: kind === "service" ? iso(eTime) : null,
-                bayId,
-                note,
-              }}
-              disabled={!isBookingValid}
-              onDone={() => {
-                resetBooking();
-                if (starts) setDay(starts.slice(0, 10));
-              }}
-            >
-              Confirm Booking
-            </ActionButton>
+            <Button disabled={!isBookingValid || bookingBusy} onClick={() => void submitBooking()}>
+              {bookingBusy ? "Saving booking…" : "Confirm Booking"}
+            </Button>
           </div>
         </Panel>
       )}

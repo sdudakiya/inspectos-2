@@ -38,6 +38,8 @@ const mock = vi.hoisted(() => ({
   queue: vi.fn(),
   query: vi.fn(),
   navigate: vi.fn(),
+  sync: vi.fn(),
+  pending: vi.fn(),
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: mock.rpc } }));
 vi.mock("@/lib/auth-context", () => ({
@@ -51,7 +53,8 @@ vi.mock("@/lib/auth-context", () => ({
 }));
 vi.mock("@/lib/offline-inspections", () => ({
   queueInspection: mock.queue,
-  pendingInspections: async () => [],
+  pendingInspections: mock.pending,
+  syncInspections: mock.sync,
 }));
 vi.mock("@/api/shop.functions", () => ({
   transitionOrder: mock.transition,
@@ -121,6 +124,9 @@ beforeEach(() => {
   vi.clearAllMocks();
   mock.query.mockReturnValue(empty);
   mock.rpc.mockReset().mockResolvedValue({ error: null });
+  mock.queue.mockResolvedValue("persistent");
+  mock.pending.mockResolvedValue([]);
+  mock.sync.mockResolvedValue(1);
 });
 it("clearing the promised pickup preserves the booking render", async () => {
   const { container } = render(<Schedule />);
@@ -150,6 +156,38 @@ it("booking a second visit clears the first visit's note", async () => {
   await screen.findByRole("button", { name: "Book Appointment" });
   await click("Book Appointment");
   expect(screen.getByLabelText("Visit Note")).toHaveValue("");
+});
+it("queues an offline appointment with a stable request ID and provisional status", async () => {
+  const connection = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  mock.queue.mockImplementationOnce(async (job) => {
+    mock.pending.mockResolvedValue([job]);
+    return "persistent";
+  });
+  try {
+    render(<Schedule />);
+    await click("Tomorrow");
+    await click("Book Appointment");
+    input(screen.getByLabelText("Customer / Vehicle Name"), "Sam Lee");
+    input(screen.getByLabelText("Contact Phone"), "+14155552671");
+    await click("Confirm Booking");
+
+    await waitFor(() => expect(mock.queue).toHaveBeenCalledOnce());
+    expect(mock.queue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: "appointment",
+        requestId: expect.any(String),
+        orderId: undefined,
+        args: expect.objectContaining({
+          title: "Sam Lee",
+          phone: "+14155552671",
+          kind: "service",
+        }),
+      }),
+    );
+    expect(mock.sync).not.toHaveBeenCalled();
+  } finally {
+    connection.mockRestore();
+  }
 });
 it("a schedule rerender preserves the open appointment check-in draft", async () => {
   mock.query.mockImplementation(({ queryKey: k }) =>

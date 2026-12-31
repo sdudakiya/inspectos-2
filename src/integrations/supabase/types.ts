@@ -1958,6 +1958,10 @@ export type Database = {
         Returns: Json;
       };
       available_branches: { Args: Record<PropertyKey, never>; Returns: Json };
+      book_appointment: {
+        Args: { p_request_id: string; p_data: Json; p_order?: string };
+        Returns: string;
+      };
       consume_api_rate_limit: {
         Args: {
           p_bucket: string;

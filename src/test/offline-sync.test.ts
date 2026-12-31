@@ -87,6 +87,39 @@ it.each([
   expect(persist).toHaveBeenCalledOnce();
   expect(await pendingInspections("user", "shop")).toHaveLength(1);
 });
+it("syncs an appointment with the original idempotency key and clears it only after acceptance", async () => {
+  installStore();
+  const job: OfflineJob = {
+    id: "appointment:booking-request",
+    kind: "appointment",
+    requestId: "booking-request",
+    userId: "user",
+    shopId: "shop",
+    title: "Sam Lee",
+    createdAt: "2026-01-01",
+    args: {
+      title: "Sam Lee",
+      phone: "+14155552671",
+      kind: "service",
+      startsAt: "2027-01-01T10:00:00.000Z",
+      endsAt: "2027-01-01T10:30:00.000Z",
+      promisedPickupAt: null,
+      bayId: null,
+    },
+  };
+  await queueInspection(job);
+  save.mockResolvedValueOnce({ error: null });
+
+  expect(await syncInspections("user", "shop")).toBe(1);
+  expect(save).toHaveBeenCalledWith(
+    "book_appointment",
+    expect.objectContaining({
+      p_request_id: "booking-request",
+      p_data: job.args,
+    }),
+  );
+  expect(await pendingInspections("user", "shop")).toEqual([]);
+});
 
 it.each([true, false])("08 a newer edit survives an older sync (success %s)", async (success) => {
   if (!globalThis.indexedDB) installStore();

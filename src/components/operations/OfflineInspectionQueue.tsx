@@ -50,7 +50,7 @@ export function OfflineInspectionQueue() {
   const syncing = useRef(false);
   const shop = me?.shop?.id;
   const user = me?.userId;
-  const editable = can("dvi.edit");
+  const editable = can("dvi.edit") || can("ro.create");
   const flush = useCallback(
     async (automatic: boolean) => {
       if (!user || !shop || !editable || syncing.current) return;
@@ -65,12 +65,12 @@ export function OfflineInspectionQueue() {
             ),
           );
           toast.success(
-            count === 1 ? "1 queued save synced" : String(count) + " queued saves synced",
+            count === 1 ? "1 queued item synced" : String(count) + " queued items synced",
           );
         }
         const remaining = await pendingInspections(user, shop);
         if (remaining.some((j) => j.error))
-          toast.error("Review the remaining saves in the inspection outbox.");
+          toast.error("Review the remaining items in the offline work outbox.");
       } catch (e) {
         toast.error((e as Error).message);
       } finally {
@@ -80,35 +80,35 @@ export function OfflineInspectionQueue() {
     },
     [user, shop, editable, qc],
   );
-  const hasPendingSaves = jobs.some((job) => !job.error);
+  const hasPendingJobs = jobs.some((job) => !job.error);
   useEffect(() => {
     // The outbox read can finish after the browser fires its online event.
-    if (online && hasPendingSaves) void flush(true);
-  }, [flush, hasPendingSaves, online]);
-  if (!jobs.length && !storageError && (online || !can("dvi.edit"))) return null;
+    if (online && hasPendingJobs) void flush(true);
+  }, [flush, hasPendingJobs, online]);
+  if (!jobs.length && !storageError && (online || !editable)) return null;
   return (
     <aside
       className="max-h-48 shrink-0 space-y-2 overflow-y-auto border-b bg-secondary px-4 py-3 text-sm"
-      aria-label="Offline inspection queue"
+      aria-label="Offline work outbox"
     >
       <div className="flex flex-wrap items-center gap-3">
         <strong>
           {online
-            ? "Inspection outbox"
-            : "Offline · Advisor inspection edits can be queued on this device"}
+            ? "Offline work outbox"
+            : "Offline · inspection edits and appointments can be queued on this device"}
         </strong>
         {!!jobs.length && (
           <span>
-            {jobs.length} pending save{jobs.length === 1 ? "" : "s"} in {me?.shop?.name}
+            {jobs.length} queued item{jobs.length === 1 ? "" : "s"} in {me?.shop?.name}
           </span>
         )}
         {jobs.length > 0 && (
           <Button
             size="sm"
-            disabled={!online || busy || !can("dvi.edit")}
+            disabled={!online || busy || !editable}
             onClick={() => void flush(false)}
           >
-            {busy ? "Syncing…" : "Sync queued inspections"}
+            {busy ? "Syncing…" : "Sync queued work"}
           </Button>
         )}
       </div>
@@ -121,6 +121,8 @@ export function OfflineInspectionQueue() {
         <div key={job.id} className="flex flex-wrap items-center justify-between gap-2">
           <span>
             {job.title} · {job.kind}
+            {job.kind === "appointment" &&
+              " · " + job.args.kind + " · " + new Date(job.args.startsAt).toLocaleString()}
             {job.error && ` · ${job.error}`}
           </span>
           <div className="flex gap-3">
@@ -148,11 +150,21 @@ export function OfflineInspectionQueue() {
                 Save original photo
               </button>
             )}
+            {job.kind === "appointment" && (
+              <details>
+                <summary className="cursor-pointer underline">View booking details</summary>
+                <p className="max-w-lg whitespace-pre-wrap py-2">
+                  {job.args.phone}
+                  {job.args.note ? " · " + job.args.note : ""}
+                  {" · Pending server capacity and permission checks"}
+                </p>
+              </details>
+            )}
             <button
               className="underline"
               disabled={busy}
               onClick={() => {
-                if (confirm("Discard this queued inspection edit or photo from this device?"))
+                if (confirm("Discard this queued work from this device?"))
                   void discardInspection(job.id);
               }}
             >

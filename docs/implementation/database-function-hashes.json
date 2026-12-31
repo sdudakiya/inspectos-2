@@ -45,6 +45,16 @@
     "sha256": "70772893231cd3459569de02cedf2ceea6bfdcaeea7ad80f05686b9ca8a5187a"
   },
   {
+    "function": "book_appointment",
+    "arguments": "p_request_id uuid, p_data jsonb, p_order uuid",
+    "sha256": "4ed41ee2b2970ff0aba518041793aaeb59c7c421837c4a4a5b593714bacf5e7d"
+  },
+  {
+    "function": "capture_appointment_booking_receipt",
+    "arguments": "",
+    "sha256": "4570e60be112370ec1bb6d19718fdf246eda737c48842b08189b3732cf00507a"
+  },
+  {
     "function": "capture_estimate_locale",
     "arguments": "",
     "sha256": "22ac04cff363f3890bcfe091b485b3ee62cac4d7310c5420327fe725741691e4"
