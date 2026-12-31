@@ -35,7 +35,12 @@ import {
 } from "@/lib/checkin-validation";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth-context";
-import { quickAddOrder } from "@/api/shop.functions";
+import {
+  pendingInspections,
+  queueInspection,
+  syncInspections,
+  type OfflineCheckinArgs,
+} from "@/lib/offline-inspections";
 
 const empty = {
   firstName: "",
@@ -150,6 +155,7 @@ export function QuickAddDialog({
   const [touched, setTouched] = useState<Partial<Record<keyof Form, boolean>>>({});
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [checkinRequestId, setCheckinRequestId] = useState(() => crypto.randomUUID());
   const [search, setSearch] = useState("");
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [vehicleId, setVehicleId] = useState<string | "new">("new");
@@ -407,6 +413,7 @@ export function QuickAddDialog({
     setTouched({});
     setSubmitted(false);
     setSearch("");
+    setCheckinRequestId(crypto.randomUUID());
     setCustomer(null);
     setVehicleId("new");
   }
@@ -417,56 +424,117 @@ export function QuickAddDialog({
     setSubmitted(true);
     if (Object.keys(errors).length || blockedByActive || missingVehicle) return;
     setBusy(true);
+    const jobId = "checkin:" + checkinRequestId;
+    const data: OfflineCheckinArgs = {
+      customer: customer
+        ? { id: customer.id }
+        : {
+            firstName: f.firstName.trim(),
+            lastName: f.lastName.trim(),
+            phoneMobile: toE164(f.phone, me?.shop?.country_code as CountryCode)!,
+            email: f.email.trim(),
+            whatsappOptIn: f.optIn,
+          },
+      vehicle:
+        vehicleId !== "new"
+          ? { id: vehicleId, odometerIn: f.odometer ? Number(f.odometer) : undefined }
+          : {
+              year: Number(f.year),
+              make: f.make.trim(),
+              model: f.model.trim(),
+              vin: f.vin.trim() || undefined,
+              licensePlate: f.plate.trim() || undefined,
+              odometerIn: f.odometer ? Number(f.odometer) : undefined,
+            },
+      concern: f.concern.trim() || undefined,
+      keytag: f.keytag.trim() || undefined,
+      waitType: f.waitType as OfflineCheckinArgs["waitType"],
+      etaMinutes:
+        f.eta && !isNaN(new Date(f.eta).getTime()) && new Date(f.eta).getTime() > Date.now()
+          ? Math.max(1, Math.round((new Date(f.eta).getTime() - Date.now()) / (60 * 1000)))
+          : f.eta && !isNaN(Number(f.eta)) && Number(f.eta) > 0
+            ? Number(f.eta)
+            : undefined,
+      etaDueAt:
+        f.eta && !isNaN(new Date(f.eta).getTime()) ? new Date(f.eta).toISOString() : undefined,
+      appointmentId: initialData?.appointmentId,
+    };
     try {
-      const res = await quickAddOrder({
-        data: {
-          customer: customer
-            ? { id: customer.id }
-            : {
-                firstName: f.firstName.trim(),
-                lastName: f.lastName.trim(),
-                phoneMobile: toE164(f.phone, me?.shop?.country_code as CountryCode)!,
-                email: f.email.trim(),
-                whatsappOptIn: f.optIn,
-              },
-          vehicle:
-            vehicleId !== "new"
-              ? { id: vehicleId, odometerIn: f.odometer ? Number(f.odometer) : undefined }
-              : {
-                  year: Number(f.year),
-                  make: f.make.trim(),
-                  model: f.model.trim(),
-                  vin: f.vin.trim() || undefined,
-                  licensePlate: f.plate.trim() || undefined,
-                  odometerIn: f.odometer ? Number(f.odometer) : undefined,
-                },
-          concern: f.concern.trim() || undefined,
-          keytag: f.keytag.trim() || undefined,
-          waitType: f.waitType as "dropoff",
-          etaMinutes:
-            f.eta && !isNaN(new Date(f.eta).getTime()) && new Date(f.eta).getTime() > Date.now()
-              ? Math.max(1, Math.round((new Date(f.eta).getTime() - Date.now()) / (60 * 1000)))
-              : f.eta && !isNaN(Number(f.eta)) && Number(f.eta) > 0
-                ? Number(f.eta)
-                : undefined,
-          etaDueAt:
-            f.eta && !isNaN(new Date(f.eta).getTime()) ? new Date(f.eta).toISOString() : undefined,
-          appointmentId: initialData?.appointmentId,
-        },
+      if (!shopId || !me?.userId) throw new Error("Sign in to save this check-in.");
+      const durability = await queueInspection({
+        id: jobId,
+        kind: "checkin",
+        requestId: checkinRequestId,
+        shopId,
+        userId: me.userId,
+        title:
+          `${data.customer.firstName ?? customer?.first_name ?? "Customer"} · ${data.vehicle.make ?? "Vehicle"} ${data.vehicle.model ?? ""}`.trim(),
+        createdAt: new Date().toISOString(),
+        args: data,
       });
-      if (!res.ok) return toast.error(parseAppError(res.error).message);
-
-      if (initialData?.appointmentId)
-        void qc.invalidateQueries({ queryKey: ["operations", "appointments"] });
-
-      toast.success("Vehicle checked in", {
-        description: "Open the order’s Messages tab to share a WhatsApp check-in update.",
-      });
-      qc.invalidateQueries({ queryKey: ["board"] });
-      reset();
-      onClose();
-      navigate({ to: "/ro/$orderId", params: { orderId: res.data.orderId } });
+      const wasOnline = navigator.onLine;
+      let orderId: string | undefined;
+      if (wasOnline) {
+        await syncInspections(me.userId, shopId, false, (job, savedOrderId) => {
+          if (job.id === jobId) orderId = savedOrderId;
+        });
+      }
+      const remaining = await pendingInspections(me.userId, shopId);
+      const queued = remaining.find((job) => job.id === jobId);
+      if (!queued && orderId) {
+        if (initialData?.appointmentId)
+          void qc.invalidateQueries({ queryKey: ["operations", "appointments"] });
+        toast.success("Vehicle checked in", {
+          description: "Open the order’s Messages tab to share a WhatsApp check-in update.",
+        });
+        void qc.invalidateQueries({ queryKey: ["board"] });
+        reset();
+        onClose();
+        navigate({ to: "/ro/$orderId", params: { orderId } });
+      } else if (queued) {
+        const reason = queued.error
+          ? " " + queued.error
+          : " It will sync when the connection returns.";
+        toast.message("Check-in saved on this device; repair order not confirmed", {
+          description:
+            (durability === "persistent"
+              ? "Persistent browser storage is enabled."
+              : "Browser storage is best effort.") + reason,
+        });
+        reset();
+        onClose();
+      } else {
+        toast.error(
+          "Check-in is saved but its status could not be confirmed. Keep this page open and check the offline work outbox.",
+        );
+      }
     } catch (error) {
+      if (navigator.onLine) {
+        try {
+          const { data: orderId, error: rpcError } = await supabase.rpc(
+            "checkin_order_idempotent",
+            {
+              p_request_id: checkinRequestId,
+              p_data: data,
+            },
+          );
+          if (rpcError) throw rpcError;
+          if (!orderId) throw new Error("The server did not return a repair order ID.");
+          if (initialData?.appointmentId)
+            void qc.invalidateQueries({ queryKey: ["operations", "appointments"] });
+          toast.success("Vehicle checked in", {
+            description: "Open the order’s Messages tab to share a WhatsApp check-in update.",
+          });
+          void qc.invalidateQueries({ queryKey: ["board"] });
+          reset();
+          onClose();
+          navigate({ to: "/ro/$orderId", params: { orderId } });
+          return;
+        } catch (directError) {
+          toast.error(parseAppError(directError).message);
+          return;
+        }
+      }
       toast.error(parseAppError(error).message);
     } finally {
       setBusy(false);

@@ -161,6 +161,33 @@ try {
     await db`SELECT count(*)::int AS count FROM appointments WHERE shop_id=${shop} AND title='Offline booking retry'`;
   assert.equal(receiptCount, 1);
   console.log("PASS: concurrent offline appointment retries create one booking");
+  const [{ checkin_request: checkinRequest }] =
+    await db`SELECT gen_random_uuid() AS checkin_request`;
+  const offlineCheckin = {
+    customer: {
+      firstName: "Concurrent offline",
+      lastName: "Checkin",
+      phoneMobile: "+14155550099",
+      email: "",
+      whatsappOptIn: false,
+    },
+    vehicle: { year: 2020, make: "Toyota", model: "Corolla" },
+    concern: "Concurrent offline intake",
+    waitType: "dropoff",
+  };
+  const submitCheckin = (client) =>
+    client.begin(async (tx) => {
+      await auth(tx);
+      return (
+        await tx`SELECT checkin_order_idempotent(${checkinRequest},${tx.json(offlineCheckin)}::jsonb) AS id`
+      )[0].id;
+    });
+  const checkinRetries = await Promise.all([submitCheckin(writer), submitCheckin(publisher)]);
+  assert.equal(checkinRetries[0], checkinRetries[1]);
+  const [{ count: checkinCount }] =
+    await db`SELECT count(*)::int AS count FROM repair_orders WHERE shop_id=${shop} AND concern='Concurrent offline intake'`;
+  assert.equal(checkinCount, 1);
+  console.log("PASS: concurrent offline check-in retries create one repair order");
   const [appointment] =
     await db`SELECT id FROM appointments WHERE shop_id=${shop} AND title='Concurrent visit'`;
   const [identity] = await db`SELECT customer_id FROM repair_orders WHERE id=${fixture.order}`;

@@ -32,7 +32,7 @@ export function OfflineInspectionQueue() {
           .catch(() => {
             if (active)
               setStorageError(
-                "Saved inspection work could not be read from this device. Keep this page open and check browser storage before continuing.",
+                "Saved offline work could not be read from this device. Keep this page open and check browser storage before continuing.",
               );
           });
     };
@@ -60,7 +60,7 @@ export function OfflineInspectionQueue() {
         const count = await syncInspections(user, shop, automatic);
         if (count) {
           await Promise.all(
-            ["dvi", "dvi-versions", "operations"].map((key) =>
+            ["dvi", "dvi-versions", "operations", "board"].map((key) =>
               qc.invalidateQueries({ queryKey: [key] }),
             ),
           );
@@ -95,7 +95,7 @@ export function OfflineInspectionQueue() {
         <strong>
           {online
             ? "Offline work outbox"
-            : "Offline · inspection edits and appointments can be queued on this device"}
+            : "Offline · check-ins, inspection edits and appointments can be queued on this device"}
         </strong>
         {!!jobs.length && (
           <span>
@@ -157,6 +157,17 @@ export function OfflineInspectionQueue() {
                   {job.args.phone}
                   {job.args.note ? " · " + job.args.note : ""}
                   {" · Pending server capacity and permission checks"}
+                </p>
+              </details>
+            )}
+            {job.kind === "checkin" && (
+              <details>
+                <summary className="cursor-pointer underline">View check-in details</summary>
+                <p className="max-w-lg whitespace-pre-wrap py-2">
+                  {job.args.customer.firstName ?? "Existing customer"} ·{" "}
+                  {job.args.vehicle.year ?? ""} {job.args.vehicle.make ?? "Existing vehicle"}{" "}
+                  {job.args.vehicle.model ?? ""}
+                  {" · Pending server permission and active-vehicle checks"}
                 </p>
               </details>
             )}

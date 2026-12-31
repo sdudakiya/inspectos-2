@@ -2,7 +2,7 @@
 
 ## Schema sources and deployment caveat
 
-There are 38 SQL migrations under `drizzle/migrations`; `supabase/config.toml` only names a project ID, and no Supabase CLI migration/function directory is present in this workspace. `drizzle/schema.ts` is intentionally blank even though Drizzle config points to it. The migration journal check passes locally; live schema execution, bucket provisioning, and drift remain **UNVERIFIED**. [Drizzle config](../../drizzle.config.ts#L1-L9) · [blank TS schema](../../drizzle/schema.ts#L1) · [Supabase config](../../supabase/config.toml#L1) · [migration journal](../../drizzle/migrations/meta/_journal.json)
+There are 39 SQL migrations under `drizzle/migrations`; `supabase/config.toml` only names a project ID, and no Supabase CLI migration/function directory is present in this workspace. `drizzle/schema.ts` is intentionally blank even though Drizzle config points to it. The migration journal check passes locally; live schema execution, bucket provisioning, and drift remain **UNVERIFIED**. [Drizzle config](../../drizzle.config.ts#L1-L9) · [blank TS schema](../../drizzle/schema.ts#L1) · [Supabase config](../../supabase/config.toml#L1) · [migration journal](../../drizzle/migrations/meta/_journal.json)
 
 ## Follow-up migrations 0005–0006
 

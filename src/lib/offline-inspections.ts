@@ -3,6 +3,31 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { parseAppError } from "./errors";
 type SaveArgs = Database["public"]["Functions"]["save_dvi_item"]["Args"];
+export type OfflineCheckinArgs = {
+  customer: {
+    id?: string;
+    firstName?: string;
+    lastName?: string;
+    phoneMobile?: string;
+    email?: string;
+    whatsappOptIn?: boolean;
+  };
+  vehicle: {
+    id?: string;
+    year?: number;
+    make?: string;
+    model?: string;
+    vin?: string;
+    licensePlate?: string;
+    odometerIn?: number;
+  };
+  concern?: string;
+  keytag?: string;
+  waitType?: "waiting" | "dropoff" | "shuttle" | "loaner" | "tow";
+  etaMinutes?: number;
+  etaDueAt?: string;
+  appointmentId?: string;
+};
 export type OfflineAppointmentArgs = {
   title: string;
   phone: string;
@@ -29,6 +54,7 @@ export type OfflineJob = Common &
   (
     | { kind: "finding"; args: SaveArgs }
     | { kind: "photo"; itemId: string; dviId: string; image: Blob; original: File }
+    | { kind: "checkin"; requestId: string; args: OfflineCheckinArgs }
     | {
         kind: "appointment";
         requestId: string;
@@ -147,7 +173,12 @@ async function uploadQueuedPhoto(job: Extract<OfflineJob, { kind: "photo" }>) {
   });
   if (error) throw error;
 }
-export async function syncInspections(userId: string, shopId: string, automatic = false) {
+export async function syncInspections(
+  userId: string,
+  shopId: string,
+  automatic = false,
+  onCheckin?: (job: Extract<OfflineJob, { kind: "checkin" }>, orderId: string) => void,
+) {
   const { data: shop, error: shopError } = await supabase.rpc("current_shop_id");
   const { data: identity } = await supabase.auth.getUser();
   if (shopError || shop !== shopId || identity.user?.id !== userId)
@@ -211,7 +242,14 @@ export async function syncInspections(userId: string, shopId: string, automatic 
             throw error;
         }
       } else if (job.kind === "photo") await uploadQueuedPhoto(job);
-      else {
+      else if (job.kind === "checkin") {
+        const { data, error } = await supabase.rpc("checkin_order_idempotent", {
+          p_request_id: job.requestId,
+          p_data: job.args,
+        });
+        if (error) throw error;
+        onCheckin?.(job, data);
+      } else {
         const { error } = await supabase.rpc("book_appointment", {
           p_request_id: job.requestId,
           p_data: job.args,

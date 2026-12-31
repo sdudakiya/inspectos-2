@@ -184,3 +184,40 @@ it("reuses the advisor receipt after a lost server response", async () => {
   expect(save.mock.calls[1]).toEqual(save.mock.calls[0]);
   expect(await pendingInspections("user", "shop")).toEqual([]);
 });
+
+it("retries an offline vehicle check-in with its original idempotency key", async () => {
+  if (!globalThis.indexedDB) installStore();
+  const requestId = crypto.randomUUID();
+  const args = {
+    customer: { firstName: "Sam", lastName: "Lee", phoneMobile: "+14155552671", email: "" },
+    vehicle: { year: 2020, make: "Toyota", model: "Camry" },
+    waitType: "dropoff" as const,
+  };
+  await queueInspection({
+    id: "checkin:" + requestId,
+    requestId,
+    kind: "checkin",
+    shopId: "shop",
+    userId: "user",
+    createdAt: "2026-01-01",
+    title: "Sam Lee · Toyota Camry",
+    args,
+  });
+  save
+    .mockClear()
+    .mockRejectedValueOnce(new Error("Connection lost"))
+    .mockResolvedValueOnce({ data: "order-1", error: null });
+  expect(await syncInspections("user", "shop")).toBe(0);
+  let accepted: string | undefined;
+  expect(
+    await syncInspections("user", "shop", false, (_job, orderId) => {
+      accepted = orderId;
+    }),
+  ).toBe(1);
+  expect(accepted).toBe("order-1");
+  expect(save.mock.calls).toEqual([
+    ["checkin_order_idempotent", { p_request_id: requestId, p_data: args }],
+    ["checkin_order_idempotent", { p_request_id: requestId, p_data: args }],
+  ]);
+  expect(await pendingInspections("user", "shop")).toEqual([]);
+});

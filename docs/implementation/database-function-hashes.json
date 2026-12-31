@@ -60,6 +60,11 @@
     "sha256": "22ac04cff363f3890bcfe091b485b3ee62cac4d7310c5420327fe725741691e4"
   },
   {
+    "function": "checkin_order_idempotent",
+    "arguments": "p_request_id uuid, p_data jsonb",
+    "sha256": "e9b998b1ab660403e67b64673d72bd68f549c9c4b86c55c1270ff535cefbfe39"
+  },
+  {
     "function": "consume_api_rate_limit",
     "arguments": "p_bucket text, p_subject text, p_window_seconds integer, p_max_requests integer",
     "sha256": "17822fb2067ca94c4715e6e13fa5c7dd0f3bb73f6f51ffcd8bad435ab5df7774"

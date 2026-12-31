@@ -458,20 +458,25 @@ it("pending check-in cannot be cancelled", async () => {
         ? { data: null }
         : empty,
   );
-  const sent = deferred<{ ok: boolean; data: { orderId: string } }>();
-  mock.checkin.mockReturnValue(sent.promise);
+  const sent = deferred<number>();
+  mock.queue.mockImplementationOnce(async (job) => {
+    mock.pending.mockResolvedValue([job]);
+    return "persistent";
+  });
+  mock.sync.mockReturnValue(sent.promise);
   render(<Schedule />);
   await click("Check in");
   for (const [key, value] of Object.entries({ make: "Honda", model: "Civic", year: "2020" }))
     input(document.getElementById("qa-" + key)!, value);
   await click("Check in");
-  expect(mock.checkin).toHaveBeenCalled();
+  await waitFor(() => expect(mock.queue).toHaveBeenCalledOnce());
+  expect(mock.sync).toHaveBeenCalled();
   expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
   await waitFor(() => expect(screen.getByRole("dialog")).toBeVisible());
   await act(async () => {
-    sent.resolve({ ok: true, data: { orderId: "ro" } });
+    sent.resolve(0);
   });
-  expect(mock.navigate).toHaveBeenCalledWith({ to: "/ro/$orderId", params: { orderId: "ro" } });
+  expect(mock.navigate).not.toHaveBeenCalled();
 });
 it("a delayed approval response for the previous version cannot mark the new version submitted", async () => {
   const sent = deferred<{ ok: boolean }>();
@@ -559,6 +564,75 @@ it("17 gives the native photo input a tab stop", () => {
   expect(photo).toHaveClass("sr-only");
   photo.focus();
   expect(photo).toHaveFocus();
+});
+it("queues an offline vehicle check-in as provisional until the server accepts it", async () => {
+  const connection = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  mock.query.mockImplementation(({ queryKey: k }) =>
+    k[0] === "customer-vehicles"
+      ? { data: [{ id: "v", year: 2020, make: "Toyota", model: "Camry" }] }
+      : k[0] === "customer-auto-match" ||
+          k[0] === "customer-search" ||
+          k[1] === "active-vehicle-order"
+        ? { data: null }
+        : empty,
+  );
+  mock.queue.mockImplementationOnce(async (job) => {
+    mock.pending.mockResolvedValue([job]);
+    return "persistent";
+  });
+  try {
+    render(
+      <QuickAddDialog
+        open
+        initialData={{ customerId: "c", vehicleId: "v", firstName: "Sam", lastName: "Lee" }}
+        onClose={vi.fn()}
+      />,
+    );
+    await click("Check in");
+    await waitFor(() => expect(mock.queue).toHaveBeenCalledOnce());
+    expect(mock.queue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: "checkin",
+        requestId: expect.any(String),
+        args: expect.objectContaining({ customer: { id: "c" }, vehicle: { id: "v" } }),
+      }),
+    );
+    expect(mock.sync).not.toHaveBeenCalled();
+    expect(mock.navigate).not.toHaveBeenCalled();
+  } finally {
+    connection.mockRestore();
+  }
+});
+it("checks in online when browser storage is unavailable", async () => {
+  const connection = vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
+  mock.query.mockImplementation(({ queryKey: k }) =>
+    k[0] === "customer-vehicles"
+      ? { data: [{ id: "v", year: 2020, make: "Toyota", model: "Camry" }] }
+      : k[0] === "customer-auto-match" ||
+          k[0] === "customer-search" ||
+          k[1] === "active-vehicle-order"
+        ? { data: null }
+        : empty,
+  );
+  mock.queue.mockRejectedValueOnce(new Error("IndexedDB unavailable"));
+  mock.rpc.mockResolvedValueOnce({ data: "order-1", error: null });
+  try {
+    render(
+      <QuickAddDialog
+        open
+        initialData={{ customerId: "c", vehicleId: "v", firstName: "Sam", lastName: "Lee" }}
+        onClose={vi.fn()}
+      />,
+    );
+    await click("Check in");
+    await waitFor(() => expect(mock.navigate).toHaveBeenCalled());
+    expect(mock.rpc).toHaveBeenCalledWith(
+      "checkin_order_idempotent",
+      expect.objectContaining({ p_request_id: expect.any(String) }),
+    );
+  } finally {
+    connection.mockRestore();
+  }
 });
 it("18 and 19 hydrate linked appointments and recover from vehicle lookup failure", async () => {
   const retry = vi.fn();

@@ -365,6 +365,25 @@ function Schedule() {
         args,
       });
     } catch {
+      if (navigator.onLine) {
+        try {
+          const { error } = await supabase.rpc("book_appointment", {
+            p_request_id: bookingRequestId,
+            p_data: args,
+            p_order: orderId || undefined,
+          });
+          if (error) throw error;
+          toast.success("Appointment booked");
+          void queryClient.invalidateQueries({ queryKey: ["operations", "appointments"] });
+          resetBooking();
+          setBookingBusy(false);
+          return;
+        } catch (error) {
+          toast.error((error as Error).message);
+          setBookingBusy(false);
+          return;
+        }
+      }
       toast.error("Could not save this booking on the device. The appointment was not queued.");
       setBookingBusy(false);
       return;
