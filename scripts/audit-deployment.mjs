@@ -33,13 +33,19 @@ try {
     has_function_privilege('authenticated',p.oid,'EXECUTE') AS authenticated_execute,
     has_function_privilege('service_role',p.oid,'EXECUTE') AS service_execute
     FROM pg_proc p WHERE p.pronamespace='public'::regnamespace AND p.proname IN ('portal_get','portal_authorize','portal_authorize_public','authorize_estimate','portal_resolve','portal_order','portal_documents','consume_api_rate_limit','portal_conversation','request_replacement_link','portal_collection','portal_billing') ORDER BY p.proname`;
+    const workflowGrants =
+      await tx`SELECT p.proname AS function,pg_get_function_identity_arguments(p.oid) AS arguments,
+    has_function_privilege('anon',p.oid,'EXECUTE') AS anon_execute,
+    has_function_privilege('authenticated',p.oid,'EXECUTE') AS authenticated_execute,
+    has_function_privilege('service_role',p.oid,'EXECUTE') AS service_execute
+    FROM pg_proc p WHERE p.pronamespace='public'::regnamespace AND p.proname IN ('transition_order_idempotent','operations_action_idempotent') ORDER BY p.proname`;
     const tables =
       await tx`SELECT c.relname AS table,c.relrowsecurity AS rls FROM pg_class c WHERE c.relnamespace='public'::regnamespace AND c.relname IN ('service_links','service_updates','service_documents','dvi_items','dvi_media','repair_orders','dvi_inspections','work_tasks','labor_entries','part_requests','followups','appointments','service_conversations','invoices','payment_records','branch_access','stock_movements') ORDER BY c.relname`;
     const buckets =
       await tx`SELECT id,public,file_size_limit,allowed_mime_types FROM storage.buckets WHERE id IN ('dvi-media','service-documents') ORDER BY id`;
     const sourceHashes =
       await tx`SELECT p.proname AS function,pg_get_function_identity_arguments(p.oid) AS arguments,p.prosrc AS source
-    FROM pg_proc p WHERE p.pronamespace='public'::regnamespace AND p.proname IN ('portal_get','portal_authorize','dvi_start','guard_archived_inspection','dvi_send','save_dvi_item','guard_inspection_evidence','guard_inspection_object','operations_action','manage_branch','customer_services','portal_collection','portal_billing','portal_conversation','request_replacement_link','guard_work_completion','sync_approved_work','schedule_estimate_followup','invalidate_inspection_review','guard_issued_invoice_totals','guard_schedule_settings','record_parts_stock','schedule_service_feedback','create_dvi_finding','work_queue_page','repair_context','stock_balances','admin_change') ORDER BY p.proname`;
+    FROM pg_proc p WHERE p.pronamespace='public'::regnamespace AND p.proname IN ('portal_get','portal_authorize','dvi_start','guard_archived_inspection','dvi_send','save_dvi_item','guard_inspection_evidence','guard_inspection_object','operations_action','operations_action_idempotent','transition_order','transition_order_idempotent','manage_branch','customer_services','portal_collection','portal_billing','portal_conversation','request_replacement_link','guard_work_completion','sync_approved_work','schedule_estimate_followup','invalidate_inspection_review','guard_issued_invoice_totals','guard_schedule_settings','record_parts_stock','schedule_service_feedback','create_dvi_finding','work_queue_page','repair_context','stock_balances','admin_change') ORDER BY p.proname`;
     return {
       checkedAt: new Date().toISOString(),
       mode: "read-only",
@@ -56,6 +62,7 @@ try {
         .filter((a) => !expected.some((e) => e.hash === a.hash))
         .map((a) => a.hash),
       grants,
+      workflowGrants,
       tables,
       buckets,
       functionHashes: sourceHashes.map(({ source, ...entry }) => ({
@@ -77,7 +84,11 @@ try {
     report.tables.some((t) => !t.rls) ||
     report.buckets.length !== 2 ||
     report.buckets.some((b) => b.public) ||
-    report.functionHashes.length !== 28 ||
+    report.workflowGrants.length !== 2 ||
+    report.workflowGrants.some(
+      (g) => g.anon_execute || !g.authenticated_execute || g.service_execute,
+    ) ||
+    report.functionHashes.length !== 30 ||
     report.functionHashes.some(
       (fn) =>
         !expectedFunctions.some(
