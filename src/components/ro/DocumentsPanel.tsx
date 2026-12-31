@@ -1,3 +1,4 @@
+import { scope } from "@/lib/workspace";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -88,11 +89,16 @@ export function DocumentsPanel({ order }: { order: BoardOrder }) {
               className="mt-2 block w-full text-sm"
               onChange={(e) => {
                 const selected = e.target.files?.[0];
+                setFile(null);
+                setId("");
+                setTitle("");
+                setError(null);
                 if (!selected) return;
                 if (
                   !DOCUMENT_TYPES.includes(selected.type as (typeof DOCUMENT_TYPES)[number]) ||
                   selected.size > MAX_DOCUMENT_BYTES
                 ) {
+                  e.currentTarget.value = "";
                   setError("Choose a PDF, JPEG, PNG or WebP up to 10 MB.");
                   return;
                 }
@@ -126,7 +132,7 @@ export function DocumentsPanel({ order }: { order: BoardOrder }) {
             </select>
           </label>
           <Button disabled={busy || !file || !title.trim()} onClick={upload}>
-            {busy ? "Uploading and sharing…" : error ? "Retry upload" : "Share document"}
+            {busy ? "Uploading and sharing…" : error && file ? "Retry upload" : "Share document"}
           </Button>
           {error && (
             <p role="alert" className="text-sm text-destructive">
@@ -165,7 +171,7 @@ export function DocumentsPanel({ order }: { order: BoardOrder }) {
               onClick={async () => {
                 const { data, error } = await supabase.storage
                   .from("service-documents")
-                  .createSignedUrl(document.storage_key, 900);
+                  .createSignedUrl(document.storage_key, scope?.visit ? 30 : 900);
                 if (error || !data?.signedUrl) toast.error("Could not open the document");
                 else window.location.assign(data.signedUrl);
               }}

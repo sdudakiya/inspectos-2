@@ -1,20 +1,37 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth-context";
-import { operationsQuery, cents, isMoneyAmount, type Row } from "@/lib/operations";
+import { useRuntime } from "@/lib/admin";
+import { localInput, operationsQuery, cents, isMoneyAmount, type Row } from "@/lib/operations";
 import { vendorsQuery, type BoardOrder } from "@/lib/shop-data";
+import { Button } from "@/components/ui/button";
 import { ActionButton, Field, Panel, inputClass } from "./ActionForm";
-export function PartsPanel({ order }: { order: BoardOrder }) {
+export function PartsPanel({
+  order,
+  onResumeRepairs,
+}: {
+  order: BoardOrder;
+  onResumeRepairs?: () => void;
+}) {
   const { me, can } = useAuth();
+  const enabled = useRuntime().data?.features?.parts !== false;
   const parts = useQuery(operationsQuery("part_requests", me?.shop?.id, order.id!));
   const vendors = useQuery(vendorsQuery);
   const [title, setTitle] = useState("");
   const [sku, setSku] = useState("");
   const [quantity, setQuantity] = useState("1");
+  const partsReceived =
+    !parts.isError &&
+    parts.data?.some((part) => part.state === "received") &&
+    parts.data.every((part) => part.state === "received" || part.state === "cancelled");
   return (
     <Panel
       title="Parts requests"
-      description="Request, order, receive and return parts against this repair order."
+      description={
+        order.is_archived
+          ? "Parts history for this archived order is read-only."
+          : "Request, order, receive and return parts against this repair order."
+      }
     >
       {parts.isError && (
         <p role="alert">
@@ -24,7 +41,7 @@ export function PartsPanel({ order }: { order: BoardOrder }) {
           </button>
         </p>
       )}
-      {!parts.isPending && !parts.data?.length && (
+      {!parts.isError && !parts.isPending && !parts.data?.length && (
         <p className="text-sm text-muted-foreground">No parts requested.</p>
       )}
       {parts.data?.map((part) => (
@@ -32,11 +49,21 @@ export function PartsPanel({ order }: { order: BoardOrder }) {
           key={part.id}
           part={part}
           vendors={vendors.data ?? []}
-          editable={can("parts.manage")}
+          editable={!order.is_archived && can("parts.manage")}
         />
       ))}
-      {can("ro.transition") && (
+      {onResumeRepairs && partsReceived && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border p-3">
+          <p className="flex-1 text-sm">
+            Parts are received. Confirm the technician and bay before resuming repairs.
+          </p>
+          <Button onClick={onResumeRepairs}>Resume repairs</Button>
+        </div>
+      )}
+      {!enabled && <p>New parts requests are disabled for this workshop.</p>}
+      {enabled && !order.is_archived && can("ro.transition") && (
         <div className="grid gap-3 border-t pt-4 sm:grid-cols-3">
+          <h3 className="col-span-full font-semibold">New request</h3>
           <Field label="Part description">
             <input
               className={inputClass}
@@ -64,6 +91,7 @@ export function PartsPanel({ order }: { order: BoardOrder }) {
             />
           </Field>
           <ActionButton
+            primary
             action="part_create"
             orderId={order.id}
             data={{ title, sku, quantity: Number(quantity) }}
@@ -90,7 +118,8 @@ function Part({
   editable: boolean;
 }) {
   const [vendorId, setVendor] = useState(part.vendor_id ?? "");
-  const [eta, setEta] = useState("");
+  const [editedEta, setEta] = useState<string>();
+  const eta = editedEta ?? (part.eta ? localInput(new Date(part.eta)) : "");
   const [cost, setCost] = useState(
     part.unit_cost_cents == null ? "" : String(part.unit_cost_cents / 100),
   );
@@ -168,7 +197,9 @@ function Part({
                   id: part.id,
                   state,
                   vendorId,
-                  eta: eta ? new Date(eta).toISOString() : null,
+                  ...(editedEta === undefined
+                    ? {}
+                    : { eta: eta ? new Date(eta).toISOString() : null }),
                   unitCostCents: validCost && cost ? cents(cost) : null,
                   note,
                 }}

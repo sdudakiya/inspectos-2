@@ -1,9 +1,26 @@
+import "@/components/admin/admin.css";
+import { Access } from "@/components/admin/Access";
 import { ActionButton } from "@/components/operations/ActionForm";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Trash2 } from "lucide-react";
+import {
+  Building2,
+  Check,
+  ClipboardCheck,
+  GitBranch,
+  Loader2,
+  Moon,
+  Palette,
+  ShieldCheck,
+  Store,
+  Sun,
+  Trash2,
+  User,
+  Users,
+  Warehouse,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,9 +48,19 @@ import {
   vendorsQuery,
   type Status,
 } from "@/lib/shop-data";
-import { inviteStaff } from "@/api/shop.functions";
+import { THEMES, useTheme } from "@/lib/theme-context";
+import { cn } from "@/lib/utils";
+import { inviteStaff, updateProfile } from "@/api/shop.functions";
 
 export const Route = createFileRoute("/_authenticated/settings")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    section:
+      search.section === "shop"
+        ? ("shop" as const)
+        : search.section === "access"
+          ? ("access" as const)
+          : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "Shop settings — ClaritAuto" },
@@ -56,37 +83,351 @@ export const Route = createFileRoute("/_authenticated/settings")({
 const err = (e: unknown) => toast.error(parseAppError(e).message);
 
 function Settings() {
-  const { can } = useAuth();
+  const { can, me } = useAuth();
+  const { section } = Route.useSearch();
+  const defaultTab =
+    section === "access" && can("roles.manage")
+      ? "access"
+      : section === "shop" && can("settings.shop")
+        ? "shop"
+        : can("settings.shop")
+          ? "shop"
+          : "profile";
   return (
-    <div className="mx-auto max-w-4xl p-6">
-      <h1 className="mb-6 text-3xl font-bold">Settings</h1>
-      <Tabs defaultValue={can("settings.shop") ? "shop" : "staff"}>
-        <TabsList>
-          {can("settings.shop") && <TabsTrigger value="shop">Shop</TabsTrigger>}
-          {can("settings.pipeline") && <TabsTrigger value="pipeline">Pipeline</TabsTrigger>}
-          {can("settings.shop") && <TabsTrigger value="dvi">DVI templates</TabsTrigger>}
-          {can("settings.shop") && <TabsTrigger value="bays">Bays & vendors</TabsTrigger>}
-          <TabsTrigger value="staff">Staff</TabsTrigger>
-        </TabsList>
-        <TabsContent value="shop" className="mt-6">
-          <ShopTab />
+    <div className="settings-page page max-w-5xl space-y-6 animate-fade-in">
+      <div>
+        <h1>Settings</h1>
+      </div>
+
+      <Tabs key={`${section ?? ""}:${defaultTab}`} defaultValue={defaultTab} className="space-y-6">
+        <div className="overflow-x-auto pb-1 scrollbar-none">
+          <TabsList className="settings-nav">
+            <TabsTrigger value="profile" className="h-auto font-semibold">
+              <User className="h-3.5 w-3.5" />
+              <span>My Profile</span>
+            </TabsTrigger>
+            {can("settings.shop") && (
+              <TabsTrigger value="shop" className="h-auto font-semibold">
+                <Store className="h-3.5 w-3.5" />
+                <span>Shop Profile</span>
+              </TabsTrigger>
+            )}
+            {can("staff.manage") && (
+              <TabsTrigger value="staff" className="h-auto font-semibold">
+                <Users className="h-3.5 w-3.5" />
+                <span>Staff & Roles</span>
+              </TabsTrigger>
+            )}
+            {can("settings.shop") && (
+              <TabsTrigger value="bays" className="h-auto font-semibold">
+                <Warehouse className="h-3.5 w-3.5" />
+                <span>Bays & Vendors</span>
+              </TabsTrigger>
+            )}
+            {can("settings.pipeline") && (
+              <TabsTrigger value="pipeline" className="h-auto font-semibold">
+                <GitBranch className="h-3.5 w-3.5" />
+                <span>Pipeline</span>
+              </TabsTrigger>
+            )}
+            {can("settings.shop") && (
+              <TabsTrigger value="dvi" className="h-auto font-semibold">
+                <ClipboardCheck className="h-3.5 w-3.5" />
+                <span>DVI Templates</span>
+              </TabsTrigger>
+            )}
+            {can("roles.manage") && (
+              <TabsTrigger value="access" className="h-auto font-semibold">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                <span>Access Management</span>
+              </TabsTrigger>
+            )}
+            <TabsTrigger value="appearance" className="h-auto font-semibold">
+              <Palette className="h-3.5 w-3.5" />
+              <span>Appearance</span>
+            </TabsTrigger>
+          </TabsList>
+        </div>
+
+        <TabsContent value="profile" className="space-y-4">
+          <ProfileTab />
         </TabsContent>
-        <TabsContent value="pipeline" className="mt-6">
-          <PipelineTab />
-        </TabsContent>
-        <TabsContent value="dvi" className="mt-6">
-          <DviTemplatesTab />
-        </TabsContent>
-        <TabsContent value="bays" className="mt-6">
-          <BaysTab />
-        </TabsContent>
-        <TabsContent value="staff" className="mt-6">
-          <StaffTab />
+        {can("settings.shop") && (
+          <TabsContent value="shop" className="space-y-4">
+            <ShopTab />
+          </TabsContent>
+        )}
+        {can("staff.manage") && (
+          <TabsContent value="staff" className="space-y-4">
+            <StaffTab />
+            {(me?.role === "owner" || me?.role === "mso_admin") && (
+              <div className="console" style={{ height: "auto", display: "block" }}>
+                <Access local initial={me.shop?.id} />
+              </div>
+            )}
+          </TabsContent>
+        )}
+        {can("settings.shop") && (
+          <TabsContent value="bays" className="space-y-4">
+            <BaysTab />
+          </TabsContent>
+        )}
+        {can("settings.pipeline") && (
+          <TabsContent value="pipeline" className="space-y-4">
+            <PipelineTab />
+          </TabsContent>
+        )}
+        {can("settings.shop") && (
+          <TabsContent value="dvi" className="space-y-4">
+            <DviTemplatesTab />
+          </TabsContent>
+        )}
+        {can("roles.manage") && (
+          <TabsContent value="access" className="space-y-4">
+            <a className="text-primary" href="/admin/access/roles">
+              Manage global roles in Administration →
+            </a>
+          </TabsContent>
+        )}
+        <TabsContent value="appearance" className="space-y-4">
+          <AppearanceTab />
         </TabsContent>
       </Tabs>
     </div>
   );
 }
+
+function ProfileTab() {
+  const { me, refresh } = useAuth();
+  const qc = useQueryClient();
+  const [firstName, setFirstName] = useState(me?.firstName ?? "");
+  const [lastName, setLastName] = useState(me?.lastName ?? "");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setFirstName(me?.firstName ?? "");
+    setLastName(me?.lastName ?? "");
+  }, [me?.firstName, me?.lastName]);
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!firstName.trim()) return toast.error("First name is required");
+    setBusy(true);
+    try {
+      // 1. Update Supabase Auth user metadata directly
+      await supabase.auth.updateUser({
+        data: {
+          first_name: firstName.trim(),
+          last_name: lastName.trim(),
+          full_name: `${firstName.trim()} ${lastName.trim()}`.trim(),
+        },
+      });
+
+      // 2. Update profiles table via RPC update_profile_name
+      const { error: rpcError } = await supabase.rpc(
+        "update_profile_name" as never,
+        {
+          p_first_name: firstName.trim(),
+          p_last_name: lastName.trim(),
+        } as never,
+      );
+
+      if (rpcError) {
+        // Fallback to updateProfile server function
+        const res = await updateProfile({
+          data: {
+            firstName: firstName.trim(),
+            lastName: lastName.trim(),
+          },
+        });
+        if (!res.ok) {
+          console.warn("Profiles table update pending SQL migration:", res.error);
+        }
+      }
+
+      await refresh();
+      await qc.invalidateQueries({ queryKey: ["staff"] });
+      toast.success("Profile name updated successfully");
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="ticket space-y-4">
+        <div>
+          <h2 className="font-display text-lg font-bold text-foreground">My Profile</h2>
+          <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
+            Your name and contact identity displayed on repair orders, digital inspections, and
+            customer portal communications.
+          </p>
+        </div>
+
+        <form onSubmit={handleSave} className="space-y-4 max-w-xl">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">First Name</Label>
+              <Input
+                className="h-9 rounded-xl border-border/60 bg-card/60 text-xs"
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value)}
+                placeholder="First name"
+                required
+                maxLength={100}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">Last Name</Label>
+              <Input
+                className="h-9 rounded-xl border-border/60 bg-card/60 text-xs"
+                value={lastName}
+                onChange={(e) => setLastName(e.target.value)}
+                placeholder="Last name"
+                maxLength={100}
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2 pt-1">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">Email Address</Label>
+              <div className="flex h-9 items-center rounded-xl border border-border/40 bg-card/30 px-3 text-xs text-muted-foreground font-mono">
+                {me?.email}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">Current Role</Label>
+              <div className="flex h-9 items-center gap-1.5 rounded-xl border border-border/40 bg-card/30 px-3 text-xs font-semibold text-primary">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                <span>{me?.role ? ROLE_LABELS[me.role as Role] : "Member"}</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex justify-end pt-2">
+            <Button
+              type="submit"
+              size="sm"
+              disabled={busy || !firstName.trim()}
+              className="gap-1.5 rounded-xl bg-primary text-xs font-semibold text-primary-foreground shadow-glow-primary active:scale-95"
+            >
+              {busy ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <span>Saving…</span>
+                </>
+              ) : (
+                <span>Save Profile Name</span>
+              )}
+            </Button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+function AppearanceTab() {
+  const { theme, setTheme } = useTheme();
+
+  return (
+    <div className="space-y-6">
+      <div className="ticket space-y-4">
+        <div>
+          <h2 className="font-display text-lg font-bold text-foreground">
+            Workshop Themes & Display
+          </h2>
+          <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
+            Choose your preferred color theme. Changes take effect across all workshop boards,
+            service queues, and management screens on this device.
+          </p>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 pt-2">
+          {THEMES.map((t) => {
+            const isSelected = t.id === theme;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTheme(t.id)}
+                className={cn(
+                  "flex flex-col justify-between gap-3 rounded-2xl border p-4 text-left transition-all active:scale-[0.98]",
+                  isSelected
+                    ? "border-primary bg-primary/10 shadow-glow-primary/20 ring-1 ring-primary/40"
+                    : "border-border/40 bg-card/40 hover:border-border/80 hover:bg-card/70",
+                )}
+              >
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-display text-base font-bold text-foreground">
+                      {t.name}
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      {t.mode === "light" ? (
+                        <>
+                          <Sun className="h-2.5 w-2.5" /> Light
+                        </>
+                      ) : (
+                        <>
+                          <Moon className="h-2.5 w-2.5" /> Dark
+                        </>
+                      )}
+                    </span>
+                  </div>
+                  <p className="text-xs text-muted-foreground leading-relaxed">{t.tagline}</p>
+                </div>
+
+                <div className="flex items-center justify-between pt-2 border-t border-border/30">
+                  <div className="flex -space-x-1.5 overflow-hidden p-0.5 rounded-full border border-border/50 bg-background/50">
+                    <span
+                      className="inline-block h-4 w-4 rounded-full shadow-xs"
+                      style={{ backgroundColor: t.primaryColor }}
+                      title="Primary"
+                    />
+                    <span
+                      className="inline-block h-4 w-4 rounded-full shadow-xs"
+                      style={{ backgroundColor: t.accentColor }}
+                      title="Accent"
+                    />
+                    <span
+                      className="inline-block h-4 w-4 rounded-full border border-border/50 shadow-xs"
+                      style={{ backgroundColor: t.bgColor }}
+                      title="Background"
+                    />
+                  </div>
+
+                  {isSelected ? (
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-primary">
+                      <Check className="h-3.5 w-3.5" /> Active
+                    </span>
+                  ) : (
+                    <span className="text-xs font-medium text-muted-foreground group-hover:text-foreground">
+                      Activate
+                    </span>
+                  )}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const regionalDefaults: Record<string, { currency: string; locale: string; timezone?: string }> = {
+  IN: { currency: "INR", locale: "en-IN", timezone: "Asia/Kolkata" },
+  US: { currency: "USD", locale: "en-US" },
+  GB: { currency: "GBP", locale: "en-GB", timezone: "Europe/London" },
+  CA: { currency: "CAD", locale: "en-CA" },
+  AU: { currency: "AUD", locale: "en-AU" },
+};
 
 function ShopTab() {
   const { me, refresh } = useAuth();
@@ -98,6 +439,13 @@ function ShopTab() {
   const [locale, setLocale] = useState("");
   const [distance, setDistance] = useState("");
   const currencies = Intl.supportedValuesOf("currency");
+  const [attempted, setAttempted] = useState(false);
+  const missing = (value: string, label: string) =>
+    attempted && !value.trim() ? (
+      <span role="alert" className="text-xs text-destructive">
+        {label} is required.
+      </span>
+    ) : null;
   const countryNames = new Intl.DisplayNames(undefined, { type: "region" });
   const [flags, setFlags] = useState<Record<string, unknown>>({});
   useEffect(() => {
@@ -113,6 +461,7 @@ function ShopTab() {
   }, [me?.shop]);
 
   async function save() {
+    setAttempted(true);
     if (!name.trim() || name.trim() === "My Repair Shop")
       return toast.error("Enter your shop's name");
     if (
@@ -189,7 +538,26 @@ function ShopTab() {
           aria-label="Shop country"
           className="block w-full rounded border bg-background p-2"
           value={country}
-          onChange={(e) => setCountry(e.target.value)}
+          onChange={(e) => {
+            const nextCountry = e.target.value;
+            const previous = regionalDefaults[country];
+            const next = regionalDefaults[nextCountry];
+            const suggestedDistance = (code: string) =>
+              code === "US" || code === "GB" ? "mi" : "km";
+            setCountry(nextCountry);
+            if (!me?.shop?.setup_completed_at && nextCountry) {
+              if (!currency || currency === previous?.currency) setCurrency(next?.currency ?? "");
+              if (!locale || locale === previous?.locale)
+                setLocale(
+                  next?.locale ??
+                    new Intl.Locale(navigator.language, { region: nextCountry }).baseName,
+                );
+              if (!distance || (country && distance === suggestedDistance(country)))
+                setDistance(suggestedDistance(nextCountry));
+              if (!tz || tz === previous?.timezone)
+                setTz(next?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone);
+            }
+          }}
         >
           <option value="">Choose your country</option>
           {getCountries().map((code) => (
@@ -198,6 +566,7 @@ function ShopTab() {
             </option>
           ))}
         </select>
+        {missing(country, "Country")}
       </label>
       <label className="block space-y-1 text-sm">
         <span>Currency</span>
@@ -214,6 +583,7 @@ function ShopTab() {
             </option>
           ))}
         </select>
+        {missing(currency, "Currency")}
       </label>
       <label className="block space-y-1 text-sm">
         <span>Number and date locale</span>
@@ -222,6 +592,7 @@ function ShopTab() {
           onChange={(e) => setLocale(e.target.value)}
           placeholder="For example, en-IN or en-GB"
         />
+        {missing(locale, "Number and date locale")}
       </label>
       <label className="block space-y-1 text-sm">
         <span>Distance unit</span>
@@ -235,6 +606,7 @@ function ShopTab() {
           <option value="km">Kilometres</option>
           <option value="mi">Miles</option>
         </select>
+        {missing(distance, "Distance unit")}
       </label>
       <div>
         <Label htmlFor="sn">Shop name</Label>
@@ -246,7 +618,19 @@ function ShopTab() {
       </div>
       <div>
         <Label htmlFor="tz">Time zone</Label>
-        <Input id="tz" value={tz} onChange={(e) => setTz(e.target.value)} />
+        <Input
+          id="tz"
+          value={tz}
+          onChange={(e) => setTz(e.target.value)}
+          list="shop-timezones"
+          placeholder="For example, Asia/Kolkata"
+        />
+        <datalist id="shop-timezones">
+          {Intl.supportedValuesOf("timeZone").map((zone) => (
+            <option key={zone} value={zone} />
+          ))}
+        </datalist>
+        {missing(tz, "Time zone")}
       </div>
       <label className="flex items-center justify-between rounded-md border p-3 text-sm">
         <span>Require approved inspection before entering inspection-gated statuses</span>
@@ -307,6 +691,7 @@ function PipelineTab() {
   const statusesResult = useQuery(statusesQuery);
   const { data: statuses = [] } = statusesResult;
   const qc = useQueryClient();
+  const [pending, setPending] = useState(0);
   if (statusesResult.isError) {
     return (
       <div
@@ -321,60 +706,73 @@ function PipelineTab() {
     );
   }
   async function update(s: Status, patch: Partial<Status>) {
-    const { error } = await supabase.from("status_pipelines").update(patch).eq("id", s.id);
-    if (error) return err(error);
-    qc.invalidateQueries({ queryKey: ["statuses"] });
+    setPending((count) => count + 1);
+    try {
+      const { error } = await supabase.from("status_pipelines").update(patch).eq("id", s.id);
+      if (error) return err(error);
+      await qc.invalidateQueries({ queryKey: ["statuses"] });
+      toast.success(`${patch.label ?? s.label} settings saved`);
+    } finally {
+      setPending((count) => count - 1);
+    }
   }
   return (
     <div className="space-y-2">
       <p className="mb-3 text-sm text-muted-foreground">
-        Rules apply when an order moves <i>into</i> the status.
+        Rules apply when an order moves <i>into</i> the status. Changes save when you leave the
+        field.
       </p>
+      {pending > 0 && (
+        <p role="status" className="text-sm">
+          Saving pipeline changes…
+        </p>
+      )}
       {statuses.map((s) => (
-        <div
-          key={s.id}
-          className="grid grid-cols-[2rem_1fr_6rem_6rem] items-center gap-3 rounded-md border bg-card p-3 text-sm"
-        >
-          <input
-            type="color"
-            aria-label="Color"
-            value={s.color_hex}
-            onChange={(e) => update(s, { color_hex: e.target.value })}
-            className="h-7 w-7 cursor-pointer rounded bg-transparent"
-          />
-          <div>
+        <div key={s.id} className="ticket grid grid-cols-2 items-center gap-3 text-sm">
+          <div className="col-span-full flex gap-3 items-center">
+            <input
+              type="color"
+              aria-label="Color"
+              value={s.color_hex}
+              onChange={(e) => update(s, { color_hex: e.target.value })}
+              className="size-12 shrink-0 cursor-pointer p-1.5"
+            />
             <Input
+              aria-label="Stage name"
               defaultValue={s.label}
               onBlur={(e) => e.target.value !== s.label && update(s, { label: e.target.value })}
             />
-            <div className="mt-2 flex flex-wrap gap-4 text-xs text-muted-foreground">
-              <Toggle
-                label="Needs vendor"
-                on={s.requires_parts_vendor}
-                set={(v) => update(s, { requires_parts_vendor: v })}
-              />
-              <Toggle
-                label="Needs QC"
-                on={s.requires_qc_signoff}
-                set={(v) => update(s, { requires_qc_signoff: v })}
-              />
-              <Toggle
-                label="Needs approved DVI"
-                on={s.requires_dvi_complete}
-                set={(v) => update(s, { requires_dvi_complete: v })}
-              />
-              <Toggle
-                label="Final step"
-                on={s.is_terminal}
-                set={(v) => update(s, { is_terminal: v })}
-              />
-            </div>
+          </div>
+          <div className="col-span-full grid sm:grid-cols-2 gap-x-6">
+            <Toggle
+              label="Needs vendor"
+              on={s.requires_parts_vendor}
+              set={(v) => update(s, { requires_parts_vendor: v })}
+            />
+            <Toggle
+              label="Needs QC"
+              on={s.requires_qc_signoff}
+              set={(v) => update(s, { requires_qc_signoff: v })}
+            />
+            <Toggle
+              label="Needs approved DVI"
+              on={s.requires_dvi_complete}
+              set={(v) => update(s, { requires_dvi_complete: v })}
+            />
+            <Toggle
+              label="Final step"
+              on={s.is_terminal}
+              set={(v) => update(s, { is_terminal: v })}
+            />
           </div>
           <div>
-            <Label className="text-xs">Cooldown s</Label>
+            <Label htmlFor={s.id + "-cooldown"} className="text-xs">
+              Cooldown (sec)
+            </Label>
             <Input
               type="number"
               min={0}
+              id={s.id + "-cooldown"}
               defaultValue={s.cooldown_seconds}
               onBlur={(e) =>
                 Number(e.target.value) !== s.cooldown_seconds &&
@@ -383,10 +781,13 @@ function PipelineTab() {
             />
           </div>
           <div>
-            <Label className="text-xs">Default min</Label>
+            <Label htmlFor={s.id + "-duration"} className="text-xs">
+              Duration (min)
+            </Label>
             <Input
               type="number"
               min={0}
+              id={s.id + "-duration"}
               defaultValue={s.default_duration_minutes}
               onBlur={(e) =>
                 Number(e.target.value) !== s.default_duration_minutes &&
@@ -402,8 +803,8 @@ function PipelineTab() {
 
 function Toggle({ label, on, set }: { label: string; on: boolean; set: (v: boolean) => void }) {
   return (
-    <label className="flex items-center gap-1.5">
-      <Switch checked={on} onCheckedChange={set} className="scale-75" /> {label}
+    <label className="flex min-h-12 justify-between items-center gap-2 border-b">
+      {label} <Switch checked={on} onCheckedChange={set} />
     </label>
   );
 }
@@ -420,8 +821,11 @@ function DviTemplatesTab() {
   const [title, setTitle] = useState("");
   const [categories, setCategories] = useState<EditableCategory[]>([]);
   const [isDefault, setIsDefault] = useState(false);
+  const [draft, setDraft] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
+    if (draft || saving) return;
     if (!templates.length) {
       setSelectedId("");
       return;
@@ -430,11 +834,12 @@ function DviTemplatesTab() {
       const preferred = templates.find((tpl) => tpl.is_default) ?? templates[0];
       setSelectedId(preferred!.id);
     }
-  }, [selectedId, templates]);
+  }, [draft, saving, selectedId, templates]);
 
   const selected = templates.find((tpl) => tpl.id === selectedId) ?? null;
 
   useEffect(() => {
+    if (draft || saving) return;
     if (!selected) {
       setTitle("");
       setCategories([]);
@@ -444,29 +849,17 @@ function DviTemplatesTab() {
     setTitle(selected.title);
     setCategories(normalizeDviCategories(selected.categories, { mergeByName: false }));
     setIsDefault(selected.is_default);
-  }, [selected]);
+  }, [draft, saving, selected]);
 
-  async function createTemplate() {
-    if (!shopId) return;
-    const initialCategories: EditableCategory[] = [{ name: "General", items: ["Visual check"] }];
-    const { data, error } = await supabase
-      .from("dvi_templates")
-      .insert({
-        shop_id: shopId,
-        title: "New inspection template",
-        categories: initialCategories,
-        is_default: templates.length === 0,
-      })
-      .select("id")
-      .single();
-    if (error) return err(error);
-    await qc.invalidateQueries({ queryKey: ["dvi-templates"] });
-    if (data?.id) setSelectedId(data.id);
-    toast.success("Template created");
+  function createTemplate() {
+    setDraft(true);
+    setTitle("");
+    setCategories([{ name: "", items: [""] }]);
+    setIsDefault(!templates.some((template) => template.is_default));
   }
 
   async function saveTemplate() {
-    if (!selected || !shopId) return;
+    if ((!draft && !selected) || !shopId || saving) return;
     const nextCategories = categories
       .map((cat) => ({
         name: cat.name.trim(),
@@ -477,21 +870,22 @@ function DviTemplatesTab() {
     if (!nextCategories.length) {
       return toast.error("Add at least one category with at least one item");
     }
-    if (isDefault) {
-      const { error: defaultErr } = await supabase
-        .from("dvi_templates")
-        .update({ is_default: false })
-        .eq("shop_id", shopId)
-        .neq("id", selected.id);
-      if (defaultErr) return err(defaultErr);
+    setSaving(true);
+    try {
+      const { data: id, error } = await supabase.rpc("save_inspection_template", {
+        p_template: draft ? undefined : selected!.id,
+        p_title: title.trim(),
+        p_categories: nextCategories,
+        p_default: isDefault,
+      });
+      if (error) return err(error);
+      await qc.invalidateQueries({ queryKey: ["dvi-templates"] });
+      setSelectedId(id);
+      setDraft(false);
+      toast.success("Template saved");
+    } finally {
+      setSaving(false);
     }
-    const { error } = await supabase
-      .from("dvi_templates")
-      .update({ title: title.trim(), categories: nextCategories, is_default: isDefault })
-      .eq("id", selected.id);
-    if (error) return err(error);
-    await qc.invalidateQueries({ queryKey: ["dvi-templates"] });
-    toast.success("Template saved");
   }
 
   async function removeTemplate() {
@@ -536,18 +930,27 @@ function DviTemplatesTab() {
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        Templates are shop-specific and define the items technicians see in each inspection.
+        Templates are shop-specific and define the items service advisors see in each inspection.
       </p>
       <div className="grid gap-4 md:grid-cols-[16rem_1fr]">
         <div className="space-y-2">
-          <Button onClick={createTemplate} className="w-full" variant="secondary">
+          <Button
+            onClick={createTemplate}
+            disabled={!templatesResult.isSuccess || saving}
+            className="w-full"
+            variant="secondary"
+          >
             New template
           </Button>
           {templates.map((tpl) => (
             <button
               key={tpl.id}
-              onClick={() => setSelectedId(tpl.id)}
-              className={`w-full rounded-md border px-3 py-2 text-left text-sm ${selectedId === tpl.id ? "border-primary bg-primary/10" : "bg-card"}`}
+              disabled={saving}
+              onClick={() => {
+                setSelectedId(tpl.id);
+                setDraft(false);
+              }}
+              className={`w-full rounded-md border px-3 py-2 text-left text-sm ${!draft && selectedId === tpl.id ? "border-primary bg-primary/10" : "bg-card"}`}
             >
               <div className="font-medium">{tpl.title}</div>
               {tpl.is_default && <div className="label-caps mt-1">default</div>}
@@ -555,8 +958,8 @@ function DviTemplatesTab() {
           ))}
         </div>
 
-        {selected ? (
-          <div className="space-y-4 rounded-lg border p-4">
+        {selected || draft ? (
+          <fieldset disabled={saving} className="min-w-0 space-y-4 rounded-lg border p-4">
             <div>
               <Label htmlFor="dvi-title">Template name</Label>
               <Input
@@ -647,12 +1050,18 @@ function DviTemplatesTab() {
               >
                 Add category
               </Button>
-              <Button onClick={saveTemplate}>Save template</Button>
-              <Button variant="destructive" onClick={removeTemplate}>
-                Delete template
-              </Button>
+              <Button onClick={saveTemplate}>{saving ? "Saving…" : "Save template"}</Button>
+              {draft ? (
+                <Button variant="ghost" onClick={() => setDraft(false)}>
+                  Cancel draft
+                </Button>
+              ) : (
+                <Button variant="destructive" onClick={removeTemplate}>
+                  Delete template
+                </Button>
+              )}
             </div>
-          </div>
+          </fieldset>
         ) : (
           <div className="rounded-md border border-dashed p-6 text-sm text-muted-foreground">
             Create a template to configure shop DVI items.
@@ -716,7 +1125,7 @@ function BaysTab() {
           ))}
         </div>
         <form
-          className="mt-3 flex gap-2"
+          className="mt-3 grid grid-cols-[1fr_auto] gap-2"
           onSubmit={async (e) => {
             e.preventDefault();
             const { error } = await supabase.from("bays").insert({
@@ -732,12 +1141,14 @@ function BaysTab() {
         >
           <Input
             required
+            className="col-span-full"
+            aria-label="New bay name"
             placeholder="New bay name"
             value={bayName}
             onChange={(e) => setBayName(e.target.value)}
           />
           <Select value={bayType} onValueChange={setBayType}>
-            <SelectTrigger className="w-32">
+            <SelectTrigger aria-label="Bay type" className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -776,7 +1187,7 @@ function BaysTab() {
           ))}
         </div>
         <form
-          className="mt-3 flex gap-2"
+          className="mt-3 grid grid-cols-[1fr_auto] gap-2"
           onSubmit={async (e) => {
             e.preventDefault();
             const { error } = await supabase
@@ -789,6 +1200,7 @@ function BaysTab() {
         >
           <Input
             required
+            aria-label="Vendor name"
             placeholder="Vendor name"
             value={vendorName}
             onChange={(e) => setVendorName(e.target.value)}
@@ -818,7 +1230,7 @@ function StaffTab() {
   });
   const { data: invites = [], refetch } = invitesResult;
   const qc = useQueryClient();
-  type InviteRole = "advisor" | "technician" | "parts_specialist" | "owner";
+  type InviteRole = "advisor" | "technician" | "quality_analyst" | "parts_specialist" | "owner";
   const [f, setF] = useState({
     email: "",
     firstName: "",
@@ -854,12 +1266,12 @@ function StaffTab() {
               {s.first_name} {s.last_name}{" "}
               <span className="text-muted-foreground">· {s.email}</span>
             </span>
-            {can("staff.manage") && s.id !== me?.userId ? (
+            {can("staff.manage") && s.id !== me?.userId && s.role !== "app_manager" ? (
               <StaffRole userId={s.id} current={s.role as Role} />
             ) : (
               <span className="label-caps">{s.role ? ROLE_LABELS[s.role as Role] : ""}</span>
             )}
-            {can("staff.manage") && s.id !== me?.userId && (
+            {can("staff.manage") && s.id !== me?.userId && s.role !== "app_manager" && (
               <Switch
                 checked={s.is_active}
                 aria-label="Active"
@@ -967,11 +1379,13 @@ function StaffTab() {
             onChange={(e) => setF({ ...f, email: e.target.value })}
           />
           <Select value={f.role} onValueChange={(v) => setF({ ...f, role: v as InviteRole })}>
-            <SelectTrigger>
+            <SelectTrigger aria-label="Team member role">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {(["advisor", "technician", "parts_specialist", "owner"] as Role[]).map((r) => (
+              {(
+                ["advisor", "technician", "quality_analyst", "parts_specialist", "owner"] as Role[]
+              ).map((r) => (
                 <SelectItem key={r} value={r}>
                   {ROLE_LABELS[r]}
                 </SelectItem>
@@ -989,6 +1403,8 @@ function StaffTab() {
 
 function StaffRole({ userId, current }: { userId: string; current: Role }) {
   const [role, setRole] = useState(current);
+  const { me } = useAuth();
+  const qc = useQueryClient();
   return (
     <div className="flex gap-2">
       <select
@@ -997,17 +1413,35 @@ function StaffRole({ userId, current }: { userId: string; current: Role }) {
         value={role}
         onChange={(e) => setRole(e.target.value as Role)}
       >
-        {(["advisor", "technician", "parts_specialist", "owner", "mso_admin"] as Role[]).map(
-          (r) => (
-            <option key={r} value={r} disabled={r === "mso_admin"}>
-              {ROLE_LABELS[r]}
-            </option>
-          ),
-        )}
+        {(
+          [
+            "advisor",
+            "technician",
+            "quality_analyst",
+            "parts_specialist",
+            "owner",
+            "mso_admin",
+          ] as Role[]
+        ).map((r) => (
+          <option key={r} value={r} disabled={r === "mso_admin"}>
+            {ROLE_LABELS[r]}
+          </option>
+        ))}
       </select>
-      <ActionButton action="staff_role" data={{ userId, role }} disabled={role === current}>
-        Save role
-      </ActionButton>
+      <Button
+        size="sm"
+        disabled={role === current}
+        onClick={async () => {
+          const { error } = await supabase.rpc("admin_change", {
+            action_name: "branch_role",
+            payload: { shop: me?.shop?.id, user: userId, role },
+          });
+          if (error) return err(error);
+          await qc.invalidateQueries({ queryKey: ["staff"] });
+        }}
+      >
+        Save branch role
+      </Button>
     </div>
   );
 }

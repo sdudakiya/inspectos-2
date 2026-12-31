@@ -1,11 +1,12 @@
-# Persona workflows release — 18 November 2026
+# Workshop roles and handoffs
 
-This release implements the persona/journey improvements discussed in the application review. Payment handling is **manual records only**, per the owner's decision. Branch creation and switching are included. Existing published estimates and pushed Git history are preserved.
+The homepage **Try Demo** button opens a shared visit or a rehearsal for one of six personas. Each rehearsal has a separate practice order. Switching roles inside the shared visit keeps the same vehicle, prices, decisions and history. The demo simulates the steps handled by other people when rehearsing one role. It uses session storage with an in-memory fallback and makes no real payments, bookings or stock changes.
 
-## What each persona can now do
+## Workshop access
 
-- **Service advisor:** use Work → Inspection & approvals to review submitted inspections and acknowledge customer decisions; use Schedule for bookings, arrivals, cancellations, no-shows, rescheduling and collection; use Work → Questions & feedback to find unanswered conversations; use each order's Follow-ups & questions tab for customer replies and scheduled contact work. Advisors retain operational and report access; shop/pipeline configuration is reserved for owners and MSO admins.
-- **Technician:** use Work → My assigned work, then Repair work & QC to execute approved recommendations, record blockers, return completed tasks for rework, and start/stop their labor clock. Submission and advisor review are explicit inspection handoffs.
+- **Service advisors** check vehicles in, inspect them, photograph findings, prepare and review estimates, publish service links and acknowledge customer decisions. Work → Inspections & Approvals surfaces the next action. Advisors handle invoices, customer questions, follow-ups, arrivals and key handovers.
+- **Technicians** open My Assigned Work to see their vehicles. They can read inspection results, record blockers, perform approved repairs, run their labor clock and complete rework. They cannot create findings, publish inspections or sign off quality checks under the default policy.
+- **Quality analysts** use QC Pending and Failed checks. They verify the work, perform operational checks and record an outcome with a note. They can read the inspection and repair history.
 - **Parts specialist:** use Work → Parts blockers; request/order/backorder/receive/return parts in the order's Parts tab. Ordering records a PO reference. Received and returned requests with a SKU create stock movements. Work includes supplier creation and stock adjustments for opening balances, issues to repairs and count corrections.
 - **Shop owner:** manage staff roles, cancel/resend pending invitations, configure scheduling capacity and collection hours, and view Reports. Each order has itemized invoices, an append-only manual payment/refund ledger and remaining balance.
 - **MSO operator:** create a branch in Branches, switch active shop, configure/manage staff in each branch, and compare accessible branches in Reports. Branches share an organization but retain separate customer/order records and currencies. Owners become MSO operators when they create a branch. Explicit branch memberships determine access; a tenant ID supplied by a client grants no access.
@@ -13,22 +14,24 @@ This release implements the persona/journey improvements discussed in the applic
 
 ## Enforced handoffs
 
-1. Record inspection findings and photos.
-2. Submit inspection for advisor review.
+1. The advisor starts the inspection and records findings and photos.
+2. The advisor submits the inspection and checks the estimate.
 3. Record advisor review. Editing any finding or photo invalidates submission/review.
 4. Publish the immutable estimate and share its link. Publication creates an approval follow-up due in one day.
 5. Customer approves/declines recommendations. Only approved recommendations create repair tasks. Decisions close approval follow-ups; declined work creates a 30-day follow-up.
 6. Advisor acknowledges the recorded decisions.
-7. Assigned technician/manager executes the approved tasks and records labor. Starting labor requires at least one approved recommendation in the latest acknowledged version, independently of the legacy optional DVI setting. Revisions never inherit approval.
-8. Complete approved tasks and stop labor clocks before QC. Record checks and pass/fail; completed tasks can return for rework. Reopening a completed order resets QC. Running labor prevents archiving and branch switching.
+7. The assigned technician executes the approved tasks and records labor. Starting labor requires at least one approved recommendation in the latest acknowledged version, independently of the legacy optional DVI setting. Revisions never inherit approval.
+8. Finish approved work and stop all labor clocks before passing QC. A failed check blocks completion, including inline sign-off. When approved tasks exist, a technician must reopen and finish an affected task before a quality analyst can record a fresh pass. Reopening a completed order resets QC. Running labor prevents archiving and branch switching.
 9. Issue the itemized invoice and record externally collected payments/refunds. Issued invoices cannot have their totals changed through the legacy total editor. Refund all net collections before voiding/replacing an invoice.
-10. Customer books collection in shop-local opening hours; completion schedules a feedback follow-up. Staff handle contact work through the existing manual WhatsApp flow.
+10. The customer books collection during local opening hours. Only one live collection can exist per order. The advisor records arrival, verifies the order is ready and confirms key handover. Completion records the staff member and time. The portal then shows collection as complete.
 
 ## Offline inspection outbox
 
-Opened inspections can queue finding edits and original/annotated photos in IndexedDB on the device. Failed network saves/uploads also offer an explicit queue action. The outbox is scoped to the signed-in account and shop. Sync is explicit and verifies that identity/shop still match. Optimistic finding versions are preserved; conflicts remain in the outbox with the local edits available to review. Pending outbox entries block publication in that browser. Photo retries use stable keys and metadata reconciliation.
+Advisors can queue new findings, edits and evidence for an already-open inspection. The first online request and subsequent retries of a new finding share one request ID. The database checks the shop, advisor, request ID and stored values. A repeated request for the same brake finding returns the original item ID. A conflicting request keeps the pending entry for review. Existing findings retain their optimistic edit timestamp. A photo requires a synced finding ID.
 
-This is an outbox for an already-open inspection, not a service-worker/PWA installation or a guarantee that the app can cold-start without connectivity. Browser storage removal removes unsynced data. A local outbox on another device cannot block another staff member publishing; that device's later sync will reject changes to published estimates and preserve its pending entry.
+IndexedDB stores pending work in this browser, scoped by shop and user. On reconnection the open app checks the active identity and shop and retries pending jobs without prior errors. **Sync queued inspections** also retries failed jobs. A late response cannot clear a newer edit. Pending work blocks submission, review and publication on this device. Reconcile pending changes before switching accounts, clearing browser storage or publishing from another device.
+
+The production manifest supports installation over HTTPS. The service worker caches the public recovery page, manifest and icons. Opening a closed app offline shows the recovery page. Opening a new inspection, signing in and sending estimates require connectivity. There is no background upload after all tabs close.
 
 ## Operational boundaries
 
@@ -44,14 +47,15 @@ This is an outbox for an already-open inspection, not a service-worker/PWA insta
 
 ## Deployment
 
-1. Take the normal database backup and use a coordinated release window. Migration 0016 introduces required inspection review gates; older frontend versions cannot complete the new review handoff.
-2. Apply `drizzle/migrations/0016_persona_workflows.sql` through the project's established migration workflow. Do not rewrite already-applied migration files or reset production data. The Drizzle journal includes the new migration.
-3. Deploy the updated `customer-portal` Supabase function, including `_shared/customer-workflows.ts` and the updated staff invitation handler, when using the managed Cloud backend. The Node bridge now forwards `customer_workflow` actions.
-4. Deploy the updated Node application with the existing server-only credentials or managed Cloud bridge secret. No new payment-provider credentials are needed.
-5. In Supabase Auth, allow `/customer` alongside existing application redirect URLs and keep email confirmation enabled. Add the customer's own email at check-in or in the order's Follow-ups & questions → Customer account email panel for customer account history to match.
-6. Review Settings → Shop: appointment capacity and collection opening/closing hours. The default is four concurrent appointments, collection 09:00–18:00 daily. Existing custom settings are retained.
-7. Run the read-only deployment audit with `DEPLOY_DATABASE_URL` against the target database. The audit now includes the new privileged customer RPCs, workflow RLS tables, and function hashes.
-8. Smoke-test an owner, advisor, technician, parts specialist and customer: submit/review/publish/approve/acknowledge/repair/QC, parts receiving, an invoice/payment/refund, an appointment conflict, customer collection, and branch switching.
+1. Back up the database and reconcile the migration ledger. Sync pending findings and photos from all accounts before the change, including technicians who previously edited inspections. Stop active clocks. Review duplicate pickup appointments and resolve them with staff. The release preserves existing records.
+2. Apply the journal through **0033**. From 0028, commit **0029_quality_analyst_role.sql** before running 0030. PostgreSQL must commit a new enum value before the next transaction can use it. With a batch migrator, first run 0029 separately in autocommit mode, then let the migrator record its idempotent statement and apply 0030–0033. New databases also need this treatment for 0025. Apply the schema before releasing the new app.
+3. Verify global permissions and any shop or individual exceptions in Access. Owners and managers retain oversight. Existing exceptions are retained and can change the defaults. Review assignments for active orders. Add quality analysts where the shop previously depended on a technician or advisor for sign-off. Refresh any permission drafts based on the old role catalog.
+4. Deploy the updated `customer-portal` Supabase function, including `_shared/customer-workflows.ts` and the updated staff invitation handler, when using the managed Cloud backend. The Node bridge now forwards `customer_workflow` actions.
+5. Deploy the updated Node application with the existing server-only credentials or managed Cloud bridge secret. No new payment-provider credentials are needed.
+6. In Supabase Auth, allow `/customer` alongside existing application redirect URLs and keep email confirmation enabled. Add the customer's own email at check-in or in the order's Follow-ups & questions → Customer account email panel for customer account history to match.
+7. Review Settings → Shop: appointment capacity and collection opening/closing hours. The default is four concurrent appointments, collection 09:00–18:00 daily. Existing custom settings are retained.
+8. Run the read-only deployment audit with `DEPLOY_DATABASE_URL` against the target database. The audit now includes the new privileged customer RPCs, workflow RLS tables, and function hashes.
+9. Smoke-test an owner, advisor, technician, quality analyst, parts specialist and customer through the full visit, including a failed check and rework, parts receiving, an invoice/payment/refund, an appointment conflict, customer collection, and branch switching.
 
 The repository changes and disposable database checks do not apply this migration to a hosted database, send real invitations/messages, or deploy the site.
 
@@ -59,4 +63,5 @@ The repository changes and disposable database checks do not apply this migratio
 
 - `npm run test:db`: fresh disposable PostgreSQL bootstrap, all prior regression tests, new persona workflow tests, and two-connection concurrency checks for publication, approval, payments and appointment capacity. `UPDATE_DB_TYPES=1` regenerates the catalog contract and function manifest; the normal command compares them without changing the committed contract.
 - `npm run typecheck`, `npm run lint`, `npm run test`, `npm run test:edge`, `npm run build:node`.
-- Synthetic browser fixture: `tests/browser/operations.html` with `tests/browser/vite.config.ts`; use dummy Supabase settings and intercept its `/mock-api/` requests. Mobile checks at 390px cover repair/parts/billing layouts and line entry. IndexedDB checks cover persistence, account/shop separation, edit replacement, and discard. The fixtures never use production credentials.
+- Run `npm run test:browser` against the disposable database. Set `CHROME_CHANNEL=chrome` to use installed Chrome. This covers browser interaction, inspection retries, forms and admin controls.
+- Verify a production build on a phone and tablet. Open the demo, record an inspection as the advisor, approve one repair and decline another, acknowledge the scope, issue parts and complete labor as the technician. Fail QC, finish rework and pass QC. Check the invoice, pickup, receipt, role history and reset. Reload offline and retry after reconnecting.

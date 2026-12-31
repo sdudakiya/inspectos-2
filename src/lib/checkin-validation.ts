@@ -40,6 +40,47 @@ export function validateCheckin(
       e.vin = "VIN must be 17 letters/numbers (no I, O, Q)";
     if (f.odometer.trim() && !/^\d+$/.test(f.odometer.trim())) e.odometer = "Whole number only";
   }
-  if (f.eta.trim() && !/^\d+$/.test(f.eta.trim())) e.eta = "Minutes as a whole number";
+  if (f.eta.trim() && !/^\d+$/.test(f.eta.trim())) {
+    const parsed = Date.parse(f.eta.trim());
+    if (isNaN(parsed)) {
+      e.eta = "Enter a valid promised date and time";
+    }
+  }
   return e;
+}
+
+export type QuickAddInitialData = {
+  appointmentId?: string;
+  customerId?: string;
+  vehicleId?: string;
+  firstName?: string;
+  lastName?: string;
+  phone?: string;
+  concern?: string;
+  bayId?: string;
+  promisedDate?: string;
+};
+
+export function appointmentCheckIn(appointment: {
+  id: string;
+  title: string;
+  customer_id?: string | null;
+  vehicle_id?: string | null;
+  phone: string;
+  note: string | null;
+  bay_id: string | null;
+  promised_pickup_at: string | null;
+}): QuickAddInitialData {
+  const [firstName, ...lastName] = appointment.title.trim().split(/\s+/);
+  return {
+    appointmentId: appointment.id,
+    customerId: appointment.customer_id ?? undefined,
+    vehicleId: appointment.vehicle_id ?? undefined,
+    firstName,
+    lastName: lastName.join(" "),
+    phone: appointment.phone,
+    concern: appointment.note ?? `Appointment: ${appointment.title}`,
+    bayId: appointment.bay_id ?? undefined,
+    promisedDate: appointment.promised_pickup_at ?? undefined,
+  };
 }

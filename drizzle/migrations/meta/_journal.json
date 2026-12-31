@@ -120,6 +120,146 @@
       "when": 1794975175665,
       "tag": "0016_persona_workflows",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1794993000000,
+      "tag": "0017_profile_name_and_advisor",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1794994000000,
+      "tag": "0018_appointment_duration_and_promised_eta",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1794995000000,
+      "tag": "0019_customer_vehicle_deduplication",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1795018122311,
+      "tag": "0020_safe_checkin",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1795023600000,
+      "tag": "0021_ux_workflow_guards",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1795027200000,
+      "tag": "0022_audit_lifecycle",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1795030800000,
+      "tag": "0023_dvi_start_advances_status",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1795034400000,
+      "tag": "0024_archived_inspection_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1795038000000,
+      "tag": "0025_add_app_manager_role",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1795041600000,
+      "tag": "0026_role_access_management",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1795128000000,
+      "tag": "0027_administration",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1795214400000,
+      "tag": "0028_console_workflows",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1795300800000,
+      "tag": "0029_quality_analyst_role",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1795387200000,
+      "tag": "0030_workshop_responsibilities",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1795473600000,
+      "tag": "0031_collection_lifecycle",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1795560000000,
+      "tag": "0032_advisor_finding_retries",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1795646400000,
+      "tag": "0033_workshop_queues",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1795732800000,
+      "tag": "0034_qc_and_collection_guards",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1795819200000,
+      "tag": "0035_restrict_app_role_permissions_read",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1795905600000,
+      "tag": "0036_repair_labor_and_blocked_queue",
+      "breakpoints": true
     }
   ]
 }

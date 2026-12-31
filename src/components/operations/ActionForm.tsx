@@ -3,35 +3,67 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { operate } from "@/lib/operations";
+import { Loader2 } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+const confirmations: Record<string, string> = {
+  task: "Repair task saved",
+  qc: "Quality check recorded",
+  clock_start: "Labor clock started",
+  clock_stop: "Labor clock stopped",
+  part_create: "Part requested",
+  part_update: "Parts request updated",
+  stock_adjust: "Stock updated",
+  vendor: "Supplier added",
+  invoice: "Invoice saved",
+  invoice_void: "Invoice voided",
+  customer_email: "Customer email updated",
+  reply: "Reply saved",
+  followup: "Follow-up saved",
+  followup_done: "Follow-up completed",
+};
 
 export function ActionButton({
+  primary = false,
   action,
   orderId,
   data,
   children,
   disabled = false,
   onDone,
+  className,
 }: {
+  primary?: boolean;
   action: string;
   orderId?: string | null;
   data?: Record<string, unknown>;
   children: ReactNode;
   disabled?: boolean;
   onDone?: () => void;
+  className?: string;
 }) {
   const [busy, setBusy] = useState(false);
   const qc = useQueryClient();
+
   return (
     <Button
       size="sm"
-      variant="secondary"
+      variant={primary ? "default" : "secondary"}
+      aria-busy={busy}
       disabled={busy || disabled}
+      className={cn(
+        "min-h-11 rounded-xl text-sm font-semibold shadow-xs transition-all active:scale-95",
+        className,
+      )}
       onClick={async () => {
         setBusy(true);
         try {
           await operate(action, orderId, data);
+          onDone?.();
           await Promise.all([
             qc.invalidateQueries({ queryKey: ["operations"] }),
+            qc.invalidateQueries({ queryKey: ["history", orderId] }),
+            qc.invalidateQueries({ queryKey: ["service-totals"] }),
             qc.invalidateQueries({ queryKey: ["board"] }),
             qc.invalidateQueries({ queryKey: ["order"] }),
             qc.invalidateQueries({ queryKey: ["dvi"] }),
@@ -40,44 +72,60 @@ export function ActionButton({
             qc.invalidateQueries({ queryKey: ["reports"] }),
             qc.invalidateQueries({ queryKey: ["vendors"] }),
           ]);
-          toast.success("Saved");
-          onDone?.();
+          toast.success(confirmations[action] ?? "Saved");
         } catch (error) {
+          if (action === "invoice")
+            void qc.invalidateQueries({ queryKey: ["service-totals", orderId] });
           toast.error((error as Error).message);
         } finally {
           setBusy(false);
         }
       }}
     >
-      {busy ? "Saving…" : children}
+      {busy ? (
+        <span className="inline-flex items-center gap-1.5">
+          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          <span>Saving…</span>
+        </span>
+      ) : (
+        children
+      )}
     </Button>
   );
 }
+
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <label className="grid gap-1.5 text-sm">
-      <span className="font-medium">{label}</span>
+    <label className="grid min-w-0 gap-1.5 text-sm">
+      <span className="font-semibold text-foreground/90">{label}</span>
       {children}
     </label>
   );
 }
+
 export function Panel({
   title,
   description,
   children,
+  className,
 }: {
   title: string;
   description?: string;
   children: ReactNode;
+  className?: string;
 }) {
   return (
-    <section className="space-y-4 rounded-lg border bg-card p-4">
+    <section className={cn("space-y-4 rounded-xl bg-card shadow-raised p-4 sm:p-6", className)}>
       <div>
-        <h2 className="text-xl font-bold">{title}</h2>
-        {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
+        <h2 className="font-display text-lg font-bold text-foreground">{title}</h2>
+        {description && (
+          <p className="mt-1 text-xs text-muted-foreground leading-relaxed">{description}</p>
+        )}
       </div>
       {children}
     </section>
   );
 }
-export const inputClass = "min-h-9 w-full rounded-md border bg-background px-3 py-2 text-sm";
+
+export const inputClass =
+  "min-h-12 min-w-0 w-full rounded-md border border-input bg-card px-3 py-2 text-base text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-50 transition-all";

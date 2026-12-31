@@ -1,3 +1,4 @@
+import { scope } from "./workspace";
 import { queryOptions, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -136,21 +137,18 @@ export const vendorsQuery = queryOptions({
 export const staffQuery = queryOptions({
   queryKey: ["staff"],
   queryFn: async () => {
-    const shopId = await currentShopId();
-    const [profiles, roles] = await Promise.all([
-      must(
-        supabase
-          .from("profiles")
-          .select("id,first_name,last_name,email,is_active")
-          .eq("shop_id", shopId)
-          .order("first_name"),
-      ),
-      must(supabase.from("user_roles").select("user_id,role").eq("shop_id", shopId)),
-    ]);
-    const byUser = new Map(roles.map((r) => [r.user_id, r.role]));
-    return profiles.map((p) => ({ ...p, role: byUser.get(p.id) ?? null }));
+    const { data, error } = await supabase.rpc("admin_read", { section: "staff" });
+    if (error) throw error;
+    return data as unknown as (Pick<
+      T["profiles"]["Row"],
+      "id" | "email" | "is_active" | "first_name" | "last_name"
+    > & { role: T["user_roles"]["Row"]["role"] })[];
   },
 });
+export function activeBayOrders(orders: BoardOrder[], statuses: Status[]) {
+  const terminal = new Set(statuses.filter((s) => s.is_terminal).map((s) => s.id));
+  return orders.filter((o) => !o.is_archived && !terminal.has(o.current_status_id!));
+}
 export const BOARD_PAGE_SIZE = 100;
 export type OrderSearch = {
   query?: string;
@@ -284,6 +282,25 @@ export function useBoardRealtime(shopId: string | null | undefined) {
   const qc = useQueryClient();
   useEffect(() => {
     if (!shopId) return;
+    if (scope) {
+      // Realtime cannot carry the per-request branch headers.
+      const timer = setInterval(() => {
+        if (!document.hidden)
+          void qc.invalidateQueries({
+            predicate: (q) =>
+              [
+                "board",
+                "order",
+                "history",
+                "messages",
+                "dvi",
+                "approval-inbox",
+                "dvi-versions",
+              ].includes(String(q.queryKey[0])),
+          });
+      }, 15000);
+      return () => clearInterval(timer);
+    }
     const channel = supabase
       .channel(`shop-live-${shopId}`)
       .on(
@@ -361,3 +378,29 @@ export const approvalInboxQuery = queryOptions({
   },
   refetchInterval: 30_000,
 });
+
+export const activeVehicleOrderQuery = (
+  shopId?: string,
+  vehicleId?: string,
+  exceptOrderId?: string,
+) =>
+  queryOptions({
+    queryKey: ["board", "active-vehicle-order", shopId, vehicleId, exceptOrderId],
+    enabled: !!shopId && !!vehicleId,
+    queryFn: async () => {
+      let query = supabase
+        .from("repair_orders")
+        .select("id, ro_number, status_pipelines!inner(label, is_terminal)")
+        .eq("shop_id", shopId!)
+        .eq("vehicle_id", vehicleId!)
+        .eq("is_archived", false)
+        .eq("status_pipelines.is_terminal", false);
+      if (exceptOrderId) query = query.neq("id", exceptOrderId);
+      const { data, error } = await query.order("created_at", { ascending: false }).limit(1);
+      if (error) throw error;
+      const order = data?.[0];
+      return order
+        ? { id: order.id, roNumber: order.ro_number, status: order.status_pipelines!.label }
+        : null;
+    },
+  });

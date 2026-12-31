@@ -1,0 +1,71 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, render, screen, waitFor } from "@testing-library/react";
+import { expect, it, vi } from "vitest";
+import { OfflineInspectionQueue } from "@/components/operations/OfflineInspectionQueue";
+import type { OfflineJob } from "@/lib/offline-inspections";
+
+const outbox = vi.hoisted(() => ({
+  pendingInspections: vi.fn(),
+  syncInspections: vi.fn(),
+  discardInspection: vi.fn(),
+}));
+
+vi.mock("@/lib/offline-inspections", () => outbox);
+vi.mock("@/lib/auth-context", () => ({
+  useAuth: () => ({
+    me: { userId: "advisor", shop: { id: "shop", name: "QA shop" } },
+    can: () => true,
+  }),
+}));
+
+it("syncs once when the queued finding becomes visible after reconnect", async () => {
+  const finding: OfflineJob = {
+    id: "finding",
+    kind: "finding",
+    shopId: "shop",
+    userId: "advisor",
+    createdAt: "2026-12-26",
+    title: "Brake pads",
+    args: {
+      p_dvi: "draft",
+      p_category: "Brakes",
+      p_title: "Brake pads",
+      p_condition: "yellow",
+      p_notes: "",
+      p_cost: 100,
+    },
+  };
+  let online = false;
+  const connection = vi.spyOn(navigator, "onLine", "get").mockImplementation(() => online);
+  let completeRead!: (jobs: OfflineJob[]) => void;
+  const delayedRead = new Promise<OfflineJob[]>((resolve) => {
+    completeRead = resolve;
+  });
+  outbox.pendingInspections.mockResolvedValueOnce([]).mockReturnValue(delayedRead);
+  outbox.syncInspections.mockImplementation(async () => {
+    outbox.pendingInspections.mockResolvedValue([]);
+    window.dispatchEvent(new Event("inspection-outbox"));
+    return 1;
+  });
+
+  try {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <OfflineInspectionQueue />
+      </QueryClientProvider>,
+    );
+    await screen.findByText(/Advisor inspection edits can be queued/);
+    act(() => window.dispatchEvent(new Event("inspection-outbox")));
+    act(() => {
+      online = true;
+      window.dispatchEvent(new Event("online"));
+    });
+    expect(outbox.syncInspections).not.toHaveBeenCalled();
+
+    await act(async () => completeRead([finding]));
+    await waitFor(() => expect(screen.queryByLabelText("Offline inspection queue")).toBeNull());
+    expect(outbox.syncInspections).toHaveBeenCalledExactlyOnceWith("advisor", "shop", true);
+  } finally {
+    connection.mockRestore();
+  }
+});

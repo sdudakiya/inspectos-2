@@ -78,6 +78,12 @@ export const requireSupabaseAuth = createMiddleware({ type: "function" }).server
         fetch: createSupabaseFetch(SUPABASE_PUBLISHABLE_KEY!),
         headers: {
           Authorization: `Bearer ${token}`,
+          ...Object.fromEntries(
+            ["x-shop-id", "x-support-id"].flatMap((key) => {
+              const v = request.headers.get(key);
+              return v ? [[key, v]] : [];
+            }),
+          ),
         },
       },
       auth: {

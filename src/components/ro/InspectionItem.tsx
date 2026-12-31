@@ -1,4 +1,5 @@
-import { queueInspection } from "@/lib/offline-inspections";
+import { scope } from "@/lib/workspace";
+import { queueInspection, type OfflineJob } from "@/lib/offline-inspections";
 import { useAuth } from "@/lib/auth-context";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -39,57 +40,63 @@ type Item = NonNullable<
 >["items"][number];
 
 export function InspectionItem({
+  guided = false,
   dviId,
   shopId,
   category,
   title,
   item,
+  queued,
   locked,
   onSaved,
+  onArchived,
   onPendingChange,
 }: {
+  guided?: boolean;
   dviId: string;
   shopId: string;
   category: string;
   title: string;
   item?: Item;
+  queued?: Extract<OfflineJob, { kind: "finding" }>;
   locked: boolean;
   onSaved: () => void;
+  onArchived?: () => void;
   onPendingChange: (key: string, pending: boolean) => void;
 }) {
   const { me } = useAuth();
+  const [draftCondition, setDraftCondition] = useState<Condition>();
   const [notes, setNotes] = useState(item?.technician_notes ?? "");
   const [cost, setCost] = useState(item?.estimated_cost != null ? String(item.estimated_cost) : "");
   const [saveState, setSaveState] = useState<"saved" | "saving" | "error" | "conflict">("saved");
   const [dirty, setDirty] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [retryPhoto, setRetryPhoto] = useState<{ image: Blob; original: File } | null>(null);
+  const [pending, setPending] = useState<File | null>(null);
+  const [localRequest] = useState(() => crypto.randomUUID());
+  const requestId = queued?.requestId ?? localRequest;
+  const local = queued?.args;
   const dirtyRef = useRef(false);
   const editVersion = useRef(item?.updated_at);
   dirtyRef.current = dirty;
   const pendingKey = `${dviId}:${category}:${title}`;
   useEffect(() => {
-    onPendingChange(pendingKey, dirty || uploading || saveState === "saving" || !!retryPhoto);
+    onPendingChange(
+      pendingKey,
+      dirty || !!pending || uploading || saveState === "saving" || !!retryPhoto,
+    );
     return () => onPendingChange(pendingKey, false);
-  }, [pendingKey, dirty, uploading, saveState, retryPhoto, onPendingChange]);
+  }, [pendingKey, pending, dirty, uploading, saveState, retryPhoto, onPendingChange]);
   const [photos, setPhotos] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (dirtyRef.current) return;
-    editVersion.current = item?.updated_at;
-    setNotes(item?.technician_notes ?? "");
-    setCost(item?.estimated_cost != null ? String(item.estimated_cost) : "");
-  }, [item?.id, item?.technician_notes, item?.estimated_cost, item?.updated_at]);
-
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = "";
-    };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+    editVersion.current = local?.p_expected_updated_at ?? item?.updated_at;
+    setDraftCondition(local?.p_condition as Condition | undefined);
+    setNotes(local ? (local.p_notes ?? "") : (item?.technician_notes ?? ""));
+    const estimate = local ? local.p_cost : item?.estimated_cost;
+    setCost(estimate != null ? String(estimate) : "");
+  }, [local, item?.id, item?.technician_notes, item?.estimated_cost, item?.updated_at]);
 
   useEffect(() => {
     let active = true;
@@ -101,7 +108,7 @@ export function InspectionItem({
       }
       const { data, error } = await supabase.storage.from("dvi-media").createSignedUrls(
         media.map((m) => m.storage_key),
-        3600,
+        scope?.visit ? 30 : 3600,
       );
       if (!active) return;
       if (error) {
@@ -124,33 +131,45 @@ export function InspectionItem({
   }, [item?.dvi_media]);
 
   async function save(patch: { condition?: Condition }, forceOffline = false) {
-    const condition = patch.condition ?? (item?.condition as Condition | undefined);
+    if (locked) return;
+    const condition =
+      patch.condition ?? draftCondition ?? (item?.condition as Condition | undefined);
     if (!condition) return toast.message("Pick a condition first");
     if (cost && (!/^\d+(\.\d{1,2})?$/.test(cost) || Number(cost) > 99999999.99))
       return toast.error("Enter a valid non-negative price with up to two decimal places");
-    if (!navigator.onLine || forceOffline) {
+    if (patch.condition) {
+      setDraftCondition(condition);
+      setDirty(true);
+      dirtyRef.current = true;
+      if (condition === "green") setCost("");
+    }
+    const finding = {
+      p_dvi: dviId,
+      p_category: category,
+      p_title: title,
+      p_condition: condition,
+      p_notes: notes,
+      p_cost: condition !== "green" && cost ? Number(cost) : (null as unknown as number),
+    };
+    const update = { ...finding, p_item: item?.id, p_expected_updated_at: editVersion.current };
+    if (!navigator.onLine || forceOffline || queued) {
       if (!me?.userId) return toast.error("Sign in before queuing edits");
       try {
         await queueInspection({
-          id: `finding:${me.userId}:${shopId}:${dviId}:${item?.id ?? `${category}:${title}`}`,
+          id:
+            queued?.id ??
+            `finding:${me.userId}:${shopId}:${dviId}:${item?.id ?? `${category}:${title}`}`,
           kind: "finding",
           userId: me.userId,
           shopId,
           title,
           createdAt: new Date().toISOString(),
-          args: {
-            p_dvi: dviId,
-            p_item: item?.id,
-            p_category: category,
-            p_title: title,
-            p_condition: condition,
-            p_notes: notes,
-            p_cost: cost ? Number(cost) : (null as unknown as number),
-            p_expected_updated_at: editVersion.current,
-          },
+          args: update,
+          requestId: item ? undefined : requestId,
         });
         dirtyRef.current = false;
         setDirty(false);
+        setSaveState("saved");
         toast.success("Inspection edit queued on this device — sync when connected");
       } catch {
         toast.error("Could not save to this device. Keep this page open and retry.");
@@ -158,17 +177,18 @@ export function InspectionItem({
       return;
     }
     setSaveState("saving");
-    const { error } = await supabase.rpc("save_dvi_item", {
-      p_dvi: dviId,
-      p_item: item?.id,
-      p_category: category,
-      p_title: title,
-      p_condition: condition,
-      p_notes: notes,
-      p_cost: cost ? Number(cost) : (null as unknown as number),
-      p_expected_updated_at: editVersion.current,
-    });
+    const { error } = await (
+      item
+        ? supabase.rpc("save_dvi_item", update)
+        : supabase.rpc("create_dvi_finding", { ...finding, p_request_id: requestId })
+    ).then(
+      (result) => result,
+      () => ({
+        error: { message: "Connection lost. Retry or save on this device.", details: null },
+      }),
+    );
     if (error) {
+      if (error.message === "ORDER_ARCHIVED") onArchived?.();
       setSaveState(error.message === "STALE_VERSION" ? "conflict" : "error");
       toast.error(error.details ?? parseAppError(error).message);
       onSaved();
@@ -180,11 +200,9 @@ export function InspectionItem({
     onSaved();
   }
 
-  const [pending, setPending] = useState<File | null>(null);
-
   async function upload(image: Blob, original: File) {
     setPending(null);
-    if (!item || uploading) return;
+    if (locked || !item || uploading) return;
     if (
       !["image/jpeg", "image/png", "image/webp"].includes(original.type) ||
       original.size > 20 * 1024 * 1024
@@ -243,6 +261,7 @@ export function InspectionItem({
       if (error) throw error;
       onSaved();
     } catch (error) {
+      if (parseAppError(error).code === "ORDER_ARCHIVED") onArchived?.();
       if (metadataKey) {
         const { data: recorded, error: checkError } = await supabase
           .from("dvi_media")
@@ -276,39 +295,45 @@ export function InspectionItem({
     }
   }
 
-  const cond = item?.condition as Condition | undefined;
+  const cond = draftCondition ?? (item?.condition as Condition | undefined);
   return (
     <div
       className={cn(
-        "rounded-md border bg-card p-3",
+        "inspection-item rounded-xl border bg-card p-4 shadow-raised",
         cond === "red" && "border-destructive/50",
         cond === "yellow" && "border-warning/50",
       )}
     >
       <div className="flex flex-wrap items-center gap-3">
-        <span className="flex-1 font-medium">{title}</span>
-        <div className="flex gap-1">
+        <span className="basis-48 grow font-semibold">{title}</span>
+        <div className="flex flex-wrap gap-1">
           {(Object.keys(COND) as Condition[]).map((c) => (
             <button
               key={c}
-              disabled={locked || saveState === "saving"}
+              aria-pressed={cond === c}
+              disabled={locked || saveState === "saving" || saveState === "conflict"}
               onClick={() => save({ condition: c })}
               className={cn(
-                "rounded px-2.5 py-1 text-xs font-semibold transition-opacity",
-                cond === c
-                  ? COND[c].cls
-                  : "bg-secondary text-secondary-foreground opacity-70 hover:opacity-100",
+                "min-h-11 rounded-md px-3 py-2 text-sm font-semibold transition-opacity",
+                cond === c ? COND[c].cls : "bg-secondary text-secondary-foreground hover:bg-accent",
               )}
             >
-              {COND[c].label}
+              {guided
+                ? {
+                    green: "Good condition",
+                    yellow: "Service recommended soon",
+                    red: "Needs attention now",
+                  }[c]
+                : COND[c].label}
             </button>
           ))}
         </div>
       </div>
-      {item && (
+      {(item || cond) && (
         <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_8rem_auto]">
           <Textarea
             rows={1}
+            aria-label={title + " · Notes for the customer"}
             placeholder="Notes for the customer"
             value={notes}
             disabled={locked || saveState === "saving"}
@@ -319,44 +344,51 @@ export function InspectionItem({
           />
           <Input
             inputMode="decimal"
+            aria-label={title + " · Estimated price"}
             placeholder="Estimated price"
-            value={cost}
-            disabled={locked || saveState === "saving"}
+            value={cond === "green" ? "" : cost}
+            disabled={cond === "green" || locked || saveState === "saving"}
             onChange={(e) => {
               setCost(e.target.value);
               setDirty(true);
             }}
           />
-          <label
-            className={cn(
-              "inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-secondary px-3 text-sm",
-              locked && "pointer-events-none opacity-50",
-            )}
-          >
-            <Camera className="h-4 w-4" /> Photo
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              disabled={locked || uploading}
-              capture="environment"
-              className="hidden"
-              onChange={(e) => {
-                const fl = e.target.files?.[0];
-                e.target.value = "";
-                if (fl) setPending(fl);
-              }}
-            />
-          </label>
-          <PhotoMarkupDialog
-            file={pending}
-            onCancel={() => setPending(null)}
-            onDone={(image) => {
-              if (pending) void upload(image, pending);
-            }}
-          />
+          {item ? (
+            <>
+              <label
+                className={cn(
+                  "inline-flex focus-within:ring-2 focus-within:ring-ring cursor-pointer items-center gap-1.5 rounded-md bg-secondary px-3 text-sm",
+                  locked && "pointer-events-none opacity-50",
+                )}
+              >
+                <Camera className="h-4 w-4" /> Photo
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  disabled={locked || uploading}
+                  capture="environment"
+                  className="sr-only"
+                  onChange={(e) => {
+                    const fl = e.target.files?.[0];
+                    e.target.value = "";
+                    if (fl) setPending(fl);
+                  }}
+                />
+              </label>
+              <PhotoMarkupDialog
+                file={locked ? null : pending}
+                onCancel={() => setPending(null)}
+                onDone={(image) => {
+                  if (pending) void upload(image, pending);
+                }}
+              />
+            </>
+          ) : (
+            <small>Sync this finding to add photos.</small>
+          )}
         </div>
       )}
-      {item && (!locked || dirty) && (
+      {(item || cond) && (!locked || dirty) && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Button
             size="sm"
@@ -369,7 +401,7 @@ export function InspectionItem({
                 ? "Retry save"
                 : "Save changes"}
           </Button>
-          {saveState === "error" && dirty && (
+          {!locked && saveState === "error" && dirty && (
             <Button size="sm" variant="secondary" onClick={() => save({}, true)}>
               Queue edit on this device
             </Button>
@@ -379,23 +411,29 @@ export function InspectionItem({
               ? "This finding changed elsewhere. Your edits are still shown. Compare with the saved version before retrying."
               : dirty
                 ? "Unsaved changes"
-                : "Saved"}
+                : queued
+                  ? "Queued on this device"
+                  : "Saved"}
           </span>
           {dirty && (
             <Button
               size="sm"
               variant="ghost"
               onClick={() => {
-                setNotes(item.technician_notes ?? "");
-                setCost(item.estimated_cost == null ? "" : String(item.estimated_cost));
+                editVersion.current = local?.p_expected_updated_at ?? item?.updated_at;
+                dirtyRef.current = false;
+                setDraftCondition(local?.p_condition as Condition | undefined);
+                setNotes(local ? (local.p_notes ?? "") : (item?.technician_notes ?? ""));
+                const estimate = local ? local.p_cost : item?.estimated_cost;
+                setCost(estimate == null ? "" : String(estimate));
                 setDirty(false);
                 setSaveState("saved");
               }}
             >
-              Load saved version
+              {queued ? "Restore queued edits" : item ? "Load saved version" : "Discard changes"}
             </Button>
           )}
-          {saveState === "conflict" && (
+          {item && !locked && saveState === "conflict" && (
             <Button
               size="sm"
               variant="secondary"
@@ -417,36 +455,40 @@ export function InspectionItem({
       {retryPhoto && (
         <div role="alert" className="mt-2 flex items-center gap-2 text-sm">
           Photo was not saved.
-          <Button size="sm" onClick={() => upload(retryPhoto.image, retryPhoto.original)}>
-            Retry upload
-          </Button>
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={async () => {
-              if (!me?.userId || !item) return;
-              try {
-                await queueInspection({
-                  id: crypto.randomUUID(),
-                  kind: "photo",
-                  userId: me.userId,
-                  shopId,
-                  title,
-                  createdAt: new Date().toISOString(),
-                  itemId: item.id,
-                  dviId,
-                  image: retryPhoto.image,
-                  original: retryPhoto.original,
-                });
-                setRetryPhoto(null);
-                toast.success("Photo queued on this device");
-              } catch {
-                toast.error("Could not store the photo. Keep this page open and retry.");
-              }
-            }}
-          >
-            Queue photo on this device
-          </Button>
+          {!locked && (
+            <>
+              <Button size="sm" onClick={() => upload(retryPhoto.image, retryPhoto.original)}>
+                Retry upload
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={async () => {
+                  if (!me?.userId || !item) return;
+                  try {
+                    await queueInspection({
+                      id: crypto.randomUUID(),
+                      kind: "photo",
+                      userId: me.userId,
+                      shopId,
+                      title,
+                      createdAt: new Date().toISOString(),
+                      itemId: item.id,
+                      dviId,
+                      image: retryPhoto.image,
+                      original: retryPhoto.original,
+                    });
+                    setRetryPhoto(null);
+                    toast.success("Photo queued on this device");
+                  } catch {
+                    toast.error("Could not store the photo. Keep this page open and retry.");
+                  }
+                }}
+              >
+                Queue photo on this device
+              </Button>
+            </>
+          )}
           <Button size="sm" variant="ghost" onClick={() => setRetryPhoto(null)}>
             Discard
           </Button>
@@ -480,6 +522,7 @@ export function InspectionItem({
                     aria-label="Remove photo"
                     onClick={async () => {
                       const { error } = await supabase.from("dvi_media").delete().eq("id", m.id);
+                      if (error?.message === "ORDER_ARCHIVED") onArchived?.();
                       if (error) return toast.error(parseAppError(error).message);
                       const { error: cleanup } = await supabase.storage
                         .from("dvi-media")

@@ -48,6 +48,7 @@ export function Fixture() {
           me,
           session: null,
           loading: false,
+          passwordLink: false,
           can: (p) => can(me.role, p),
           refresh: async () => {},
           signOut: async () => {},

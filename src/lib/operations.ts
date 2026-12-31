@@ -32,9 +32,10 @@ export const operationsQuery = <T extends OperationsTable>(
   table: T,
   shopId?: string,
   orderId?: string,
+  appointments?: "arrivals" | { day: string },
 ) =>
   queryOptions({
-    queryKey: ["operations", table, shopId, orderId],
+    queryKey: ["operations", table, shopId, orderId, ...(appointments ? [appointments] : [])],
     enabled: !!shopId,
     refetchInterval: 30_000,
     queryFn: async (): Promise<Row<T>[]> => {
@@ -44,12 +45,33 @@ export const operationsQuery = <T extends OperationsTable>(
       for (let page = 0; ; page++) {
         let query = supabase
           .from(table)
-          .select("*")
+          .select(table === "payment_records" ? "*,invoices!inner(repair_order_id)" : "*")
           .eq("shop_id" as never, shopId)
           .order("id" as never)
           .range(page * 500, page * 500 + 499);
-        if (orderId && table !== "payment_records")
-          query = query.eq("repair_order_id" as never, orderId);
+        if (table === "appointments" && appointments) {
+          if (appointments === "arrivals") {
+            query = query
+              .eq("kind" as never, "service")
+              .is("repair_order_id" as never, null)
+              .in("state" as never, ["booked", "arrived"]);
+          } else {
+            const start = new Date(appointments.day + "T00:00:00");
+            if (!Number.isFinite(start.getTime())) return [];
+            const end = new Date(start);
+            end.setDate(start.getDate() + 1);
+            query = query
+              .gte("starts_at" as never, start.toISOString())
+              .lt("starts_at" as never, end.toISOString());
+          }
+        }
+        if (table === "payment_records" && !orderId)
+          throw new Error("Choose a repair order to load payments.");
+        if (orderId)
+          query = query.eq(
+            (table === "payment_records" ? "invoices.repair_order_id" : "repair_order_id") as never,
+            orderId,
+          );
         const { data, error } = await query;
         if (error) throw new Error(parseAppError(error).message);
         const batch = data as unknown as Row<T>[];

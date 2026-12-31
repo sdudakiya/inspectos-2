@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useRuntime } from "@/lib/admin";
+import { useServiceTotals } from "@/lib/use-service-totals";
+import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth-context";
 import { operationsQuery, cents, isMoneyAmount, type Row } from "@/lib/operations";
@@ -10,21 +12,29 @@ import { ActionButton, Field, Panel, inputClass } from "./ActionForm";
 type Line = { description: string; quantity: number; unitCents: number };
 export function BillingPanel({ order }: { order: BoardOrder }) {
   const { me, can } = useAuth();
+  const enabled = useRuntime().data?.features?.billing !== false;
+  const totals = useServiceTotals(order);
+  const currency = totals.data?.entryCurrency;
   const invoices = useQuery(
     operationsQuery("invoices", can("reports.shop") ? me?.shop?.id : undefined, order.id!),
   );
   const payments = useQuery(
-    operationsQuery("payment_records", can("reports.shop") ? me?.shop?.id : undefined),
+    operationsQuery("payment_records", can("reports.shop") ? me?.shop?.id : undefined, order.id!),
   );
-  const [number, setNumber] = useState(`INV-${order.ro_number}`);
+  const [customNumber, setNumber] = useState<string>();
+  const usedNumbers = new Set(invoices.data?.map((invoice) => invoice.number));
+  const base = `INV-${order.ro_number}`;
+  let suggested = base;
+  for (let suffix = 2; usedNumbers.has(suggested); suffix++) suggested = `${base}-${suffix}`;
+  const number = customNumber ?? suggested;
+  const duplicate = usedNumbers.has(number.trim());
   const [description, setDescription] = useState("");
   const [quantity, setQuantity] = useState("1");
   const [unit, setUnit] = useState("");
   const [tax, setTax] = useState("0");
   const [note, setNote] = useState("");
   const [lines, setLines] = useState<Line[]>([]);
-  const money = (n: number, currency = me?.shop?.currency_code) =>
-    formatMoney(n, currency, me?.shop?.locale);
+  const money = (n: number, code = currency) => formatMoney(n, code, me?.shop?.locale);
   if (!can("reports.shop")) return <p>You need shop reporting permission to access billing.</p>;
   const validTax = isMoneyAmount(tax);
   return (
@@ -47,21 +57,34 @@ export function BillingPanel({ order }: { order: BoardOrder }) {
             </button>
           </p>
         )}
+        {payments.isPending && <p role="status">Loading payments…</p>}{" "}
         {invoices.data?.map((invoice) => (
           <Invoice
             key={invoice.id}
             invoice={invoice}
+            paymentsReady={payments.isSuccess}
             payments={payments.data?.filter((p) => p.invoice_id === invoice.id) ?? []}
             money={(n) => money(n, invoice.currency)}
           />
         ))}
-        {!invoices.data?.length && !invoices.isPending && (
+        {!invoices.data?.length && invoices.isSuccess && (
           <p className="text-sm text-muted-foreground">No invoice issued for this service.</p>
         )}
       </Panel>
-      {!invoices.isPending &&
+      {!enabled && <p>New invoices are disabled for this workshop.</p>}
+      {enabled &&
+        !invoices.isPending &&
         !invoices.isError &&
-        !invoices.data?.some((i) => i.state === "issued") && (
+        !invoices.data?.some((i) => i.state === "issued") &&
+        (totals.isError ? (
+          <p role="alert">
+            Currency unavailable. <button onClick={() => void totals.refetch()}>Retry</button>
+          </p>
+        ) : !currency ? (
+          <p>
+            {totals.isPending ? "Loading currency…" : "Set the shop currency before invoicing."}
+          </p>
+        ) : (
           <Panel
             title="Create an itemized invoice"
             description="Issued invoices preserve their line items. To correct one, refund recorded payments, void it and issue a new invoice number."
@@ -70,10 +93,16 @@ export function BillingPanel({ order }: { order: BoardOrder }) {
               <input
                 className={inputClass}
                 value={number}
+                aria-invalid={duplicate}
                 maxLength={100}
                 onChange={(e) => setNumber(e.target.value)}
               />
             </Field>
+            {duplicate && (
+              <p role="alert">
+                This invoice number was already used on this order. Enter a new number.
+              </p>
+            )}
             <div className="grid gap-3 sm:grid-cols-3">
               <Field label="Description">
                 <input
@@ -121,6 +150,17 @@ export function BillingPanel({ order }: { order: BoardOrder }) {
             >
               Add line
             </Button>
+            {!lines.length && (
+              <p className="text-sm text-muted-foreground">
+                Enter an item above and select Add line to include it in the total and enable
+                issuing.
+              </p>
+            )}
+            {!!lines.length && (description.trim() || unit.trim()) && (
+              <p className="text-sm text-muted-foreground">
+                Select Add line to include the item you are editing before issuing.
+              </p>
+            )}
             <ol className="space-y-2">
               {lines.map((line, index) => (
                 <li key={index} className="flex items-center justify-between gap-3 text-sm">
@@ -153,39 +193,59 @@ export function BillingPanel({ order }: { order: BoardOrder }) {
                 onChange={(e) => setNote(e.target.value)}
               />
             </Field>
-            <p className="font-bold">
-              Invoice total:{" "}
-              {money(
-                lines.reduce((sum, l) => sum + l.quantity * l.unitCents, 0) +
-                  (validTax ? cents(tax) : 0),
-              )}
+            <p className="flex flex-wrap items-baseline justify-between gap-3 border-t pt-3 text-base font-bold tabular-nums">
+              Invoice total{" "}
+              <span className="text-2xl">
+                {money(
+                  lines.reduce((sum, l) => sum + l.quantity * l.unitCents, 0) +
+                    (validTax ? cents(tax) : 0),
+                )}
+              </span>
             </p>
             <ActionButton
+              primary
               action="invoice"
               orderId={order.id}
-              data={{ number, lines, taxCents: validTax ? cents(tax) : 0, note }}
+              data={{
+                expectedCurrency: currency,
+                number: number.trim(),
+                lines,
+                taxCents: validTax ? cents(tax) : 0,
+                note,
+              }}
               disabled={
                 !lines.length ||
+                !!description.trim() ||
+                !!unit.trim() ||
+                duplicate ||
                 !number.trim() ||
                 note.trim().length < 3 ||
                 !validTax ||
-                !me?.shop?.currency_code
+                !currency ||
+                totals.isFetching
               }
-              onDone={() => setLines([])}
+              onDone={() => {
+                setLines([]);
+                setNumber(undefined);
+                setTax("0");
+                setNote("");
+              }}
             >
               Issue invoice
             </ActionButton>
           </Panel>
-        )}
+        ))}
     </div>
   );
 }
 function Invoice({
   invoice,
   payments,
+  paymentsReady,
   money,
 }: {
   invoice: Row<"invoices">;
+  paymentsReady: boolean;
   payments: Row<"payment_records">[];
   money: (value: number) => string;
 }) {
@@ -194,6 +254,11 @@ function Invoice({
   const [reference, setReference] = useState("");
   const [kind, setKind] = useState("payment");
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
+  const latestDraft = useRef(requestId);
+  function editDraft() {
+    latestDraft.current = crypto.randomUUID();
+    setRequestId(latestDraft.current);
+  }
   const net = payments.reduce(
     (sum, p) => sum + (p.kind === "payment" ? p.amount_cents : -p.amount_cents),
     0,
@@ -219,8 +284,16 @@ function Invoice({
         Subtotal {money(invoice.subtotal_cents)} · Tax {money(invoice.tax_cents)}
       </p>
       <p className="font-semibold">
-        Total {money(invoice.total_cents)} · Net collected {money(net)} · Balance{" "}
-        {money(invoice.total_cents - net)}
+        Total {money(invoice.total_cents)}
+        {paymentsReady && (
+          <>
+            {" "}
+            · Net collected {money(net)} ·{" "}
+            {invoice.state === "void"
+              ? "Nothing due"
+              : `Balance ${money(invoice.total_cents - net)}`}
+          </>
+        )}
       </p>
       <p className="text-sm text-muted-foreground">{invoice.note}</p>
       <ol className="space-y-1 text-sm">
@@ -231,7 +304,7 @@ function Invoice({
           </li>
         ))}
       </ol>
-      {invoice.state === "issued" && (
+      {paymentsReady && invoice.state === "issued" && (
         <>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Record type">
@@ -240,7 +313,7 @@ function Invoice({
                 value={kind}
                 onChange={(e) => {
                   setKind(e.target.value);
-                  setRequestId(crypto.randomUUID());
+                  editDraft();
                 }}
               >
                 <option value="payment">Payment received</option>
@@ -254,7 +327,7 @@ function Invoice({
                 value={amount}
                 onChange={(e) => {
                   setAmount(e.target.value);
-                  setRequestId(crypto.randomUUID());
+                  editDraft();
                 }}
               />
             </Field>
@@ -264,7 +337,7 @@ function Invoice({
                 value={method}
                 onChange={(e) => {
                   setMethod(e.target.value);
-                  setRequestId(crypto.randomUUID());
+                  editDraft();
                 }}
               >
                 {["cash", "card", "bank", "upi", "other"].map((m) => (
@@ -279,7 +352,7 @@ function Invoice({
                 maxLength={200}
                 onChange={(e) => {
                   setReference(e.target.value);
-                  setRequestId(crypto.randomUUID());
+                  editDraft();
                 }}
               />
             </Field>
@@ -297,9 +370,10 @@ function Invoice({
               }}
               disabled={!valid || Number(amount) <= 0 || !reference.trim()}
               onDone={() => {
+                if (latestDraft.current !== requestId) return;
                 setAmount("");
                 setReference("");
-                setRequestId(crypto.randomUUID());
+                editDraft();
               }}
             >
               Record {kind}

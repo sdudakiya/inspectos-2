@@ -19,6 +19,12 @@ export async function callCloudPortal(
     redirect: "error",
     headers: {
       "content-type": "application/json",
+      ...Object.fromEntries(
+        ["x-shop-id", "x-support-id"].flatMap((key) => {
+          const v = request.headers.get(key);
+          return v ? [[key, v]] : [];
+        }),
+      ),
       ...(request.headers.get("authorization")
         ? { authorization: request.headers.get("authorization")! }
         : {}),

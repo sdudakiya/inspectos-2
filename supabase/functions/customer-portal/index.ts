@@ -59,7 +59,17 @@ Deno.serve(async (request: Request) => {
         Deno.env.get("SUPABASE_URL")!,
         Deno.env.get("SUPABASE_ANON_KEY")!,
         {
-          global: { headers: { Authorization: authorization } },
+          global: {
+            headers: {
+              Authorization: authorization,
+              ...Object.fromEntries(
+                ["x-shop-id", "x-support-id"].flatMap((key) => {
+                  const v = request.headers.get(key);
+                  return v ? [[key, v]] : [];
+                }),
+              ),
+            },
+          },
           auth: { persistSession: false, autoRefreshToken: false },
         },
       );
@@ -76,12 +86,12 @@ Deno.serve(async (request: Request) => {
         await customerWorkflow(
           data,
           (name, args) => admin.rpc(name, args),
-          (token) =>
+          (token, read) =>
             rateLimit({
-              bucket: "portal_workflow",
+              bucket: read ? "portal_workflow_read" : "portal_workflow",
               subject: token,
               windowSeconds: 3600,
-              maxRequests: 60,
+              maxRequests: read ? 240 : 60,
             }),
         ),
       );

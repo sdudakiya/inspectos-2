@@ -1,0 +1,542 @@
+{
+  "MSO Owner": {
+    "routes": {
+      "/board": {
+        "targetPath": "/board",
+        "finalUrl": "https://dev-inspectos.kalindimarketing.com/board",
+        "pageTitle": "Live board — ClaritAuto",
+        "mainHeading": "Live Board",
+        "inSidebar": true,
+        "redirected": false,
+        "snippet": "Live Board | 2 active | 2 vehicles loaded · Realtime floor sync active | Schedule | Check in | All | Waiting | Drop-Off | Shuttle | Loaner | Tow | APPOINTMENT BOOKED | + Book | 0 | No vehicles in Appointment Booked | CHECKED IN / INTAKE | 2 | RO #1000 | QA Intake B | Drop-off | 2022 Toyota Camry | QAUXOWNERB | Synthetic QA check-in identit"
+      },
+      "/work": {
+        "targetPath": "/work",
+        "finalUrl": "https://dev-inspectos.kalindimarketing.com/work",
+        "pageTitle": "Work queues — ClaritAuto",
+        "mainHeading": "Work Queues",
+        "inSidebar": true,
+        "redirected": false,
+        "snippet": "FLOOR DISPATCH & COORDINATION | Work Queues | Actionable task streams for technicians, service advisors, and parts specialists. | My Assigned Work | Inspections & Approvals | Parts Blockers | QC Pending | Follow-ups | Customer Inquiries | 0 repair orders in queue | No pending orders in this queue. Everything is curr"
+      },
+      "/schedule": {
+        "targetPath": "/schedule",
+        "finalUrl": "https://dev-inspectos.kalindimarketing.com/schedule",
+        "pageTitle": "Appointments — ClaritAuto",
+        "mainHeading": "Appointments & Schedule",
+        "inSidebar": true,
+        "redirected": false,
+        "snippet": "FLOOR PLANNING & HANDOFFS | Appointments & Schedule | Scheduled customer arrivals, drop-offs, and vehicle collections (Asia/Calcutta). | Book Appointment | Today | Tomorrow | 0 booked for Fri, Nov 20 | No appointments scheduled for this date."
+      },
+      "/bays": {
+        "targetPath": "/bays",
+        "finalUrl": "https://dev-inspectos.kalindimarketing.com/bays",
+        "pageTitle": "BayWatch — ClaritAuto",
+        "mainHeading": "BayWatch",
+        "inSidebar": true,
+        "redirected": false,
+        "snippet": "FLOOR MANAGEMENT | BayWatch | Live status of physical shop stalls, vehicle assignments, and floor occupancy. | 0 / 7 occupied | 2 waiting for a bay | 0% | QA Audit Bay | GENERAL | Available / Open | Assign Vehicle | Bay 1 | LIFT | Available / Open | Assign Vehicle | Bay 2 | LIFT | Available / Open | Assign Vehicle | Bay 3 | GEN"
+      },
+      "/history": {
+        "targetPath": "/history",
+        "finalUrl": "https://dev-inspectos.kalindimarketing.com/history",
+        "pageTitle": "Service history — ClaritAuto",
+        "mainHeading": "All Service Records",
+        "inSidebar": true,
+        "redirected": false,
+        "snippet": "SERVICE AUDIT & RECORDS | All Service Records | Historical lookup across all active and completed repair orders. | All | Active | Archived | 2 matching records found | 2 loaded | RO #1000 | QA Intake B | ACTIVE | 2022 Toyota Camry | QAUXOWNERB | Created Nov 20, 2026 | View Details | RO #1001 | QA Intake B | ACTIVE | 2022 Toyota Cam"
+      },
+      "/reports": {
+        "targetPath": "/reports",
+        "finalUrl": "https://dev-inspectos.kalindimarketing.com/reports",
+        "pageTitle": "Shop performance — ClaritAuto",
+        "mainHeading": "Shop Performance",
+        "inSidebar": true,
+        "redirected": false,
+        "snippet": "EXECUTIVE INTELLIGENCE | Shop Performance | Floor throughput, estimate approval velocity, and financial production metrics. | 7 Days | 30 Days | 90 Days | 1 Year | Compare Branches | ACTIVE VEHICLES | 2 | Currently on floor | OVERDUE PROMISES | 0 | Past promised ETA | BAY OCCUPANCY | 0 / 7 | Stalls currently in use | AVG CY"
+      },
+      "/branches": {
+        "targetPath": "/branches",
+        "finalUrl": "https://dev-inspectos.kalindimarketing.com/branches",
+        "pageTitle": "Branches — ClaritAuto",
+        "mainHeading": "Shop Locations & Branches",
+        "inSidebar": true,
+        "redirected": false,
+        "snippet": "MULTI-SHOP OPERATIONS | Shop Locations & Branches | Switch active branch context. Staff permissions and customer data stay isolated per location. | Active Locations | QA UX Audit 2026-11-20 | Shop ID: f688f53e… | Current Active | QA UX Audit Branch | Shop ID: 64ca18dd… | Switch To Branch | Establish New Branch | Add "
+      },
+      "/settings": {
+        "targetPath": "/settings",
+        "finalUrl": "https://dev-inspectos.kalindimarketing.com/settings",
+        "pageTitle": "Shop settings — ClaritAuto",
+        "mainHeading": "Shop Settings",
+        "inSidebar": true,
+        "redirected": false,
+        "snippet": "SYSTEM CONFIGURATION | Shop Settings | Configure workshop identity, pipeline statuses, inspection checklists, stalls, and staff access. | My Profile | Shop Profile | Staff & Roles | Bays & Vendors | Pipeline | DVI Templates | Appearance | Country | Choose your country | Ascension Island | Andorra | United Arab Emirates | Afgh"
+      }
+    },
+    "errors": [],
+    "warnings": [],
+    "sidebarItems": [
+      {
+        "text": "Board",
+        "href": "/board"
+      },
+      {
+        "text": "Work",
+        "href": "/work"
+      },
+      {
+        "text": "Schedule",
+        "href": "/schedule"
+      },
+      {
+        "text": "BayWatch",
+        "href": "/bays"
+      },
+      {
+        "text": "History",
+        "href": "/history"
+      },
+      {
+        "text": "Reports",
+        "href": "/reports"
+      },
+      {
+        "text": "Branches",
+        "href": "/branches"
+      },
+      {
+        "text": "Settings",
+        "href": "/settings"
+      }
+    ]
+  },
+  "Shop Owner": {
+    "routes": {
+      "/board": {
+        "targetPath": "/board",
+        "finalUrl": "https://dev-inspectos.kalindimarketing.com/board",
+        "pageTitle": "Live board — ClaritAuto",
+        "mainHeading": "Live Board",
+        "inSidebar": true,
+        "redirected": false,
+        "snippet": "Live Board | 2 active | 2 vehicles loaded · Realtime floor sync active | Schedule | Check in | All | Waiting | Drop-Off | Shuttle | Loaner | Tow | APPOINTMENT BOOKED | + Book | 0 | No vehicles in Appointment Booked | CHECKED IN / INTAKE | 2 | RO #1000 | QA Intake B | Drop-off | 2022 Toyota Camry | QAUXOWNERB | Synthetic QA check-in identit"
+      },
+      "/work": {
+        "targetPath": "/work",
+        "finalUrl": "https://dev-inspectos.kalindimarketing.com/work",
+        "pageTitle": "Work queues — ClaritAuto",
+        "mainHeading": "Work Queues",
+        "inSidebar": true,
+        "redirected": false,
+        "snippet": "FLOOR DISPATCH & COORDINATION | Work Queues | Actionable task streams for technicians, service advisors, and parts specialists. | My Assigned Work | Inspections & Approvals | Parts Blockers | QC Pending | Follow-ups | Customer Inquiries | 0 repair orders in queue | No pending orders in this queue. Everything is curr"
+      },
+      "/schedule": {
+        "targetPath": "/schedule",
+        "finalUrl": "https://dev-inspectos.kalindimarketing.com/schedule",
+        "pageTitle": "Appointments — ClaritAuto",
+        "mainHeading": "Appointments & Schedule",
+        "inSidebar": true,
+        "redirected": false,
+        "snippet": "FLOOR PLANNING & HANDOFFS | Appointments & Schedule | Scheduled customer arrivals, drop-offs, and vehicle collections (Asia/Calcutta). | Book Appointment | Today | Tomorrow | 0 booked for Fri, Nov 20 | No appointments scheduled for this date."
+      },
+      "/bays": {
+        "targetPath": "/bays",
+        "finalUrl": "https://dev-inspectos.kalindimarketing.com/bays",
+        "pageTitle": "BayWatch — ClaritAuto",
+        "mainHeading": "BayWatch",
+        "inSidebar": true,
+        "redirected": false,
+        "snippet": "FLOOR MANAGEMENT | BayWatch | Live status of physical shop stalls, vehicle assignments, and floor occupancy. | 0 / 7 occupied | 2 waiting for a bay | 0% | QA Audit Bay | GENERAL | Available / Open | Assign Vehicle | Bay 1 | LIFT | Available / Open | Assign Vehicle | Bay 2 | LIFT | Available / Open | Assign Vehicle | Bay 3 | GEN"
+      },
+      "/history": {
+        "targetPath": "/history",
+        "finalUrl": "https://dev-inspectos.kalindimarketing.com/history",
+        "pageTitle": "Service history — ClaritAuto",
+        "mainHeading": "All Service Records",
+        "inSidebar": true,
+        "redirected": false,
+        "snippet": "SERVICE AUDIT & RECORDS | All Service Records | Historical lookup across all active and completed repair orders. | All | Active | Archived | 2 matching records found | 2 loaded | RO #1000 | QA Intake B | ACTIVE | 2022 Toyota Camry | QAUXOWNERB | Created Nov 20, 2026 | View Details | RO #1001 | QA Intake B | ACTIVE | 2022 Toyota Cam"
+      },
+      "/reports": {
+        "targetPath": "/reports",
+        "finalUrl": "https://dev-inspectos.kalindimarketing.com/reports",
+        "pageTitle": "Shop performance — ClaritAuto",
+        "mainHeading": "Shop Performance",
+        "inSidebar": true,
+        "redirected": false,
+        "snippet": "EXECUTIVE INTELLIGENCE | Shop Performance | Floor throughput, estimate approval velocity, and financial production metrics. | 7 Days | 30 Days | 90 Days | 1 Year | ACTIVE VEHICLES | 2 | Currently on floor | OVERDUE PROMISES | 0 | Past promised ETA | BAY OCCUPANCY | 0 / 7 | Stalls currently in use | AVG CYCLE TIME | — | Turna"
+      },
+      "/branches": {
+        "targetPath": "/branches",
+        "finalUrl": "https://dev-inspectos.kalindimarketing.com/branches",
+        "pageTitle": "Branches — ClaritAuto",
+        "mainHeading": "Shop Locations & Branches",
+        "inSidebar": true,
+        "redirected": false,
+        "snippet": "MULTI-SHOP OPERATIONS | Shop Locations & Branches | Switch active branch context. Staff permissions and customer data stay isolated per location. | Active Locations | QA UX Audit 2026-11-20 | Shop ID: f688f53e… | Current Active | Establish New Branch | Add a new physical location under your multi-shop organizat"
+      },
+      "/settings": {
+        "targetPath": "/settings",
+        "finalUrl": "https://dev-inspectos.kalindimarketing.com/settings",
+        "pageTitle": "Shop settings — ClaritAuto",
+        "mainHeading": "Shop Settings",
+        "inSidebar": true,
+        "redirected": false,
+        "snippet": "SYSTEM CONFIGURATION | Shop Settings | Configure workshop identity, pipeline statuses, inspection checklists, stalls, and staff access. | My Profile | Shop Profile | Staff & Roles | Bays & Vendors | Pipeline | DVI Templates | Appearance | Country | Choose your country | Ascension Island | Andorra | United Arab Emirates | Afgh"
+      }
+    },
+    "errors": [],
+    "warnings": [],
+    "sidebarItems": [
+      {
+        "text": "Board",
+        "href": "/board"
+      },
+      {
+        "text": "Work",
+        "href": "/work"
+      },
+      {
+        "text": "Schedule",
+        "href": "/schedule"
+      },
+      {
+        "text": "BayWatch",
+        "href": "/bays"
+      },
+      {
+        "text": "History",
+        "href": "/history"
+      },
+      {
+        "text": "Reports",
+        "href": "/reports"
+      },
+      {
+        "text": "Branches",
+        "href": "/branches"
+      },
+      {
+        "text": "Settings",
+        "href": "/settings"
+      }
+    ]
+  },
+  "Service Advisor": {
+    "routes": {
+      "/board": {
+        "targetPath": "/board",
+        "finalUrl": "https://dev-inspectos.kalindimarketing.com/board",
+        "pageTitle": "Live board — ClaritAuto",
+        "mainHeading": "Live Board",
+        "inSidebar": true,
+        "redirected": false,
+        "snippet": "Live Board | 2 active | 2 vehicles loaded · Realtime floor sync active | Schedule | Check in | All | Waiting | Drop-Off | Shuttle | Loaner | Tow | APPOINTMENT BOOKED | + Book | 0 | No vehicles in Appointment Booked | CHECKED IN / INTAKE | 2 | RO #1000 | QA Intake B | Drop-off | 2022 Toyota Camry | QAUXOWNERB | Synthetic QA check-in identit"
+      },
+      "/work": {
+        "targetPath": "/work",
+        "finalUrl": "https://dev-inspectos.kalindimarketing.com/work",
+        "pageTitle": "Work queues — ClaritAuto",
+        "mainHeading": "Work Queues",
+        "inSidebar": true,
+        "redirected": false,
+        "snippet": "FLOOR DISPATCH & COORDINATION | Work Queues | Actionable task streams for technicians, service advisors, and parts specialists. | My Assigned Work | Inspections & Approvals | Parts Blockers | QC Pending | Follow-ups | Customer Inquiries | 0 repair orders in queue | No pending orders in this queue. Everything is curr"
+      },
+      "/schedule": {
+        "targetPath": "/schedule",
+        "finalUrl": "https://dev-inspectos.kalindimarketing.com/schedule",
+        "pageTitle": "Appointments — ClaritAuto",
+        "mainHeading": "Appointments & Schedule",
+        "inSidebar": true,
+        "redirected": false,
+        "snippet": "FLOOR PLANNING & HANDOFFS | Appointments & Schedule | Scheduled customer arrivals, drop-offs, and vehicle collections (Asia/Calcutta). | Book Appointment | Today | Tomorrow | 0 booked for Fri, Nov 20 | No appointments scheduled for this date."
+      },
+      "/bays": {
+        "targetPath": "/bays",
+        "finalUrl": "https://dev-inspectos.kalindimarketing.com/bays",
+        "pageTitle": "BayWatch — ClaritAuto",
+        "mainHeading": "BayWatch",
+        "inSidebar": true,
+        "redirected": false,
+        "snippet": "FLOOR MANAGEMENT | BayWatch | Live status of physical shop stalls, vehicle assignments, and floor occupancy. | 0 / 7 occupied | 2 waiting for a bay | 0% | QA Audit Bay | GENERAL | Available / Open | Assign Vehicle | Bay 1 | LIFT | Available / Open | Assign Vehicle | Bay 2 | LIFT | Available / Open | Assign Vehicle | Bay 3 | GEN"
+      },
+      "/history": {
+        "targetPath": "/history",
+        "finalUrl": "https://dev-inspectos.kalindimarketing.com/history",
+        "pageTitle": "Service history — ClaritAuto",
+        "mainHeading": "All Service Records",
+        "inSidebar": true,
+        "redirected": false,
+        "snippet": "SERVICE AUDIT & RECORDS | All Service Records | Historical lookup across all active and completed repair orders. | All | Active | Archived | 2 matching records found | 2 loaded | RO #1000 | QA Intake B | ACTIVE | 2022 Toyota Camry | QAUXOWNERB | Created Nov 20, 2026 | View Details | RO #1001 | QA Intake B | ACTIVE | 2022 Toyota Cam"
+      },
+      "/reports": {
+        "targetPath": "/reports",
+        "finalUrl": "https://dev-inspectos.kalindimarketing.com/reports",
+        "pageTitle": "Shop performance — ClaritAuto",
+        "mainHeading": "Shop Performance",
+        "inSidebar": true,
+        "redirected": false,
+        "snippet": "EXECUTIVE INTELLIGENCE | Shop Performance | Floor throughput, estimate approval velocity, and financial production metrics. | 7 Days | 30 Days | 90 Days | 1 Year | ACTIVE VEHICLES | 2 | Currently on floor | OVERDUE PROMISES | 0 | Past promised ETA | BAY OCCUPANCY | 0 / 7 | Stalls currently in use | AVG CYCLE TIME | — | Turna"
+      },
+      "/branches": {
+        "targetPath": "/branches",
+        "finalUrl": "https://dev-inspectos.kalindimarketing.com/branches",
+        "pageTitle": "Branches — ClaritAuto",
+        "mainHeading": "",
+        "inSidebar": false,
+        "redirected": false,
+        "snippet": "Only owners and branch operators can manage multi-shop branches."
+      },
+      "/settings": {
+        "targetPath": "/settings",
+        "finalUrl": "https://dev-inspectos.kalindimarketing.com/settings",
+        "pageTitle": "Shop settings — ClaritAuto",
+        "mainHeading": "Shop Settings",
+        "inSidebar": true,
+        "redirected": false,
+        "snippet": "SYSTEM CONFIGURATION | Shop Settings | Configure workshop identity, pipeline statuses, inspection checklists, stalls, and staff access. | My Profile | Staff & Roles | Bays & Vendors | Pipeline | DVI Templates | Appearance | My Profile | Your name and contact identity displayed on repair orders, digital inspections,"
+      }
+    },
+    "errors": [],
+    "warnings": [],
+    "sidebarItems": [
+      {
+        "text": "Board",
+        "href": "/board"
+      },
+      {
+        "text": "Work",
+        "href": "/work"
+      },
+      {
+        "text": "Schedule",
+        "href": "/schedule"
+      },
+      {
+        "text": "BayWatch",
+        "href": "/bays"
+      },
+      {
+        "text": "History",
+        "href": "/history"
+      },
+      {
+        "text": "Reports",
+        "href": "/reports"
+      },
+      {
+        "text": "Settings",
+        "href": "/settings"
+      }
+    ]
+  },
+  "Technician": {
+    "routes": {
+      "/board": {
+        "targetPath": "/board",
+        "finalUrl": "https://dev-inspectos.kalindimarketing.com/board",
+        "pageTitle": "Live board — ClaritAuto",
+        "mainHeading": "Live Board",
+        "inSidebar": true,
+        "redirected": false,
+        "snippet": "Live Board | 2 active | 2 vehicles loaded · Realtime floor sync active | Schedule | All | Waiting | Drop-Off | Shuttle | Loaner | Tow | APPOINTMENT BOOKED | 0 | No vehicles in Appointment Booked | CHECKED IN / INTAKE | 2 | RO #1000 | QA Intake B | Drop-off | 2022 Toyota Camry | QAUXOWNERB | Synthetic QA check-in identity audit. Do not "
+      },
+      "/work": {
+        "targetPath": "/work",
+        "finalUrl": "https://dev-inspectos.kalindimarketing.com/work",
+        "pageTitle": "Work queues — ClaritAuto",
+        "mainHeading": "Work Queues",
+        "inSidebar": true,
+        "redirected": false,
+        "snippet": "FLOOR DISPATCH & COORDINATION | Work Queues | Actionable task streams for technicians, service advisors, and parts specialists. | My Assigned Work | Inspections & Approvals | Parts Blockers | QC Pending | 0 repair orders in queue | No pending orders in this queue. Everything is currently dispatched or completed."
+      },
+      "/schedule": {
+        "targetPath": "/schedule",
+        "finalUrl": "https://dev-inspectos.kalindimarketing.com/schedule",
+        "pageTitle": "Appointments — ClaritAuto",
+        "mainHeading": "Appointments & Schedule",
+        "inSidebar": true,
+        "redirected": false,
+        "snippet": "FLOOR PLANNING & HANDOFFS | Appointments & Schedule | Scheduled customer arrivals, drop-offs, and vehicle collections (Asia/Calcutta). | Today | Tomorrow | 0 booked for Fri, Nov 20 | No appointments scheduled for this date."
+      },
+      "/bays": {
+        "targetPath": "/bays",
+        "finalUrl": "https://dev-inspectos.kalindimarketing.com/bays",
+        "pageTitle": "BayWatch — ClaritAuto",
+        "mainHeading": "BayWatch",
+        "inSidebar": true,
+        "redirected": false,
+        "snippet": "FLOOR MANAGEMENT | BayWatch | Live status of physical shop stalls, vehicle assignments, and floor occupancy. | 0 / 7 occupied | 2 waiting for a bay | 0% | QA Audit Bay | GENERAL | Available / Open | Bay 1 | LIFT | Available / Open | Bay 2 | LIFT | Available / Open | Bay 3 | GENERAL | Available / Open | Bay 4 | GENERAL | Availa"
+      },
+      "/history": {
+        "targetPath": "/history",
+        "finalUrl": "https://dev-inspectos.kalindimarketing.com/history",
+        "pageTitle": "Service history — ClaritAuto",
+        "mainHeading": "All Service Records",
+        "inSidebar": true,
+        "redirected": false,
+        "snippet": "SERVICE AUDIT & RECORDS | All Service Records | Historical lookup across all active and completed repair orders. | All | Active | Archived | 2 matching records found | 2 loaded | RO #1000 | QA Intake B | ACTIVE | 2022 Toyota Camry | QAUXOWNERB | Created Nov 20, 2026 | View Details | RO #1001 | QA Intake B | ACTIVE | 2022 Toyota Cam"
+      },
+      "/reports": {
+        "targetPath": "/reports",
+        "finalUrl": "https://dev-inspectos.kalindimarketing.com/reports",
+        "pageTitle": "Shop performance — ClaritAuto",
+        "mainHeading": "",
+        "inSidebar": false,
+        "redirected": false,
+        "snippet": "Shop performance reports are restricted to owners and service advisors."
+      },
+      "/branches": {
+        "targetPath": "/branches",
+        "finalUrl": "https://dev-inspectos.kalindimarketing.com/branches",
+        "pageTitle": "Branches — ClaritAuto",
+        "mainHeading": "",
+        "inSidebar": false,
+        "redirected": false,
+        "snippet": "Only owners and branch operators can manage multi-shop branches."
+      },
+      "/settings": {
+        "targetPath": "/settings",
+        "finalUrl": "https://dev-inspectos.kalindimarketing.com/settings",
+        "pageTitle": "Shop settings — ClaritAuto",
+        "mainHeading": "Shop Settings",
+        "inSidebar": true,
+        "redirected": false,
+        "snippet": "SYSTEM CONFIGURATION | Shop Settings | Configure workshop identity, pipeline statuses, inspection checklists, stalls, and staff access. | My Profile | Staff & Roles | Bays & Vendors | Pipeline | DVI Templates | Appearance | My Profile | Your name and contact identity displayed on repair orders, digital inspections,"
+      }
+    },
+    "errors": [],
+    "warnings": [],
+    "sidebarItems": [
+      {
+        "text": "Board",
+        "href": "/board"
+      },
+      {
+        "text": "Work",
+        "href": "/work"
+      },
+      {
+        "text": "Schedule",
+        "href": "/schedule"
+      },
+      {
+        "text": "BayWatch",
+        "href": "/bays"
+      },
+      {
+        "text": "History",
+        "href": "/history"
+      },
+      {
+        "text": "Settings",
+        "href": "/settings"
+      }
+    ]
+  },
+  "Parts Specialist": {
+    "routes": {
+      "/board": {
+        "targetPath": "/board",
+        "finalUrl": "https://dev-inspectos.kalindimarketing.com/board",
+        "pageTitle": "Live board — ClaritAuto",
+        "mainHeading": "Live Board",
+        "inSidebar": true,
+        "redirected": false,
+        "snippet": "Live Board | 2 active | 2 vehicles loaded · Realtime floor sync active | Schedule | All | Waiting | Drop-Off | Shuttle | Loaner | Tow | APPOINTMENT BOOKED | 0 | No vehicles in Appointment Booked | CHECKED IN / INTAKE | 2 | RO #1000 | QA Intake B | Drop-off | 2022 Toyota Camry | QAUXOWNERB | Synthetic QA check-in identity audit. Do not "
+      },
+      "/work": {
+        "targetPath": "/work",
+        "finalUrl": "https://dev-inspectos.kalindimarketing.com/work",
+        "pageTitle": "Work queues — ClaritAuto",
+        "mainHeading": "Work Queues",
+        "inSidebar": true,
+        "redirected": false,
+        "snippet": "FLOOR DISPATCH & COORDINATION | Work Queues | Actionable task streams for technicians, service advisors, and parts specialists. | My Assigned Work | Inspections & Approvals | Parts Blockers | QC Pending | 0 repair orders in queue | No pending orders in this queue. Everything is currently dispatched or completed."
+      },
+      "/schedule": {
+        "targetPath": "/schedule",
+        "finalUrl": "https://dev-inspectos.kalindimarketing.com/schedule",
+        "pageTitle": "Appointments — ClaritAuto",
+        "mainHeading": "Appointments & Schedule",
+        "inSidebar": true,
+        "redirected": false,
+        "snippet": "FLOOR PLANNING & HANDOFFS | Appointments & Schedule | Scheduled customer arrivals, drop-offs, and vehicle collections (Asia/Calcutta). | Today | Tomorrow | 0 booked for Fri, Nov 20 | No appointments scheduled for this date."
+      },
+      "/bays": {
+        "targetPath": "/bays",
+        "finalUrl": "https://dev-inspectos.kalindimarketing.com/bays",
+        "pageTitle": "BayWatch — ClaritAuto",
+        "mainHeading": "BayWatch",
+        "inSidebar": true,
+        "redirected": false,
+        "snippet": "FLOOR MANAGEMENT | BayWatch | Live status of physical shop stalls, vehicle assignments, and floor occupancy. | 0 / 7 occupied | 2 waiting for a bay | 0% | QA Audit Bay | GENERAL | Available / Open | Bay 1 | LIFT | Available / Open | Bay 2 | LIFT | Available / Open | Bay 3 | GENERAL | Available / Open | Bay 4 | GENERAL | Availa"
+      },
+      "/history": {
+        "targetPath": "/history",
+        "finalUrl": "https://dev-inspectos.kalindimarketing.com/history",
+        "pageTitle": "Service history — ClaritAuto",
+        "mainHeading": "All Service Records",
+        "inSidebar": true,
+        "redirected": false,
+        "snippet": "SERVICE AUDIT & RECORDS | All Service Records | Historical lookup across all active and completed repair orders. | All | Active | Archived | 2 matching records found | 2 loaded | RO #1000 | QA Intake B | ACTIVE | 2022 Toyota Camry | QAUXOWNERB | Created Nov 20, 2026 | View Details | RO #1001 | QA Intake B | ACTIVE | 2022 Toyota Cam"
+      },
+      "/reports": {
+        "targetPath": "/reports",
+        "finalUrl": "https://dev-inspectos.kalindimarketing.com/reports",
+        "pageTitle": "Shop performance — ClaritAuto",
+        "mainHeading": "",
+        "inSidebar": false,
+        "redirected": false,
+        "snippet": "Shop performance reports are restricted to owners and service advisors."
+      },
+      "/branches": {
+        "targetPath": "/branches",
+        "finalUrl": "https://dev-inspectos.kalindimarketing.com/branches",
+        "pageTitle": "Branches — ClaritAuto",
+        "mainHeading": "",
+        "inSidebar": false,
+        "redirected": false,
+        "snippet": "Only owners and branch operators can manage multi-shop branches."
+      },
+      "/settings": {
+        "targetPath": "/settings",
+        "finalUrl": "https://dev-inspectos.kalindimarketing.com/settings",
+        "pageTitle": "Shop settings — ClaritAuto",
+        "mainHeading": "Shop Settings",
+        "inSidebar": true,
+        "redirected": false,
+        "snippet": "SYSTEM CONFIGURATION | Shop Settings | Configure workshop identity, pipeline statuses, inspection checklists, stalls, and staff access. | My Profile | Staff & Roles | Bays & Vendors | Pipeline | DVI Templates | Appearance | My Profile | Your name and contact identity displayed on repair orders, digital inspections,"
+      }
+    },
+    "errors": [],
+    "warnings": [],
+    "sidebarItems": [
+      {
+        "text": "Board",
+        "href": "/board"
+      },
+      {
+        "text": "Work",
+        "href": "/work"
+      },
+      {
+        "text": "Schedule",
+        "href": "/schedule"
+      },
+      {
+        "text": "BayWatch",
+        "href": "/bays"
+      },
+      {
+        "text": "History",
+        "href": "/history"
+      },
+      {
+        "text": "Settings",
+        "href": "/settings"
+      }
+    ]
+  }
+}

@@ -1,3 +1,4 @@
+import { useRuntime } from "@/lib/admin";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -27,6 +28,7 @@ import { parseAppError } from "@/lib/errors";
 import {
   statusesQuery,
   vendorsQuery,
+  activeBayOrders,
   baysQuery,
   staffQuery,
   boardQuery,
@@ -35,12 +37,18 @@ import {
 } from "@/lib/shop-data";
 import { transitionOrder } from "@/api/shop.functions";
 
+function toLocalDatetimeInput(date: Date) {
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
 export function TransitionDialog({
   order,
   onClose,
+  targetStatusCode,
 }: {
   order: BoardOrder | null;
   onClose: () => void;
+  targetStatusCode?: string;
 }) {
   const { data: statuses = [] } = useQuery(statusesQuery);
   const { data: vendors = [] } = useQuery(vendorsQuery);
@@ -48,6 +56,7 @@ export function TransitionDialog({
   const { data: staff = [] } = useQuery(staffQuery);
   const { data: board = [] } = useQuery(boardQuery);
   const { can } = useAuth();
+  const baysEnabled = useRuntime().data?.features?.bays !== false;
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [tech, setTech] = useState("");
@@ -62,15 +71,17 @@ export function TransitionDialog({
   useEffect(() => {
     if (!order) return;
     const cur = statuses.find((s) => s.id === order.current_status_id);
-    const next = statuses.find((s) => cur && s.step_order > cur.step_order);
+    const next = targetStatusCode
+      ? statuses.find((s) => s.status_code === targetStatusCode)
+      : statuses.find((s) => cur && s.step_order > cur.step_order);
     setTarget(next?.id ?? null);
     setVendor(order.parts_vendor_id ?? "");
-    setQc(order.qc_status === "passed");
+    setQc(false);
     setEta("");
     setNotes("");
     setTech(order.assigned_technician_id ?? "");
     setBay(order.bay_id ?? "");
-  }, [order, statuses]);
+  }, [order, statuses, targetStatusCode]);
 
   const tgt = useMemo(() => statuses.find((s) => s.id === target), [statuses, target]);
   const cur = useMemo(
@@ -85,36 +96,57 @@ export function TransitionDialog({
     order?.dvi_status !== "sent" &&
     order?.dvi_status !== "approved";
   const techs = staff.filter((s) => s.is_active && s.role === "technician");
-  const techOptions = techs.length ? techs : staff.filter((s) => s.is_active);
+  const techOptions = [
+    ...techs,
+    ...staff.filter((s) => s.is_active && ["owner", "mso_admin"].includes(s.role)),
+  ];
   const busyBays = new Set(
-    board.filter((o) => o.id !== order?.id && o.bay_id).map((o) => o.bay_id),
+    activeBayOrders(board, statuses)
+      .filter((o) => o.id !== order?.id && o.bay_id)
+      .map((o) => o.bay_id),
   );
   const needsVendor = !!tgt?.requires_parts_vendor;
+  const failedCheck = order?.qc_status === "failed" && !!tgt?.is_terminal;
   const needsQc = !!tgt?.requires_qc_signoff && !!tgt?.is_terminal && order?.qc_status !== "passed";
   const askEta = tgt?.time_select_mode === 2 || tgt?.time_select_mode === 4;
 
   async function submit() {
-    if (!order?.id || !tgt) return;
+    if (!order?.id || !tgt || failedCheck) return;
     setBusy(true);
     try {
+      const etaTime = eta ? new Date(eta).getTime() : NaN;
+      const etaMinutes =
+        !isNaN(etaTime) && etaTime > Date.now()
+          ? Math.max(1, Math.round((etaTime - Date.now()) / (60 * 1000)))
+          : !isNaN(Number(eta)) && Number(eta) > 0
+            ? Number(eta)
+            : undefined;
+
       const res = await transitionOrder({
         data: {
           orderId: order.id,
           statusId: tgt.id,
           expectedVersion: order.row_version ?? undefined,
-          etaMinutes: eta ? Number(eta) : undefined,
+          etaMinutes,
           partsVendorId: vendor || undefined,
-          qcSignoff: qc_ || undefined,
+          qcSignoff: (needsQc && qc_) || undefined,
           notes: notes || undefined,
           technicianId:
             startsLabor && tech && tech !== order.assigned_technician_id ? tech : undefined,
-          bayId: startsLabor && bay && bay !== order.bay_id ? bay : undefined,
+          bayId: baysEnabled && startsLabor && bay && bay !== order.bay_id ? bay : undefined,
         },
       });
       if (!res.ok) {
         const e = parseAppError(res.error);
         toast.error(e.retryAfterSeconds ? `${e.message} (${e.retryAfterSeconds}s)` : e.message);
-        if (e.code === "STALE_VERSION") qc.invalidateQueries({ queryKey: ["board"] });
+        if (e.code === "STALE_VERSION") {
+          await Promise.all([
+            qc.invalidateQueries({ queryKey: ["board"] }),
+            qc.invalidateQueries({ queryKey: ["order", order.id] }),
+          ]);
+          onClose();
+          toast.message("Order changed. Review the refreshed order and reopen Move.");
+        }
         return;
       }
       toast.success(`RO #${order.ro_number} → ${tgt.label}`, {
@@ -142,7 +174,7 @@ export function TransitionDialog({
     <Dialog open={!!order} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="flex max-h-[85dvh] w-[calc(100%-2rem)] max-w-lg flex-col gap-0 overflow-hidden p-0">
         <DialogHeader className="shrink-0 border-b px-5 py-4 pr-12">
-          <DialogTitle className="font-display text-2xl">
+          <DialogTitle className="text-xl font-bold">
             Move RO #{order?.ro_number}{" "}
             <span className="text-muted-foreground">· {order && customerLabel(order)}</span>
           </DialogTitle>
@@ -156,7 +188,10 @@ export function TransitionDialog({
                   variant="ghost"
                   key={s.id}
                   disabled={current}
-                  onClick={() => setTarget(s.id)}
+                  onClick={() => {
+                    setQc(false);
+                    setTarget(s.id);
+                  }}
                   className={cn(
                     "h-auto w-full items-center justify-start gap-3 whitespace-normal rounded-md border px-3 py-2 text-left text-sm transition-colors",
                     target === s.id ? "border-primary bg-primary/10" : "hover:bg-accent",
@@ -204,8 +239,9 @@ export function TransitionDialog({
               role="alert"
               className="rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive"
             >
-              Send the inspection to the customer before moving this order on. Open the order's
-              Inspection tab to send it.
+              {can("dvi.send")
+                ? "Send the inspection from the Inspection tab before advancing this order."
+                : "Ask the service advisor to publish the inspection before advancing this order."}
             </p>
           )}
           {startsLabor && (
@@ -214,7 +250,11 @@ export function TransitionDialog({
               <div>
                 <Label>Technician *</Label>
                 <Select value={tech} onValueChange={setTech} disabled={!can("ro.assign_bay")}>
-                  <SelectTrigger aria-invalid={!tech} className={cn(!tech && "border-destructive")}>
+                  <SelectTrigger
+                    aria-label="Technician"
+                    aria-invalid={!tech}
+                    className={cn(!tech && "border-destructive")}
+                  >
                     <SelectValue placeholder="Choose technician" />
                   </SelectTrigger>
                   <SelectContent>
@@ -233,9 +273,13 @@ export function TransitionDialog({
               </div>
               <div>
                 <Label>Bay</Label>
-                <Select value={bay} onValueChange={setBay} disabled={!can("ro.assign_bay")}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Choose bay" />
+                <Select
+                  value={bay}
+                  onValueChange={setBay}
+                  disabled={!baysEnabled || !can("ro.assign_bay")}
+                >
+                  <SelectTrigger aria-label="Bay">
+                    <SelectValue placeholder={baysEnabled ? "Choose bay" : "Bays disabled"} />
                   </SelectTrigger>
                   <SelectContent>
                     {bays.map((b) => (
@@ -249,7 +293,13 @@ export function TransitionDialog({
               </div>
             </div>
           )}
-          {needsQc && (
+          {failedCheck && (
+            <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm">
+              Quality control failed. Complete rework and record a fresh pass in Work &amp; QC
+              before handover.
+            </p>
+          )}
+          {needsQc && !failedCheck && (
             <label className="flex items-center gap-2 text-sm">
               <Checkbox
                 checked={qc_}
@@ -260,18 +310,86 @@ export function TransitionDialog({
             </label>
           )}
           {askEta && (
-            <div>
-              <Label htmlFor="eta">Time estimate (minutes)</Label>
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-1">
+                <Label htmlFor="eta">Promised pickup</Label>
+                {eta && !isNaN(new Date(eta).getTime()) && (
+                  <span className="text-[11px] font-mono text-primary font-semibold">
+                    Target:{" "}
+                    {new Date(eta).toLocaleString(undefined, {
+                      weekday: "short",
+                      month: "short",
+                      day: "numeric",
+                      hour: "numeric",
+                      minute: "2-digit",
+                    })}
+                  </span>
+                )}
+              </div>
               <Input
                 id="eta"
-                type="number"
-                min={0}
-                placeholder={
-                  tgt?.default_duration_minutes ? String(tgt.default_duration_minutes) : "Optional"
-                }
+                type="datetime-local"
                 value={eta}
                 onChange={(e) => setEta(e.target.value)}
               />
+              <p className="text-xs text-muted-foreground">
+                {order?.eta_due_at
+                  ? `Leave blank to keep ${new Date(order.eta_due_at).toLocaleString()}.`
+                  : "Leave blank to keep the pickup time unset."}
+                {tgt.default_duration_minutes > 0 &&
+                  ` Internal stage target: ${tgt.default_duration_minutes} min.`}
+              </p>
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                <span className="text-[11px] text-muted-foreground mr-1">Presets:</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const now = new Date();
+                    now.setMinutes(now.getMinutes() + (tgt?.default_duration_minutes || 30));
+                    setEta(toLocalDatetimeInput(now));
+                  }}
+                  className="min-h-11 rounded-md border border-border/60 bg-card/60 px-2 py-0.5 text-[11px] font-medium text-foreground hover:bg-primary/10 hover:text-primary transition-colors"
+                >
+                  +{tgt?.default_duration_minutes || 30} min
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const now = new Date();
+                    now.setHours(now.getHours() + 2);
+                    setEta(toLocalDatetimeInput(now));
+                  }}
+                  className="min-h-11 rounded-md border border-border/60 bg-card/60 px-2 py-0.5 text-[11px] font-medium text-foreground hover:bg-primary/10 hover:text-primary transition-colors"
+                >
+                  +2 Hours
+                </button>
+                {new Date().getHours() < 17 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const now = new Date();
+                      now.setHours(17, 0, 0, 0);
+                      if (now.getTime() <= Date.now()) now.setDate(now.getDate() + 1);
+                      setEta(toLocalDatetimeInput(now));
+                    }}
+                    className="min-h-11 rounded-md border border-border/60 bg-card/60 px-2 py-0.5 text-[11px] font-medium text-foreground hover:bg-primary/10 hover:text-primary transition-colors"
+                  >
+                    Today 5 PM
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const now = new Date();
+                    now.setDate(now.getDate() + 1);
+                    now.setHours(17, 0, 0, 0);
+                    setEta(toLocalDatetimeInput(now));
+                  }}
+                  className="min-h-11 rounded-md border border-border/60 bg-card/60 px-2 py-0.5 text-[11px] font-medium text-foreground hover:bg-primary/10 hover:text-primary transition-colors"
+                >
+                  Tomorrow 5 PM
+                </button>
+              </div>
             </div>
           )}
           <div>
@@ -284,17 +402,18 @@ export function TransitionDialog({
             />
           </div>
         </div>
-        <DialogFooter className="shrink-0 gap-2 border-t bg-background px-5 py-4 sm:space-x-0">
+        <DialogFooter className="shrink-0 gap-2 border-t bg-surface px-5 py-3 max-sm:grid max-sm:grid-cols-[auto_1fr] sm:space-x-0">
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
           <Button
-            className="h-auto min-h-9 whitespace-normal"
+            className="h-auto min-h-12 whitespace-normal"
             onClick={submit}
             disabled={
               !tgt ||
               busy ||
               (needsVendor && !vendor) ||
+              failedCheck ||
               (needsQc && !qc_) ||
               (startsLabor && !tech) ||
               dviBlocked

@@ -85,8 +85,8 @@ flow; existing API/webhook code is retained but is not called by these actions.
 
 ## Persona workflows
 
-Work provides technician assignments, inspection/approval handoffs, parts blockers, QC, and follow-ups. Each repair order includes approved repair tasks, labor clocks, parts requests, customer questions, itemized invoices and manual payment/refund records. Schedule manages appointments and collection; Reports covers shop and branch performance; Branches creates and switches explicitly authorized shops.
+Advisors inspect vehicles, publish estimates and acknowledge customer decisions. Technicians perform approved repairs and rework. Quality analysts verify the result. Try Demo on the homepage shows all six roles in one visit or separate rehearsals. Each repair order includes approved repair tasks, labor clocks, parts requests, customer questions, itemized invoices and manual payment/refund records. Schedule manages appointments and collection; Reports covers shop and branch performance; Branches creates and switches explicitly authorized shops.
 
 Customers can ask questions, see invoices, book collection and leave feedback through their service link. The `/customer` page provides verified-email vehicle/service history without creating staff access. Open inspections can queue edits/photos on the device for later conflict-safe sync.
 
-This release requires migration **0016**, the updated frontend/Node server and, for managed Cloud deployments, the updated `customer-portal` function. See [workflow release and deployment instructions](docs/implementation/persona-workflows.md). Payments remain manual records; WhatsApp remains click-to-chat.
+This release requires the database through **0033** (commit **0029** before **0030**), the updated frontend/Node server and, for managed Cloud deployments, the updated `customer-portal` function. See [workflow release and deployment instructions](docs/implementation/persona-workflows.md). Payments remain manual records; WhatsApp remains click-to-chat.

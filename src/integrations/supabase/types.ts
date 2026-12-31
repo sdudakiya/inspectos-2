@@ -24,6 +24,38 @@ export type Database = {
         };
         Relationships: [];
       };
+      app_role_permissions: {
+        Row: {
+          role: Database["public"]["Enums"]["app_role"];
+          permission: string;
+          enabled: boolean;
+          updated_by: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          role: Database["public"]["Enums"]["app_role"];
+          permission: string;
+          enabled?: boolean;
+          updated_by?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          role?: Database["public"]["Enums"]["app_role"];
+          permission?: string;
+          enabled?: boolean;
+          updated_by?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "app_role_permissions_updated_by_fkey";
+            columns: ["updated_by"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       appointments: {
         Row: {
           id: string;
@@ -38,6 +70,11 @@ export type Database = {
           state: string;
           note: string | null;
           created_at: string;
+          promised_pickup_at: string | null;
+          customer_id: string | null;
+          vehicle_id: string | null;
+          collected_at: string | null;
+          collected_by: string | null;
         };
         Insert: {
           id?: string;
@@ -52,6 +89,11 @@ export type Database = {
           state?: string;
           note?: string | null;
           created_at?: string;
+          promised_pickup_at?: string | null;
+          customer_id?: string | null;
+          vehicle_id?: string | null;
+          collected_at?: string | null;
+          collected_by?: string | null;
         };
         Update: {
           id?: string;
@@ -66,6 +108,11 @@ export type Database = {
           state?: string;
           note?: string | null;
           created_at?: string;
+          promised_pickup_at?: string | null;
+          customer_id?: string | null;
+          vehicle_id?: string | null;
+          collected_at?: string | null;
+          collected_by?: string | null;
         };
         Relationships: [
           {
@@ -73,6 +120,20 @@ export type Database = {
             columns: ["bay_id"];
             isOneToOne: false;
             referencedRelation: "bays";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "appointments_collected_by_fkey";
+            columns: ["collected_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "appointments_customer_id_fkey";
+            columns: ["customer_id"];
+            isOneToOne: false;
+            referencedRelation: "customers";
             referencedColumns: ["id"];
           },
           {
@@ -87,6 +148,13 @@ export type Database = {
             columns: ["shop_id"];
             isOneToOne: false;
             referencedRelation: "shops";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "appointments_vehicle_id_fkey";
+            columns: ["vehicle_id"];
+            isOneToOne: false;
+            referencedRelation: "vehicles";
             referencedColumns: ["id"];
           },
         ];
@@ -1020,6 +1088,8 @@ export type Database = {
           invoiced_total_cents: number | null;
           totals_currency: string | null;
           totals_updated_at: string | null;
+          qc_failed_at: string | null;
+          qc_failure_note: string | null;
         };
         Insert: {
           id?: string;
@@ -1050,6 +1120,8 @@ export type Database = {
           invoiced_total_cents?: number | null;
           totals_currency?: string | null;
           totals_updated_at?: string | null;
+          qc_failed_at?: string | null;
+          qc_failure_note?: string | null;
         };
         Update: {
           id?: string;
@@ -1080,6 +1152,8 @@ export type Database = {
           invoiced_total_cents?: number | null;
           totals_currency?: string | null;
           totals_updated_at?: string | null;
+          qc_failed_at?: string | null;
+          qc_failure_note?: string | null;
         };
         Relationships: [
           {
@@ -1855,13 +1929,17 @@ export type Database = {
           vehicle_model: string | null;
           license_plate: string | null;
           vin: string | null;
+          is_collected: boolean | null;
         };
         Relationships: [];
       };
     };
     Functions: {
       acknowledge_approval: { Args: { p_dvi: string }; Returns: undefined };
+      admin_change: { Args: { action_name: string; payload: Json }; Returns: Json };
+      admin_read: { Args: { section: string; target?: string }; Returns: Json };
       archive_order: { Args: { p_order: string }; Returns: undefined };
+      assign_advisor: { Args: { p_order: string; p_advisor: string }; Returns: undefined };
       assign_bay: {
         Args: { p_order: string; p_bay: string; p_expected_version?: number };
         Returns: Json;
@@ -1889,6 +1967,28 @@ export type Database = {
         };
         Returns: boolean;
       };
+      correct_order_identity: {
+        Args: {
+          p_order: string;
+          p_customer: string;
+          p_vehicle: string;
+          p_reason: string;
+          p_expected_version: number;
+        };
+        Returns: undefined;
+      };
+      create_dvi_finding: {
+        Args: {
+          p_dvi: string;
+          p_category: string;
+          p_title: string;
+          p_condition: string;
+          p_notes: string;
+          p_cost: number;
+          p_request_id: string;
+        };
+        Returns: string;
+      };
       create_service_link: { Args: { p_order: string }; Returns: Json };
       current_shop_id: { Args: Record<PropertyKey, never>; Returns: string };
       customer_services: { Args: { p_order?: string }; Returns: Json };
@@ -1897,12 +1997,15 @@ export type Database = {
       dvi_send_before_review: { Args: { p_dvi: string }; Returns: Json };
       dvi_start: { Args: { p_order: string; p_template?: string }; Returns: string };
       dvi_submit: { Args: { p_dvi: string }; Returns: undefined };
+      grant_app_manager: { Args: { p_user_id: string; p_shop_id?: string }; Returns: undefined };
       has_permission: { Args: { _perm: string }; Returns: boolean };
       has_role: {
         Args: { _user_id: string; _role: Database["public"]["Enums"]["app_role"] };
         Returns: boolean;
       };
       manage_branch: { Args: { p_name?: string; p_shop?: string }; Returns: string };
+      my_permissions: { Args: Record<PropertyKey, never>; Returns: string[] };
+      my_workspaces: { Args: Record<PropertyKey, never>; Returns: Json };
       operations_action: {
         Args: { p_action: string; p_order?: string; p_data?: Json };
         Returns: Json;
@@ -1972,8 +2075,13 @@ export type Database = {
         };
         Returns: string;
       };
+      repair_context: { Args: { p_order: string }; Returns: Json };
       request_replacement_link: { Args: { p_token: string; p_phone: string }; Returns: undefined };
       require_permission: { Args: { _perm: string }; Returns: string };
+      require_vehicle_available: {
+        Args: { p_shop: string; p_vehicle: string; p_except?: string };
+        Returns: undefined;
+      };
       revoke_service_document: { Args: { p_document: string }; Returns: undefined };
       revoke_service_links: { Args: { p_order: string }; Returns: undefined };
       role_permissions: {
@@ -1993,6 +2101,10 @@ export type Database = {
         };
         Returns: string;
       };
+      save_inspection_template: {
+        Args: { p_title: string; p_categories: Json; p_default: boolean; p_template?: string };
+        Returns: string;
+      };
       search_orders: {
         Args: {
           p_query?: string;
@@ -2006,11 +2118,16 @@ export type Database = {
         Returns: Json;
       };
       seed_shop: { Args: { p_shop: string; p_with_samples?: boolean }; Returns: undefined };
+      set_role_permissions: {
+        Args: { p_role: Database["public"]["Enums"]["app_role"]; p_permissions: string[] };
+        Returns: undefined;
+      };
       set_staff_active: { Args: { p_user_id: string; p_active: boolean }; Returns: undefined };
       set_whatsapp_consent: {
         Args: { p_customer: string; p_opt_in: boolean; p_source?: string };
         Returns: undefined;
       };
+      stock_balances: { Args: { p_page?: number }; Returns: Json };
       transition_order: {
         Args: {
           p_order: string;
@@ -2025,9 +2142,25 @@ export type Database = {
         };
         Returns: Json;
       };
+      update_profile_name: {
+        Args: { p_first_name: string; p_last_name?: string };
+        Returns: undefined;
+      };
+      work_queue_page: { Args: { p_queue: string; p_page?: number }; Returns: Json };
+      workspace_role: {
+        Args: Record<PropertyKey, never>;
+        Returns: Database["public"]["Enums"]["app_role"];
+      };
     };
     Enums: {
-      app_role: "mso_admin" | "owner" | "advisor" | "technician" | "parts_specialist";
+      app_role:
+        | "mso_admin"
+        | "owner"
+        | "advisor"
+        | "technician"
+        | "parts_specialist"
+        | "app_manager"
+        | "quality_analyst";
     };
     CompositeTypes: Record<never, never>;
   };

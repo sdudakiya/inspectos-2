@@ -56,6 +56,8 @@ export const portalPayloadSchema = z.object({
   statusCode: z.string(),
   eta: z.string().nullable(),
   isComplete: z.boolean(),
+  isArchived: z.boolean().optional(),
+  isCollected: z.boolean().optional(),
   advisor: z.string().nullable(),
   updatedAt: z.string(),
   checkedInAt: z.string(),
@@ -99,3 +101,8 @@ export type PortalPayload = Omit<z.infer<typeof portalPayloadSchema>, "items" | 
   documents: PortalDocument[];
 };
 export type PortalResult = ({ ok: true } & PortalPayload) | { ok: false; message: string };
+
+export function hasCollectedVehicle(data: Pick<PortalPayload, "isCollected" | "status">): boolean {
+  // Older managed portal serializers can omit the flag while preserving the database's label.
+  return data.isCollected ?? data.status === "Vehicle collected";
+}

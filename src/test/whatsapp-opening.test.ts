@@ -43,7 +43,13 @@ function caller(allowed = true, visibleOrder: typeof order | null = order) {
   });
   return {
     context: {
-      supabase: { rpc: vi.fn().mockResolvedValue({ data: allowed, error: null }), from },
+      supabase: {
+        rpc: vi.fn(async (name: string) => ({
+          data: name === "current_shop_id" ? "shop" : allowed,
+          error: null,
+        })),
+        from,
+      },
       userId: "staff",
     },
     queries,

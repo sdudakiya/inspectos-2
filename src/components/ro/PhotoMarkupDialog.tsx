@@ -62,7 +62,7 @@ function drawShape(ctx: CanvasRenderingContext2D, s: Shape, lw: number) {
   ctx.shadowBlur = 0;
 }
 
-/** Lets a tech circle / arrow / scribble on a photo; resolves with the marked-up JPEG (or the untouched file). */
+/** Lets an advisor circle / arrow / scribble on a photo; resolves with the marked-up JPEG (or the untouched file). */
 export function PhotoMarkupDialog({
   file,
   onCancel,

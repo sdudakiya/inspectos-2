@@ -1,11 +1,13 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+
+import { Brand } from "@/components/Brand";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
-import { Panel, Field, inputClass } from "@/components/operations/ActionForm";
+import { Field, inputClass } from "@/components/operations/ActionForm";
 export const Route = createFileRoute("/customer")({
   ssr: false,
   head: () => ({
@@ -30,6 +32,7 @@ function Customer() {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [reset, setReset] = useState(false);
   const [signup, setSignup] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -45,7 +48,14 @@ function Customer() {
   async function auth() {
     setBusy(true);
     try {
-      if (signup) {
+      if (reset) {
+        const { error } = await supabase.auth.resetPasswordForEmail(email, {
+          redirectTo: window.location.origin + "/reset-password",
+        });
+        if (error) throw error;
+        setMessage("If that email has an account, a reset link is on its way.");
+        setReset(false);
+      } else if (signup) {
         const { error } = await supabase.auth.signUp({
           email,
           password,
@@ -82,23 +92,29 @@ function Customer() {
     }
   }
   return (
-    <div className="mx-auto max-w-4xl space-y-6 px-5 py-10">
-      <Link to="/" className="text-sm text-primary underline">
-        ClaritAuto
+    <div className="customer-access mx-auto min-h-dvh max-w-xl space-y-6 px-5 pt-[calc(20px+env(safe-area-inset-top))] pb-10">
+      <Link to="/" className="inline-flex">
+        <Brand />
       </Link>
       <div>
-        <p className="label-caps text-primary">Customer account</p>
-        <h1 className="mt-2 text-3xl font-bold">My vehicles & service history</h1>
+        <h1 className="text-4xl font-extrabold tracking-tight">
+          {session ? "My vehicles" : "Service history"}
+        </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Use the verified email address on your shop records to find visits across your vehicles.
-          You can also use a service link without an account.
+          {session
+            ? "Visits linked to your verified email."
+            : "Use the email you gave your shop. You can also open a service link without an account."}
         </p>
       </div>
       {loading ? (
         <p>Loading…</p>
       ) : !session ? (
-        <Panel title={signup ? "Create a customer account" : "Sign in to your service history"}>
+        <section className="ticket">
+          <h2 className="mb-4 text-xl font-bold">
+            {reset ? "Reset password" : signup ? "Create a customer account" : "Customer sign in"}
+          </h2>
           <form
+            key={reset ? "reset" : signup ? "register" : "login"}
             className="space-y-4"
             onSubmit={(e) => {
               e.preventDefault();
@@ -115,42 +131,70 @@ function Customer() {
                 onChange={(e) => setEmail(e.target.value)}
               />
             </Field>
-            <Field label="Password">
-              <input
-                className={inputClass}
-                type="password"
-                autoComplete={signup ? "new-password" : "current-password"}
-                minLength={8}
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </Field>
-            <Button disabled={busy}>
-              {busy ? "Please wait…" : signup ? "Create account" : "Sign in"}
+            {!reset && (
+              <Field label="Password">
+                <input
+                  className={inputClass}
+                  type="password"
+                  autoComplete={signup ? "new-password" : "current-password"}
+                  minLength={8}
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+              </Field>
+            )}
+            <Button className="w-full" disabled={busy}>
+              {busy
+                ? "Please wait…"
+                : reset
+                  ? "Send reset link"
+                  : signup
+                    ? "Create account"
+                    : "Sign in"}
             </Button>
             <button
               type="button"
-              className="ml-4 text-sm underline"
-              onClick={() => setSignup(!signup)}
+              className="block min-h-11 w-full text-sm font-semibold text-primary"
+              onClick={() => {
+                setMessage("");
+                if (reset) setReset(false);
+                else setSignup(!signup);
+              }}
             >
-              {signup ? "Already have an account? Sign in" : "Create customer account"}
+              {reset
+                ? "Back to sign in"
+                : signup
+                  ? "Already have an account? Sign in"
+                  : "Create customer account"}
             </button>
-            <Link to="/reset-password" className="block text-sm underline">
-              Reset password
-            </Link>
+            {!reset && !signup && (
+              <button
+                className="block min-h-11 w-full text-sm text-muted-foreground"
+                type="button"
+                onClick={() => {
+                  setReset(true);
+                  setMessage("");
+                }}
+              >
+                Reset password
+              </button>
+            )}
             {message && (
               <p role="status" className="text-sm">
                 {message}
               </p>
             )}
           </form>
-        </Panel>
+        </section>
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-4 text-sm">
             <span>{session.user.email}</span>
-            <button className="underline" onClick={() => void signOut()}>
+            <button
+              className="ml-auto min-h-11 rounded-md border px-3"
+              onClick={() => void signOut()}
+            >
               Sign out
             </button>
             {me?.shop && (
@@ -175,18 +219,21 @@ function Customer() {
             </p>
           ) : (
             records.data.map((r) => (
-              <Panel
-                key={r.id}
-                title={r.vehicle}
-                description={`${r.shop} · ${r.plate ?? ""} · RO #${r.roNumber}`}
-              >
-                <p className="text-sm">
-                  {r.status} · Visit opened {new Date(r.createdAt).toLocaleDateString()}
-                </p>
-                <Button variant="secondary" disabled={busy} onClick={() => void open(r.id)}>
+              <article className="owner-car ticket space-y-3" key={r.id}>
+                <div className="flex flex-wrap justify-between gap-1 text-sm font-semibold text-muted-foreground">
+                  <span>{r.shop}</span>
+                  <span>RO #{r.roNumber}</span>
+                </div>
+                <h2 className="text-2xl font-bold">{r.vehicle}</h2>
+                {r.plate && <span className="plate">{r.plate}</span>}
+                <div className="flex flex-wrap justify-between gap-1 border-t pt-3 text-sm">
+                  <strong className="text-primary">{r.status}</strong> Visit opened{" "}
+                  {new Date(r.createdAt).toLocaleDateString()}
+                </div>
+                <Button className="w-full" disabled={busy} onClick={() => void open(r.id)}>
                   Open service record
                 </Button>
-              </Panel>
+              </article>
             ))
           )}
         </>

@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Car, ClipboardCheck, MessageCircle, Timer, Warehouse } from "lucide-react";
+import { ArrowRight, ChevronRight, Clock3, MessageCircle, Warehouse } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { etaState, formatDuration, useNow } from "@/lib/time";
@@ -14,9 +14,9 @@ const WAIT_LABEL: Record<string, string> = {
 };
 const DVI_LABEL: Record<string, string> = {
   not_started: "Inspection not started",
-  in_progress: "DVI In progress",
-  sent: "Share action recorded",
-  approved: "Customer decisions recorded",
+  in_progress: "Inspection in progress",
+  sent: "Inspection shared",
+  approved: "Decisions recorded",
 };
 
 export function OrderCard({
@@ -24,99 +24,106 @@ export function OrderCard({
   bay,
   onMove,
   canMove,
+  nextAction,
 }: {
   order: BoardOrder;
   bay?: Bay | undefined;
   onMove: (o: BoardOrder) => void;
   canMove: boolean;
+  nextAction?: { label: string; tab: "inspection" | "parts" | "work" };
 }) {
   const now = useNow();
   const inStatus = order.status_updated_at
     ? (now - new Date(order.status_updated_at).getTime()) / 1000
     : 0;
-  const eta = etaState(order.eta_due_at, now);
+  const eta = order.is_collected ? null : etaState(order.eta_due_at, now);
   const dviStatus = order.dvi_status ?? "not_started";
   if (!order.id) return null;
 
   return (
-    <div
+    <article
       className={cn(
-        "group relative rounded-md border bg-card p-3 shadow-raised transition-colors hover:border-primary/50",
-        eta?.tone === "late" && "border-destructive/60",
+        "vehicle-card ticket flex flex-col gap-3",
+        eta?.tone === "late" && "ring-1 ring-destructive/45",
       )}
     >
-      <Link to="/ro/$orderId" params={{ orderId: order.id }} className="block">
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <div className="font-mono text-xs font-bold text-primary">RO #{order.ro_number}</div>
-            <div className="mt-0.5 font-medium leading-tight">{customerLabel(order)}</div>
-          </div>
-          <span className="rounded bg-secondary px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-secondary-foreground">
-            {WAIT_LABEL[order.wait_type ?? "dropoff"]}
+      <Link to="/ro/$orderId" params={{ orderId: order.id }} className="card-link block flex-1">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="font-mono text-xs font-semibold text-muted-foreground">
+            RO #{order.ro_number}
+          </span>
+          <span
+            className={cn(
+              "inline-flex items-center gap-1 text-xs font-semibold",
+              eta?.tone === "late"
+                ? "text-destructive"
+                : eta?.tone === "soon"
+                  ? "text-warning"
+                  : "text-muted-foreground",
+            )}
+          >
+            {order.is_collected ? (
+              "Vehicle collected"
+            ) : (
+              <>
+                <Clock3 size={14} />
+                {formatDuration(inStatus)}
+                {eta && " · " + eta.label}
+              </>
+            )}
           </span>
         </div>
-        <div className="mt-1.5 flex items-center gap-1.5 text-sm text-muted-foreground">
-          <Car className="h-3.5 w-3.5" />
-          <span className="truncate">{vehicleLabel(order)}</span>
-          {order.license_plate && (
-            <span className="font-mono text-[11px]">· {order.license_plate}</span>
+        <div className="car-name flex items-center justify-between gap-3">
+          <h3 className="text-xl font-bold">{vehicleLabel(order) || "Vehicle details pending"}</h3>
+          <ChevronRight size={20} className="shrink-0 text-primary" />
+        </div>
+        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm">
+          {order.license_plate && <span className="plate">{order.license_plate}</span>}
+          {customerLabel(order)}
+          {order.whatsapp_opt_in && (
+            <MessageCircle size={15} className="text-success" aria-label="WhatsApp opted in" />
           )}
         </div>
         {order.concern && (
-          <p className="mt-1.5 line-clamp-2 text-xs text-muted-foreground">{order.concern}</p>
+          <p className="mt-3 line-clamp-2 text-sm text-muted-foreground">{order.concern}</p>
         )}
-        <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px]">
-          <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 font-mono">
-            <Timer className="h-3 w-3" />
-            {formatDuration(inStatus)}
-          </span>
-          {eta && (
-            <span
-              className={cn(
-                "rounded px-1.5 py-0.5 font-mono",
-                eta.tone === "late" && "bg-destructive/20 text-destructive",
-                eta.tone === "soon" && "bg-warning/20 text-warning",
-                eta.tone === "ok" && "bg-muted text-muted-foreground",
-              )}
-            >
-              {eta.label}
-            </span>
-          )}
-          <span
-            className={cn(
-              "inline-flex items-center gap-1 rounded px-1.5 py-0.5",
-              dviStatus === "approved"
-                ? "bg-success/20 text-success"
-                : dviStatus === "sent"
-                  ? "bg-info/20 text-info"
-                  : "bg-warning/20 text-warning",
-            )}
-          >
-            <ClipboardCheck className="h-3 w-3" />
-            {DVI_LABEL[dviStatus] ?? DVI_LABEL.not_started}
-          </span>
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold text-muted-foreground">
           {bay && (
-            <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5">
-              <Warehouse className="h-3 w-3" />
+            <span className="inline-flex items-center gap-1">
+              <Warehouse size={14} />
               {bay.name}
             </span>
           )}
-          {order.whatsapp_opt_in && (
-            <MessageCircle className="h-3 w-3 text-success" aria-label="WhatsApp opted in" />
-          )}
+          {WAIT_LABEL[order.wait_type ?? "dropoff"]}
         </div>
       </Link>
-      {canMove && (
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => onMove(order)}
-          className="absolute bottom-2 right-2 h-6 w-6 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-foreground group-hover:opacity-100 focus:opacity-100"
-          aria-label={`Move RO ${order.ro_number}`}
+      {nextAction && (
+        <Link
+          to="/ro/$orderId"
+          params={{ orderId: order.id }}
+          search={{ tab: nextAction.tab }}
+          className="inline-flex items-center min-h-11 rounded-md px-2 py-1 text-sm font-medium text-primary hover:underline"
         >
-          <ArrowRight className="h-4 w-4" />
-        </Button>
+          {nextAction.label}
+        </Link>
       )}
-    </div>
+
+      <div className="flex min-h-11 items-center justify-between gap-2 border-t pt-2 text-[13px] font-semibold">
+        <span className={dviStatus === "approved" ? "text-success" : "text-foreground"}>
+          {DVI_LABEL[dviStatus] ?? DVI_LABEL.not_started}
+        </span>
+        {canMove && (
+          <Button
+            size="sm"
+            variant="secondary"
+            className="shrink-0"
+            onClick={() => onMove(order)}
+            aria-label={`Move RO ${order.ro_number}`}
+          >
+            Move <ArrowRight />
+          </Button>
+        )}
+      </div>
+    </article>
   );
 }
