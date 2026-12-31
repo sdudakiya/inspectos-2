@@ -27,7 +27,7 @@ fi
 for test_file in tests/database/*.test.sql; do
   if ! "$pg_bin/psql" -X -q -v ON_ERROR_STOP=1 -f "$test_file" >"$fixture_dir/test.log" 2>&1; then
     cat "$fixture_dir/test.log" >&2
-    failure="$(tail -n 1 "$fixture_dir/test.log" | tr '\n' ' ')"
+    failure="$(tail -n 8 "$fixture_dir/test.log" | tr '\n' ' ')"
     echo "::error title=Database regression failure::$test_file: $failure"
     exit 1
   fi
