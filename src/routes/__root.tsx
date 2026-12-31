@@ -87,7 +87,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     ],
     links: [
       { rel: "manifest", href: "/manifest.webmanifest" },
-      { rel: "apple-touch-icon", href: "/claritauto-mark.svg" },
+      { rel: "apple-touch-icon", href: "/claritauto-icon-180.png", sizes: "180x180" },
       { rel: "preload", as: "font", href: bodyFont, type: "font/woff2", crossOrigin: "anonymous" },
       { rel: "stylesheet", href: appCss },
       { rel: "icon", href: "/claritauto-mark.svg", type: "image/svg+xml" },

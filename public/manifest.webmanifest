@@ -9,6 +9,9 @@
   "background_color": "#f6f8fa",
   "theme_color": "#132736",
   "icons": [
-    { "src": "/claritauto-mark.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+    { "src": "/claritauto-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/claritauto-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/claritauto-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/claritauto-mark.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
   ]
 }

@@ -1,8 +1,15 @@
 // No private pages, API responses, vehicle media, portal URLs or session data in Cache Storage.
 const prefix = "claritauto-public-";
-const version = prefix + "1";
+const version = prefix + "2";
 const fallback = "/offline.html";
-const files = [fallback, "/manifest.webmanifest", "/claritauto-mark.svg"];
+const files = [
+  fallback,
+  "/manifest.webmanifest",
+  "/claritauto-mark.svg",
+  "/claritauto-icon-180.png",
+  "/claritauto-icon-192.png",
+  "/claritauto-icon-512.png",
+];
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(version).then((cache) => cache.addAll(files)));
 });
