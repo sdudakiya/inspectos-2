@@ -45,7 +45,6 @@ SET ROLE authenticated;
 SELECT current_shop_id() AS other_shop \gset
 SELECT adjust_stock_idempotent(:'request','{"sku":"PAD-1","title":"Brake pads","quantity":2,"note":"Other shop count"}');
 RESET ROLE;
-SET ROLE service_role;
 SELECT pg_temp.assert_true(
  (SELECT count(*)=1 AND sum(quantity)=4 FROM stock_movements WHERE shop_id=:'shop' AND sku='PAD-1')
  AND (SELECT count(*)=1 AND sum(quantity)=2 FROM stock_movements WHERE shop_id=:'other_shop' AND sku='PAD-1'),
