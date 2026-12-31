@@ -14,6 +14,7 @@ export function OfflineInspectionQueue() {
   const [jobs, setJobs] = useState<OfflineJob[]>([]);
   const [busy, setBusy] = useState(false);
   const [online, setOnline] = useState(true);
+  const [storageError, setStorageError] = useState<string | null>(null);
   const qc = useQueryClient();
   useEffect(() => {
     let active = true;
@@ -23,9 +24,17 @@ export function OfflineInspectionQueue() {
       if (me?.userId && me.shop?.id)
         void pendingInspections(me.userId, me.shop.id)
           .then((rows) => {
-            if (active) setJobs(rows);
+            if (active) {
+              setJobs(rows);
+              setStorageError(null);
+            }
           })
-          .catch(() => {});
+          .catch(() => {
+            if (active)
+              setStorageError(
+                "Saved inspection work could not be read from this device. Keep this page open and check browser storage before continuing.",
+              );
+          });
     };
     refresh();
     window.addEventListener("inspection-outbox", refresh);
@@ -76,7 +85,7 @@ export function OfflineInspectionQueue() {
     // The outbox read can finish after the browser fires its online event.
     if (online && hasPendingSaves) void flush(true);
   }, [flush, hasPendingSaves, online]);
-  if (!jobs.length && (online || !can("dvi.edit"))) return null;
+  if (!jobs.length && !storageError && (online || !can("dvi.edit"))) return null;
   return (
     <aside
       className="max-h-48 shrink-0 space-y-2 overflow-y-auto border-b bg-secondary px-4 py-3 text-sm"
@@ -103,6 +112,11 @@ export function OfflineInspectionQueue() {
           </Button>
         )}
       </div>
+      {storageError && (
+        <p className="text-xs font-medium text-destructive" role="alert" aria-live="assertive">
+          {storageError}
+        </p>
+      )}
       {jobs.map((job) => (
         <div key={job.id} className="flex flex-wrap items-center justify-between gap-2">
           <span>
