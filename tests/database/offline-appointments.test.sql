@@ -27,14 +27,16 @@ SELECT gen_random_uuid() AS request \gset
 SELECT book_appointment(:'request',jsonb_build_object(
  'title','Offline service','phone','+14155552671','kind','service',
  'startsAt',now()+interval '5 days 10 hours',
- 'endsAt',now()+interval '5 days 11 hours'
+ 'endsAt',now()+interval '5 days 11 hours',
+ 'promisedPickupAt',null
 )) AS appointment \gset
 UPDATE shops SET feature_flags=feature_flags||'{"appointment_capacity":1}' WHERE id=:'shop';
 SELECT pg_temp.assert_true(
  book_appointment(:'request',jsonb_build_object(
   'title','Offline service','phone','+14155552671','kind','service',
   'startsAt',now()+interval '5 days 10 hours',
-  'endsAt',now()+interval '5 days 11 hours'
+  'endsAt',now()+interval '5 days 11 hours',
+ 'promisedPickupAt',null
  ))=:'appointment'
  AND (SELECT count(*)=1 FROM appointments WHERE shop_id=:'shop'),
  'retry returns the original appointment without a duplicate or capacity check'

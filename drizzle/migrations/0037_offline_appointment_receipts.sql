@@ -22,8 +22,8 @@ RETURNS jsonb LANGUAGE sql STABLE SET search_path=public AS $$
    'kind',p_data->>'kind',
    'startsAtEpoch',extract(epoch FROM (p_data->>'startsAt')::timestamptz),
    'endsAtEpoch',extract(epoch FROM (p_data->>'endsAt')::timestamptz),
-   'promisedPickupAt',CASE WHEN p_data ? 'promisedPickupAt'
-     THEN extract(epoch FROM nullif(p_data->>'promisedPickupAt','')::timestamptz) END,
+   'promisedPickupAt',CASE WHEN nullif(p_data->>'promisedPickupAt','') IS NOT NULL
+     THEN extract(epoch FROM (p_data->>'promisedPickupAt')::timestamptz) END,
    'bayId',nullif(p_data->>'bayId','')::uuid,
    'note',left(p_data->>'note',1000)
  )
