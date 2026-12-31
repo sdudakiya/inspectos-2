@@ -14,7 +14,7 @@
 - Formatted the four release-gallery capture scripts so the repository-wide blocking lint command passes.
 - Added direct `dev` pushes to the GitHub verification workflow. CI passed on `e5648e9` with PostgreSQL security checks and the Node production build, on `25715ab` with the offline asset-cache tests, and on `e76ac24` with browser-storage durability changes.
 - The CI gate now installs Chromium and executes the existing real-browser workshop flows plus SQL and concurrency tests against one disposable database. This full gate passed on `9861663`.
-- Offline appointments and vehicle check-ins now use a durable shop/user-scoped outbox with server idempotency and validation. Local validation has 167 unit/component tests, typecheck, lint and production build passing; the check-in migration awaits the next full CI run. Hosted state remains unverified. See [validation](08-validation-report.md).
+- Offline appointments and vehicle check-ins now use a durable shop/user-scoped outbox with server idempotency and validation. Local validation has 167 unit/component tests, typecheck, lint and production build passing; the full Chromium and disposable PostgreSQL CI gate passed on `2da3fd4`. Hosted state remains unverified. See [validation](08-validation-report.md).
 
 ## Remaining release blockers and limits
 
