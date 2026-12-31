@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { OfflineInspectionQueue } from "@/components/operations/OfflineInspectionQueue";
 import type { OfflineJob } from "@/lib/offline-inspections";
@@ -54,7 +54,9 @@ it("syncs once when the queued finding becomes visible after reconnect", async (
         <OfflineInspectionQueue />
       </QueryClientProvider>,
     );
-    await screen.findByText(/inspection edits, appointments and stock adjustments can be queued/);
+    await screen.findByText(
+      /parts requests, inspection edits, appointments and stock adjustments can be queued/,
+    );
     act(() => window.dispatchEvent(new Event("inspection-outbox")));
     act(() => {
       online = true;
@@ -68,4 +70,33 @@ it("syncs once when the queued finding becomes visible after reconnect", async (
   } finally {
     connection.mockRestore();
   }
+});
+
+it("shows queued part details instead of describing the action as labor", async () => {
+  const partRequest: OfflineJob = {
+    id: "part-request",
+    kind: "work_action",
+    requestId: "request-id",
+    shopId: "shop",
+    userId: "advisor",
+    createdAt: "2026-12-26",
+    title: "Part request · Brake pads",
+    error: "Pending server sync",
+    args: {
+      action: "part_create",
+      orderId: "order",
+      data: { title: "Brake pads", sku: "PAD-001", quantity: 2 },
+    },
+  };
+  outbox.pendingInspections.mockResolvedValue([partRequest]);
+
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <OfflineInspectionQueue />
+    </QueryClientProvider>,
+  );
+
+  fireEvent.click(await screen.findByText("View queued details"));
+  expect(screen.getByText(/Part request · Brake pads · PAD-001 · Qty 2/)).toBeVisible();
+  expect(screen.queryByText(/Labor ·/)).toBeNull();
 });

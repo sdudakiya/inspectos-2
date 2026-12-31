@@ -100,7 +100,7 @@ export function OfflineInspectionQueue() {
         <strong>
           {online
             ? "Offline work outbox"
-            : "Offline · check-ins, order changes, repair tasks, labor clocks, inspection edits, appointments and stock adjustments can be queued on this device"}
+            : "Offline · check-ins, order changes, repair tasks, labor clocks, parts requests, inspection edits, appointments and stock adjustments can be queued on this device"}
         </strong>
         {!!jobs.length && (
           <span>
@@ -187,11 +187,15 @@ export function OfflineInspectionQueue() {
             )}
             {job.kind === "work_action" && (
               <details>
-                <summary className="cursor-pointer underline">View repair action</summary>
+                <summary className="cursor-pointer underline">View queued details</summary>
                 <p className="max-w-lg whitespace-pre-wrap py-2">
                   {job.args.action === "task"
                     ? `Task · ${String(job.args.data.state ?? "update")}`
-                    : `Labor · ${job.args.action === "clock_start" ? "start" : "stop"}`}
+                    : job.args.action === "clock_start" || job.args.action === "clock_stop"
+                      ? `Labor · ${job.args.action === "clock_start" ? "start" : "stop"}`
+                      : job.args.action === "part_create"
+                        ? `Part request · ${String(job.args.data.title ?? "New part")} · ${String(job.args.data.sku ?? "No SKU")} · Qty ${String(job.args.data.quantity ?? 1)}`
+                        : `Parts request · ${String(job.args.data.state ?? "update")}`}
                   {" · Pending server permission and repair workflow checks"}
                 </p>
               </details>
@@ -222,8 +226,8 @@ export function OfflineInspectionQueue() {
       ))}
       <p className="text-xs text-muted-foreground">
         Queued data is saved in this browser for this account and shop. Conflicts remain here for
-        review; syncing does not overwrite a newer finding. Stock changes are provisional until the
-        server accepts them.
+        review; syncing does not overwrite a newer finding. Stock and parts changes are provisional
+        until the server accepts them.
       </p>
     </aside>
   );
