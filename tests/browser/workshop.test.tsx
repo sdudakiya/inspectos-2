@@ -46,6 +46,7 @@ async function open(flow: string) {
   qc.setQueryData(["dvi-templates"], templates);
   qc.setQueryData(["operations", "invoices", shop, id], invoices);
   qc.setQueryData(["operations", "payment_records", shop, id], []);
+  qc.setQueryData(["operations", "payment_attempts", shop, id], []);
   qc.setQueryData(["service-totals", id, "USD"], { entryCurrency: "USD" });
   const key = ["dvi", id, "latest"];
   qc.setQueryData(key, dvi ? { dvi, items, template: null } : null);
