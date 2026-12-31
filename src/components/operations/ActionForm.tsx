@@ -113,6 +113,7 @@ export function ActionButton({
                 createdAt: new Date().toISOString(),
                 args: stock,
               });
+              actionRequest.current = null;
               queued = true;
             };
             if (!navigator.onLine) await queue();
@@ -123,6 +124,7 @@ export function ActionButton({
                   p_data: stock,
                 });
                 if (error) throw new Error(error.message);
+                actionRequest.current = null;
               } catch (error) {
                 if (!navigator.onLine) await queue();
                 else throw error;
@@ -180,6 +182,7 @@ export function ActionButton({
                 createdAt: new Date().toISOString(),
                 args: workAction,
               });
+              actionRequest.current = null;
               queued = true;
             };
             if (!navigator.onLine) await queue();
@@ -203,6 +206,7 @@ export function ActionButton({
                         p_data: workAction.data as Json,
                       });
                 if (error) throw new Error(parseAppError(error).message);
+                actionRequest.current = null;
               } catch (error) {
                 if (!navigator.onLine) await queue();
                 else throw error;

@@ -152,6 +152,74 @@ it("warns when a queued billing action has best-effort browser storage", async (
     online.mockRestore();
   }
 });
+it("creates a fresh request after a confirmed identical billing action", async () => {
+  const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
+  try {
+    render(
+      <ActionButton action="payment" orderId="ro" data={{ invoiceId: "inv", amountCents: 500 }}>
+        Record payment
+      </ActionButton>,
+    );
+    await click("Record payment");
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Record payment" })).toBeEnabled(),
+    );
+    await click("Record payment");
+    expect(mock.rpc).toHaveBeenCalledTimes(2);
+    const requestIds = mock.rpc.mock.calls.map(
+      ([, args]) => (args as { p_request_id: string }).p_request_id,
+    );
+    expect(requestIds[0]).toEqual(expect.any(String));
+    expect(requestIds[1]).toEqual(expect.any(String));
+    expect(requestIds[0]).not.toBe(requestIds[1]);
+  } finally {
+    online.mockRestore();
+  }
+});
+it("reuses the request after an unconfirmed billing action", async () => {
+  const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
+  mock.rpc
+    .mockRejectedValueOnce(new Error("Connection lost"))
+    .mockResolvedValueOnce({ error: null });
+  try {
+    render(
+      <ActionButton action="payment" orderId="ro" data={{ invoiceId: "inv", amountCents: 500 }}>
+        Record payment
+      </ActionButton>,
+    );
+    await click("Record payment");
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Record payment" })).toBeEnabled(),
+    );
+    await click("Record payment");
+    expect(mock.rpc).toHaveBeenCalledTimes(2);
+    expect(mock.rpc.mock.calls[0]).toEqual(mock.rpc.mock.calls[1]);
+  } finally {
+    online.mockRestore();
+  }
+});
+it("keeps repeated identical offline payments as separate queued transactions", async () => {
+  const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  try {
+    render(
+      <ActionButton action="payment" orderId="ro" data={{ invoiceId: "inv", amountCents: 500 }}>
+        Record payment
+      </ActionButton>,
+    );
+    await click("Record payment");
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Record payment" })).toBeEnabled(),
+    );
+    await click("Record payment");
+    expect(mock.queue).toHaveBeenCalledTimes(2);
+    const requestIds = mock.queue.mock.calls.map(
+      ([job]) => (job as { requestId: string }).requestId,
+    );
+    expect(requestIds[0]).not.toBe(requestIds[1]);
+  } finally {
+    online.mockRestore();
+  }
+});
 it("clearing the promised pickup preserves the booking render", async () => {
   const { container } = render(<Schedule />);
   await click("Book Appointment");

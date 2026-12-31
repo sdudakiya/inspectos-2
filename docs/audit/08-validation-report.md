@@ -22,7 +22,7 @@ The GitHub workflow at [verify.yml](../../.github/workflows/verify.yml) runs lin
 
 The workflow now uses `actions/checkout@v7` and `actions/setup-node@v7`. The full gate passed on [`f6fc2b6`](https://github.com/sdudakiya/inspectos-2/commit/f6fc2b6) in [run 98](https://github.com/sdudakiya/inspectos-2/actions/runs/53053755259); its run summary has no Node 20 deprecation annotation.
 
-After the queue durability messaging update, `src/test/audit-workflows.test.tsx` passed all 57 tests, `npm run typecheck` passed, and `npm run lint -- --no-warn-ignored` passed. This targeted run covers the new warning for best-effort browser storage on queued billing actions; it does not replace the full CI gate.
+After the queue durability and idempotency-key lifecycle updates, `src/test/audit-workflows.test.tsx` passed all 60 tests, `npm run typecheck` passed, and `npm run lint -- --no-warn-ignored` passed. Targeted regressions cover best-effort storage warnings, fresh keys after confirmed and locally queued transactions, reuse after an uncertain response, and repeated identical offline payments. This targeted run does not replace the full CI gate.
 
 ## Runtime and deployment boundaries
 
