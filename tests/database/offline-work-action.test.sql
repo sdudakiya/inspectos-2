@@ -78,6 +78,45 @@ SELECT pg_temp.reject(format(
  'SELECT operations_action_idempotent(%L,%L,%L,%L::jsonb)',
  :'invoice_request_id','invoice',:'order_id','{"number":"INV-OFFLINE-2","lines":[{"description":"Brake pads","quantity":1,"unitCents":24000}],"taxCents":0,"note":"Changed invoice payload"}'
 ),'invoice request ID cannot be reused with changed details','IDEMPOTENCY_KEY_REUSED');
+SELECT id AS invoice_id FROM invoices WHERE repair_order_id=:'order_id' AND number='INV-OFFLINE-1' \gset
+SELECT gen_random_uuid() AS attempt_request_id \gset
+SELECT record_failed_payment_attempt(:'order_id',:'invoice_id',:'attempt_request_id',1000,'cash','DECLINED','Card terminal declined payment') AS attempt_id \gset
+SELECT pg_temp.assert_true(
+ record_failed_payment_attempt(:'order_id',:'invoice_id',:'attempt_request_id',1000,'cash','DECLINED','Card terminal declined payment')=:'attempt_id'::uuid
+ AND (SELECT count(*)=1 FROM payment_attempts WHERE invoice_id=:'invoice_id' AND request_id=:'attempt_request_id'),
+ 'failed payment retry returns the original attempt without duplicating it'
+);
+SELECT pg_temp.reject(format(
+ 'SELECT record_failed_payment_attempt(%L,%L,%L,%s,%L,%L,%L)',
+ :'order_id',:'invoice_id',:'attempt_request_id',1000,'cash','DECLINED','Changed failure reason'
+),'failed payment request ID cannot be reused with changed details','IDEMPOTENCY_KEY_REUSED');
+SELECT gen_random_uuid() AS payment_request_id \gset
+SELECT operations_action_idempotent(:'payment_request_id','payment',:'order_id',
+ jsonb_build_object('invoiceId',:'invoice_id','amountCents',24000,'method','cash','reference','RCPT-OFFLINE-1','requestId',:'payment_request_id')) AS payment_result \gset
+SELECT pg_temp.assert_true(
+ operations_action_idempotent(:'payment_request_id','payment',:'order_id',
+ jsonb_build_object('invoiceId',:'invoice_id','amountCents',24000,'method','cash','reference','RCPT-OFFLINE-1','requestId',:'payment_request_id'))=:'payment_result'::jsonb
+ AND (SELECT count(*)=1 FROM payment_records WHERE invoice_id=:'invoice_id' AND kind='payment' AND request_id=:'payment_request_id'),
+ 'payment retry returns the original result without duplicating the payment'
+);
+SELECT gen_random_uuid() AS refund_request_id \gset
+SELECT operations_action_idempotent(:'refund_request_id','refund',:'order_id',
+ jsonb_build_object('invoiceId',:'invoice_id','amountCents',24000,'method','cash','reference','REFUND-OFFLINE-1','requestId',:'refund_request_id')) AS refund_result \gset
+SELECT pg_temp.assert_true(
+ operations_action_idempotent(:'refund_request_id','refund',:'order_id',
+ jsonb_build_object('invoiceId',:'invoice_id','amountCents',24000,'method','cash','reference','REFUND-OFFLINE-1','requestId',:'refund_request_id'))=:'refund_result'::jsonb
+ AND (SELECT count(*)=1 FROM payment_records WHERE invoice_id=:'invoice_id' AND kind='refund' AND request_id=:'refund_request_id'),
+ 'refund retry returns the original result without duplicating the refund'
+);
+SELECT gen_random_uuid() AS void_request_id \gset
+SELECT operations_action_idempotent(:'void_request_id','invoice_void',:'order_id',
+ jsonb_build_object('invoiceId',:'invoice_id')) AS void_result \gset
+SELECT pg_temp.assert_true(
+ operations_action_idempotent(:'void_request_id','invoice_void',:'order_id',
+ jsonb_build_object('invoiceId',:'invoice_id'))=:'void_result'::jsonb
+ AND (SELECT state='void' FROM invoices WHERE id=:'invoice_id'),
+ 'invoice void retry returns the original result without repeating the mutation'
+);
 SELECT id AS part_id FROM part_requests WHERE repair_order_id=:'order_id' AND sku='OFFLINE-PAD-1' \gset
 SELECT operations_action('part_update',:'order_id',jsonb_build_object('id',:'part_id','state','ordered','vendorId',:'vendor_id','unitCostCents',1250));
 SELECT gen_random_uuid() AS receipt_request_id \gset
