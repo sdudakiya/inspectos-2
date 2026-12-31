@@ -24,7 +24,12 @@ if [[ "${BROWSER_TESTS:-0}" == 1 ]]; then
   ./node_modules/.bin/vitest run --mode browser --config vitest.browser.config.ts
 fi
 for test_file in tests/database/*.test.sql; do
-  "$pg_bin/psql" -X -q -v ON_ERROR_STOP=1 -f "$test_file" >/dev/null
+  if ! "$pg_bin/psql" -X -q -v ON_ERROR_STOP=1 -f "$test_file" >"$fixture_dir/test.log" 2>&1; then
+    cat "$fixture_dir/test.log" >&2
+    failure="$(tail -n 1 "$fixture_dir/test.log" | tr '\n' ' ')"
+    echo "::error title=Database regression failure::$test_file: $failure"
+    exit 1
+  fi
 done
 node tests/database/concurrency.test.mjs
 # Independently regenerate the catalog contract, then compare it with the committed source.
