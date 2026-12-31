@@ -138,10 +138,15 @@ INSERT INTO auth.users(id,email,raw_user_meta_data)
  VALUES('92000001-0000-4000-8000-000000000011','offline-work-other@example.invalid','{"shop_name":"Other offline work"}');
 SET request.jwt.claim.sub='92000001-0000-4000-8000-000000000011';
 SET ROLE authenticated;
+SELECT quick_add_order('{"customer":{"firstName":"Other","lastName":"Shop","phoneMobile":"+14155552672"},"vehicle":{"year":2022,"make":"Honda","model":"Civic"}}') AS other_order_id \gset
 SELECT pg_temp.reject(format(
  'SELECT operations_action_idempotent(%L,%L,%L,%L::jsonb)',
  gen_random_uuid(),'clock_stop',:'order_id','{"note":"Cross shop"}'
 ),'cross-shop user cannot stop another shop clock','NOT_FOUND');
+SELECT pg_temp.reject(format(
+ 'SELECT operations_action_idempotent(%L,%L,%L,%L::jsonb)',
+ gen_random_uuid(),'invoice',:'order_id','{"number":"FOREIGN-1","lines":[{"description":"Brake repair","quantity":1,"unitCents":1000}],"note":"Foreign order"}'
+),'cross-shop user cannot issue an invoice for another shop order','NOT_FOUND');
 RESET ROLE;
 SELECT pg_temp.assert_true(
  (SELECT stopped_at=:'stopped'::timestamptz FROM labor_entries WHERE id=:'entry_id'),
