@@ -207,7 +207,7 @@
   {
     "function": "operations_action_idempotent",
     "arguments": "p_request_id uuid, p_action text, p_order uuid, p_data jsonb",
-    "sha256": "e68ca24b5766422ff080889de7c18337315a32166f9f6df93cc6669f9cdc9668"
+    "sha256": "08b4f534f68d9bf7a1e039a05887fec0d0b1cf10b1623f0f37e4c9c596c618b2"
   },
   {
     "function": "operations_report",
