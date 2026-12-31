@@ -64,6 +64,7 @@ SELECT pg_temp.reject(format(
  'SELECT operations_action_idempotent(%L,%L,%L,%L::jsonb)',
  :'part_request_id','part_create',:'order_id','{"title":"Changed part","sku":"OFFLINE-PAD-1","quantity":2}'
 ),'part request ID cannot be reused with changed details','IDEMPOTENCY_KEY_REUSED');
+UPDATE shops SET currency_code='USD' WHERE id=:'shop';
 SELECT gen_random_uuid() AS invoice_request_id \gset
 SELECT operations_action_idempotent(:'invoice_request_id','invoice',:'order_id',
  '{"number":"INV-OFFLINE-1","lines":[{"description":"Brake pads","quantity":1,"unitCents":24000}],"taxCents":0,"note":"Approved offline repair"}') AS invoice_result \gset
