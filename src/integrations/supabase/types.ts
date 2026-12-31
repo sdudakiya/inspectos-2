@@ -1962,10 +1962,7 @@ export type Database = {
         Args: { p_request_id: string; p_data: Json; p_order?: string };
         Returns: string;
       };
-      checkin_order_idempotent: {
-        Args: { p_request_id: string; p_data: Json };
-        Returns: string;
-      };
+      checkin_order_idempotent: { Args: { p_request_id: string; p_data: Json }; Returns: string };
       consume_api_rate_limit: {
         Args: {
           p_bucket: string;
