@@ -16,7 +16,7 @@ Validated in the `dev` worktree on 31 Dec 2026 after the offline outbox and PWA 
 | Disposable PostgreSQL suite | **NOT RUN**    | `npm run test:db` stopped because `pg_config` is not installed in this environment. SQL bootstrap and concurrency coverage therefore have not been revalidated in this turn.           |
 | Hosted acceptance/security  | **UNVERIFIED** | No hosted Supabase connection, staging users, or deployment credentials were used. RLS, storage, proxy headers, migrations, and runtime behavior need staging verification.            |
 
-The GitHub workflow at [verify.yml](../../.github/workflows/verify.yml) runs lint, unit/edge/database tests, and a Node build on pull requests and pushes to both `main` and `dev`. No GitHub Actions run was inspected for this work.
+The GitHub workflow at [verify.yml](../../.github/workflows/verify.yml) runs lint, unit/edge/database tests, and a Node build on pull requests and pushes to both `main` and `dev`. The `dev` push for commit [`e5648e9`](https://github.com/sdudakiya/inspectos-2/commit/e5648e9191f020f862fee8f78901076b15c80e51) completed successfully in [GitHub Actions](https://github.com/sdudakiya/inspectos-2/actions/runs/53007571256), including the disposable PostgreSQL rebuild/security checks and Node production build. This CI run supplies database validation that was unavailable in the local macOS environment; it does not verify hosted Supabase state or production deployment.
 
 ## Runtime and deployment boundaries
 
