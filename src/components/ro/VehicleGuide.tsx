@@ -1,5 +1,5 @@
 import { ArrowLeft, ArrowRight } from "lucide-react";
-import { VehiclePlaceholder } from "@/components/VehiclePlaceholder";
+import { VehicleDiagram } from "@/components/VehicleDiagram";
 
 const areas = [
   {
@@ -48,8 +48,7 @@ export function VehicleGuide({
   return (
     <div className="guide">
       <div className="guide-art">
-        <VehiclePlaceholder
-          className="vehicle-placeholder"
+        <VehicleDiagram
           ariaLabel={
             area
               ? `Vehicle diagram highlighting ${area.label.toLowerCase()}`

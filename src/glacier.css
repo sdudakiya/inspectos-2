@@ -176,7 +176,7 @@ html:not(.dark) .vehicle-card:nth-child(3n + 3) {
   right: -24px;
   width: 46%;
   height: 204px;
-  background: linear-gradient(135deg, transparent 35%, #ffffff80 36% 64%, transparent 65%);
+  background: url("./assets/clarit-overhead.webp") center/contain no-repeat;
   pointer-events: none;
 }
 .card-link > div:first-child {
@@ -268,7 +268,7 @@ html:not(.dark) .vehicle-card:nth-child(3n + 3) {
 .occupied-bay:before {
   content: "";
   display: block;
-  background: linear-gradient(90deg, transparent 42%, #ffffff8c 43% 57%, transparent 58%);
+  background: url("./assets/clarit-overhead.webp") center/contain no-repeat;
   height: clamp(275px, 70vw, 400px);
   width: 100%;
   transform: rotate(-90deg);
@@ -367,7 +367,7 @@ html:not(.dark) .vehicle-card:nth-child(3n + 3) {
   width: 66px;
   height: 103px;
   border-radius: 18px;
-  background: var(--glacier);
+  background: var(--glacier) url("./assets/clarit-overhead.webp") center/contain no-repeat;
 }
 .work-page article.ticket > div:first-child > p {
   font-size: 1rem;
@@ -519,7 +519,9 @@ html:not(.dark) .vehicle-card:nth-child(3n + 3) {
   aspect-ratio: 2;
   margin: auto;
 }
-.guide-art .vehicle-placeholder {
+.guide-art .vehicle-diagram {
+  max-width: none;
+  width: auto;
   position: absolute;
   top: 50%;
   left: 50%;
@@ -639,7 +641,7 @@ html:not(.dark) .vehicle-card:nth-child(3n + 3) {
     grid-area: 3/2;
   }
 }
-.guide-art .vehicle-placeholder {
+.guide-art .vehicle-diagram {
   pointer-events: none;
 }
 .guide-head progress {

@@ -22,7 +22,7 @@ import {
   ReceiptText,
 } from "lucide-react";
 import { useNow, formatDuration } from "@/lib/time";
-import { VehiclePlaceholder } from "@/components/VehiclePlaceholder";
+import { VehicleDiagram } from "@/components/VehicleDiagram";
 import {
   roles,
   stages,
@@ -834,7 +834,7 @@ function Workspace({
             </div>
           ) : (
             <div className="wd-car" data-done={stage === "done"}>
-              <VehiclePlaceholder className="vehicle-placeholder" ariaLabel="Vehicle diagram" />
+              <VehicleDiagram ariaLabel="Vehicle diagram" />
               {inspecting && (
                 <div className="wd-spot" style={{ left: area.x + "%", top: area.y + "%" }}>
                   <i key={v.check} />
