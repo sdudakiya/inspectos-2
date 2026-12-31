@@ -41,6 +41,10 @@ const mock = vi.hoisted(() => ({
   navigate: vi.fn(),
   sync: vi.fn(),
   pending: vi.fn(),
+  toastMessage: vi.fn(),
+}));
+vi.mock("sonner", () => ({
+  toast: { message: mock.toastMessage, error: vi.fn(), success: vi.fn() },
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: mock.rpc } }));
 vi.mock("@/lib/auth-context", () => ({
@@ -128,6 +132,25 @@ beforeEach(() => {
   mock.queue.mockResolvedValue("persistent");
   mock.pending.mockResolvedValue([]);
   mock.sync.mockResolvedValue(1);
+});
+it("warns when a queued billing action has best-effort browser storage", async () => {
+  mock.queue.mockResolvedValueOnce("best-effort");
+  const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  try {
+    render(
+      <ActionButton action="invoice" orderId="ro" data={{ number: "INV-1" }}>
+        Issue invoice
+      </ActionButton>,
+    );
+    await click("Issue invoice");
+    await waitFor(() => expect(mock.toastMessage).toHaveBeenCalledOnce());
+    expect(mock.toastMessage).toHaveBeenCalledWith("Invoice queued for sync", {
+      description:
+        "Browser storage is best effort. Reconnect and sync soon to avoid losing this action.",
+    });
+  } finally {
+    online.mockRestore();
+  }
 });
 it("clearing the promised pickup preserves the booking render", async () => {
   const { container } = render(<Schedule />);

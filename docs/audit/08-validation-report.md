@@ -20,6 +20,8 @@ Validated in the `dev` worktree on 1 Jan 2027 after sequential repair-order tran
 
 The GitHub workflow at [verify.yml](../../.github/workflows/verify.yml) runs lint, unit/edge tests, Chromium browser workflows, disposable PostgreSQL integrity/concurrency checks, and a Node build on pull requests and pushes to both `main` and `dev`. The full gate for [`7bcd2cc`](https://github.com/sdudakiya/inspectos-2/commit/7bcd2cc) passed in [run 95](https://github.com/sdudakiya/inspectos-2/actions/runs/53051819755), including migrations 0046–0048, 100-line invoice retry coverage, billing regressions, and cross-shop invoice denial. Local checks also pass: 183 tests in 24 files, lint, typecheck, and migration journal structure. Local `npm run test:db` cannot start because `pg_config` is unavailable. CI does not verify hosted Supabase state or production deployment.
 
+After the queue durability messaging update, `src/test/audit-workflows.test.tsx` passed all 57 tests, `npm run typecheck` passed, and `npm run lint -- --no-warn-ignored` passed. This targeted run covers the new warning for best-effort browser storage on queued billing actions; it does not replace the full CI gate.
+
 ## Runtime and deployment boundaries
 
 - The project uses React 19, TanStack Start, Supabase Auth/Postgres/Storage/Realtime, and SQL migrations. It is not the Vue/Nest architecture named in the master objective. Existing code has extensive tenant and transaction behavior, so a framework/backend rewrite remains a significant unresolved architecture decision.

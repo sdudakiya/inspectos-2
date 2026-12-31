@@ -90,6 +90,7 @@ export function ActionButton({
         setBusy(true);
         try {
           let queued = false;
+          let queueDurability: "persistent" | "best-effort" | undefined;
           if (action === "stock_adjust") {
             const payload = data ?? {};
             const stock = {
@@ -102,7 +103,7 @@ export function ActionButton({
             const queue = async () => {
               if (!me?.shop?.id)
                 throw new Error("Reconnect to your workshop before queueing stock.");
-              await queueInspection({
+              queueDurability = await queueInspection({
                 id: `stock:${requestId}`,
                 requestId,
                 kind: "stock",
@@ -127,7 +128,13 @@ export function ActionButton({
                 else throw error;
               }
             }
-            if (queued) toast.message("Stock adjustment queued for sync");
+            if (queued)
+              toast.message("Stock adjustment queued for sync", {
+                description:
+                  queueDurability === "persistent"
+                    ? "Persistent browser storage is enabled. It will sync when connected."
+                    : "Browser storage is best effort. Reconnect and sync soon to avoid losing this adjustment.",
+              });
           } else if (
             [
               "task",
@@ -152,7 +159,7 @@ export function ActionButton({
             const queue = async () => {
               if (!me?.shop?.id)
                 throw new Error("Reconnect to your workshop before queueing this action.");
-              await queueInspection({
+              queueDurability = await queueInspection({
                 id: `action:${requestId}`,
                 requestId,
                 kind: "work_action",
@@ -210,6 +217,12 @@ export function ActionButton({
                     : action.startsWith("part_")
                       ? "Parts change queued for sync"
                       : "Repair action queued for sync",
+                {
+                  description:
+                    queueDurability === "persistent"
+                      ? "Persistent browser storage is enabled. It will sync when connected."
+                      : "Browser storage is best effort. Reconnect and sync soon to avoid losing this action.",
+                },
               );
           } else await operate(action, orderId, data);
           onDone?.();
