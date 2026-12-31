@@ -1,3 +1,4 @@
+import { LoadingRows } from "@/components/ui/skeleton";
 import { useRuntime } from "@/lib/admin";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -145,7 +146,11 @@ function Schedule() {
     return () => clearTimeout(t);
   }, [searchTerm]);
 
-  const { data: customerSuggestions = [] } = useQuery({
+  const {
+    data: customerSuggestions = [],
+    isSuccess: searched,
+    isError: searchFailed,
+  } = useQuery({
     queryKey: ["schedule-customer-suggestions", me?.shop?.id, debouncedSearch],
     enabled: !!me?.shop?.id && showBooking && debouncedSearch.length >= 2 && !selectedCustomer,
     queryFn: async () => {
@@ -164,7 +169,7 @@ function Schedule() {
       const seen = new Set<string>();
 
       // 1. Search vehicles by plate
-      const { data: vehData } = await supabase
+      const { data: vehData, error: vehicleError } = await supabase
         .from("vehicles")
         .select(
           "id, year, make, model, license_plate, customers!inner(id, first_name, last_name, phone_mobile)",
@@ -172,6 +177,7 @@ function Schedule() {
         .eq("shop_id", me!.shop!.id)
         .ilike("license_plate", `%${safe}%`)
         .limit(4);
+      if (vehicleError) throw vehicleError;
 
       if (vehData) {
         for (const item of vehData) {
@@ -203,7 +209,7 @@ function Schedule() {
         `email.ilike.%${safe}%`,
       ];
       if (digits.length >= 3) ors.push(`phone_mobile.ilike.%${digits}%`);
-      const { data: custData } = await supabase
+      const { data: custData, error: customerError } = await supabase
         .from("customers")
         .select(
           "id, first_name, last_name, phone_mobile, vehicles(id, year, make, model, license_plate)",
@@ -212,6 +218,7 @@ function Schedule() {
         .or(ors.join(","))
         .limit(5);
 
+      if (customerError) throw customerError;
       if (custData) {
         for (const c of custData) {
           if (!seen.has(c.id)) {
@@ -471,43 +478,55 @@ function Schedule() {
               />
             </Field>
 
-            {customerSuggestions.length > 0 && !selectedCustomer && (
-              <div className="sm:col-span-2 rounded-xl border border-primary/30 bg-card p-2.5 shadow-lg space-y-1.5 animate-slide-down">
-                <p className="text-[11px] font-semibold text-muted-foreground px-1">
-                  Matching existing customer & vehicle in workshop:
+            {!selectedCustomer &&
+              searchTerm === debouncedSearch &&
+              searchTerm.length >= 2 &&
+              (searchFailed || (searched && !customerSuggestions.length)) && (
+                <p role="status" className="sm:col-span-2 text-sm text-muted-foreground">
+                  {searchFailed
+                    ? "Customer search failed. Check the connection and try again."
+                    : "No matching customer or vehicle. Try another phone number or continue with the details above."}
                 </p>
-                <div className="space-y-1 max-h-40 overflow-y-auto">
-                  {customerSuggestions.map((s) => (
-                    <button
-                      key={s.customerId}
-                      type="button"
-                      onClick={() => {
-                        setTitle(s.customerName);
-                        setPhone(s.phone);
-                        setSelectedCustomer({
-                          id: s.customerId,
-                          name: s.customerName,
-                          vehicleId: s.vehicleId,
-                        });
-                      }}
-                      className="w-full text-left rounded-lg p-2 text-xs hover:bg-primary/10 hover:text-primary transition-colors flex items-center justify-between gap-2 border border-border/30 bg-surface/50"
-                    >
-                      <div>
-                        <span className="font-semibold text-foreground">{s.customerName}</span>
-                        <span className="ml-2 font-mono text-[11px] text-muted-foreground">
-                          {s.phone}
-                        </span>
-                      </div>
-                      {s.vehicleText && (
-                        <span className="text-primary text-[11px] font-semibold bg-primary/10 px-2 py-0.5 rounded-md">
-                          {s.vehicleText}
-                        </span>
-                      )}
-                    </button>
-                  ))}
+              )}
+            {searchTerm === debouncedSearch &&
+              customerSuggestions.length > 0 &&
+              !selectedCustomer && (
+                <div className="sm:col-span-2 rounded-xl border border-primary/30 bg-card p-2.5 shadow-lg space-y-1.5 animate-slide-down">
+                  <p className="text-[11px] font-semibold text-muted-foreground px-1">
+                    Matching existing customer & vehicle in workshop:
+                  </p>
+                  <div className="space-y-1 max-h-40 overflow-y-auto">
+                    {customerSuggestions.map((s) => (
+                      <button
+                        key={s.customerId}
+                        type="button"
+                        onClick={() => {
+                          setTitle(s.customerName);
+                          setPhone(s.phone);
+                          setSelectedCustomer({
+                            id: s.customerId,
+                            name: s.customerName,
+                            vehicleId: s.vehicleId,
+                          });
+                        }}
+                        className="w-full text-left rounded-lg p-2 text-xs hover:bg-primary/10 hover:text-primary transition-colors flex items-center justify-between gap-2 border border-border/30 bg-surface/50"
+                      >
+                        <div>
+                          <span className="font-semibold text-foreground">{s.customerName}</span>
+                          <span className="ml-2 font-mono text-[11px] text-muted-foreground">
+                            {s.phone}
+                          </span>
+                        </div>
+                        {s.vehicleText && (
+                          <span className="text-primary text-[11px] font-semibold bg-primary/10 px-2 py-0.5 rounded-md">
+                            {s.vehicleText}
+                          </span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
 
             <Field label="Visit Type">
               <select className={inputClass} value={kind} onChange={(e) => setKind(e.target.value)}>
@@ -697,13 +716,11 @@ function Schedule() {
           </Button>
         </div>
       ) : appointments.isPending ? (
-        <div className="space-y-3">
-          <div className="h-28 rounded-2xl bg-card/40 animate-pulse" />
-          <div className="h-28 rounded-2xl bg-card/40 animate-pulse" />
-        </div>
+        <LoadingRows label="Loading appointments" count={3} variant="appointment" />
       ) : !list.length ? (
         <div className="rounded-2xl border border-dashed border-border/60 glass p-12 text-center text-xs text-muted-foreground">
-          No appointments scheduled for this date.
+          No appointments scheduled for this date. Choose another day or ask your advisor to book a
+          visit.
         </div>
       ) : (
         <div className="space-y-3">

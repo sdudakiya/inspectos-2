@@ -1,3 +1,4 @@
+import { LoadingRows } from "@/components/ui/skeleton";
 import { Grid, Status } from "./Grid";
 import { useEffect, useState } from "react";
 import { useLocation } from "@tanstack/react-router";
@@ -88,7 +89,8 @@ export function Admin() {
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [session, loading]);
-  if (loading || check.isPending) return <p className="p-8">Checking administrator access…</p>;
+  if (loading || check.isPending)
+    return <LoadingRows label="Loading administration" count={4} variant="row" />;
   if (!check.data?.manager)
     return (
       <main className="p-8">

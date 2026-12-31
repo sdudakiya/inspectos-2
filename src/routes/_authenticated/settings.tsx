@@ -1,3 +1,5 @@
+import { OptimisticSwitch } from "@/components/ui/OptimisticSwitch";
+import { LoadingRows } from "@/components/ui/skeleton";
 import "@/components/admin/admin.css";
 import { Access } from "@/components/admin/Access";
 import { ActionButton } from "@/components/operations/ActionForm";
@@ -660,7 +662,7 @@ function PipelineTab() {
   const statusesResult = useQuery(statusesQuery);
   const { data: statuses = [] } = statusesResult;
   const qc = useQueryClient();
-  const [pending, setPending] = useState(0);
+  if (statusesResult.isPending) return <LoadingRows label="Loading stages" variant="form" />;
   if (statusesResult.isError) {
     return (
       <div
@@ -674,16 +676,20 @@ function PipelineTab() {
       </div>
     );
   }
-  async function update(s: Status, patch: Partial<Status>) {
-    setPending((count) => count + 1);
-    try {
-      const { error } = await supabase.from("status_pipelines").update(patch).eq("id", s.id);
-      if (error) return err(error);
-      await qc.invalidateQueries({ queryKey: ["statuses"] });
-      toast.success(`${patch.label ?? s.label} settings saved`);
-    } finally {
-      setPending((count) => count - 1);
-    }
+  async function saveStage(s: Status, patch: Partial<Status>) {
+    const { error } = await supabase
+      .from("status_pipelines")
+      .update(patch)
+      .eq("id", s.id)
+      .select("id")
+      .single();
+    if (error) throw error;
+    await qc.invalidateQueries({ queryKey: ["statuses"] });
+  }
+  function update(s: Status, patch: Partial<Status>) {
+    return saveStage(s, patch)
+      .then(() => toast.success(`${patch.label ?? s.label} settings saved`))
+      .catch(err);
   }
   return (
     <div className="space-y-2">
@@ -691,10 +697,8 @@ function PipelineTab() {
         Rules apply when an order moves <i>into</i> the status. Changes save when you leave the
         field.
       </p>
-      {pending > 0 && (
-        <p role="status" className="text-sm">
-          Saving pipeline changes…
-        </p>
+      {!statuses.length && (
+        <p>No stages configured. Ask the shop administrator to restore the pipeline.</p>
       )}
       {statuses.map((s) => (
         <div key={s.id} className="ticket grid grid-cols-2 items-center gap-3 text-sm">
@@ -713,25 +717,29 @@ function PipelineTab() {
             />
           </div>
           <div className="col-span-full grid sm:grid-cols-2 gap-x-6">
-            <Toggle
+            <OptimisticSwitch
+              showLabel
               label="Needs vendor"
-              on={s.requires_parts_vendor}
-              set={(v) => update(s, { requires_parts_vendor: v })}
+              checked={s.requires_parts_vendor}
+              save={(v) => saveStage(s, { requires_parts_vendor: v })}
             />
-            <Toggle
+            <OptimisticSwitch
+              showLabel
               label="Needs QC"
-              on={s.requires_qc_signoff}
-              set={(v) => update(s, { requires_qc_signoff: v })}
+              checked={s.requires_qc_signoff}
+              save={(v) => saveStage(s, { requires_qc_signoff: v })}
             />
-            <Toggle
+            <OptimisticSwitch
+              showLabel
               label="Needs approved DVI"
-              on={s.requires_dvi_complete}
-              set={(v) => update(s, { requires_dvi_complete: v })}
+              checked={s.requires_dvi_complete}
+              save={(v) => saveStage(s, { requires_dvi_complete: v })}
             />
-            <Toggle
+            <OptimisticSwitch
+              showLabel
               label="Final step"
-              on={s.is_terminal}
-              set={(v) => update(s, { is_terminal: v })}
+              checked={s.is_terminal}
+              save={(v) => saveStage(s, { is_terminal: v })}
             />
           </div>
           <div>
@@ -767,14 +775,6 @@ function PipelineTab() {
         </div>
       ))}
     </div>
-  );
-}
-
-function Toggle({ label, on, set }: { label: string; on: boolean; set: (v: boolean) => void }) {
-  return (
-    <label className="flex min-h-12 justify-between items-center gap-2 border-b">
-      {label} <Switch checked={on} onCheckedChange={set} />
-    </label>
   );
 }
 
@@ -882,6 +882,8 @@ function DviTemplatesTab() {
     );
   }
 
+  if (templatesResult.isPending)
+    return <LoadingRows label="Loading inspection templates" variant="form" />;
   if (templatesResult.isError) {
     return (
       <div
@@ -1073,6 +1075,10 @@ function BaysTab() {
       <section>
         <h2 className="mb-3 text-xl font-bold">Bays</h2>
         <div className="space-y-1.5">
+          {baysResult.isPending && <LoadingRows label="Loading bays" />}
+          {baysResult.isSuccess && !bays.length && (
+            <p className="text-sm text-muted-foreground">No bays yet. Add your first bay below.</p>
+          )}
           {bays.map((b) => (
             <div
               key={b.id}
@@ -1134,23 +1140,31 @@ function BaysTab() {
       <section>
         <h2 className="mb-3 text-xl font-bold">Parts vendors</h2>
         <div className="space-y-1.5">
+          {vendorsResult.isPending && <LoadingRows label="Loading vendors" />}
+          {vendorsResult.isSuccess && !vendors.length && (
+            <p className="text-sm text-muted-foreground">
+              No vendors yet. Enter a vendor name below.
+            </p>
+          )}
           {vendors.map((v) => (
             <div
               key={v.id}
               className="flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm"
             >
               <span className="flex-1">{v.name}</span>
-              <Switch
+              <OptimisticSwitch
                 checked={v.is_active}
-                onCheckedChange={async (on) => {
+                save={async (on) => {
                   const { error } = await supabase
                     .from("parts_vendors")
                     .update({ is_active: on })
-                    .eq("id", v.id);
-                  if (error) return err(error);
-                  qc.invalidateQueries({ queryKey: ["vendors"] });
+                    .eq("id", v.id)
+                    .select("id")
+                    .single();
+                  if (error) throw error;
+                  await qc.invalidateQueries({ queryKey: ["vendors"] });
                 }}
-                aria-label="Active"
+                label={`Active vendor: ${v.name}`}
               />
             </div>
           ))}
@@ -1226,12 +1240,18 @@ function StaffTab() {
         </div>
       )}
       <div className="space-y-1.5">
+        {staffResult.isPending && <LoadingRows label="Loading staff" />}
+        {staffResult.isSuccess && !staff.length && (
+          <p className="text-sm text-muted-foreground">
+            No staff listed. Ask your administrator to invite team members.
+          </p>
+        )}
         {staff.map((s) => (
           <div
             key={s.id}
-            className="flex items-center gap-3 rounded-md border bg-card px-3 py-2 text-sm"
+            className="flex flex-wrap items-center gap-3 rounded-md border bg-card px-3 py-2 text-sm"
           >
-            <span className="flex-1">
+            <span className="min-w-32 flex-1 [overflow-wrap:anywhere]">
               {s.first_name} {s.last_name}{" "}
               <span className="text-muted-foreground">· {s.email}</span>
             </span>
@@ -1241,16 +1261,16 @@ function StaffTab() {
               <span className="label-caps">{s.role ? ROLE_LABELS[s.role as Role] : ""}</span>
             )}
             {can("staff.manage") && s.id !== me?.userId && s.role !== "app_manager" && (
-              <Switch
+              <OptimisticSwitch
                 checked={s.is_active}
-                aria-label="Active"
-                onCheckedChange={async (on) => {
+                label={`Active staff member: ${s.first_name || s.email}`}
+                save={async (on) => {
                   const { error } = await supabase.rpc("set_staff_active", {
                     p_user_id: s.id,
                     p_active: on,
                   });
-                  if (error) return err(error);
-                  qc.invalidateQueries({ queryKey: ["staff"] });
+                  if (error) throw error;
+                  await qc.invalidateQueries({ queryKey: ["staff"] });
                 }}
               />
             )}

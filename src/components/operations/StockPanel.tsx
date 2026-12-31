@@ -1,3 +1,4 @@
+import { LoadingRows } from "@/components/ui/skeleton";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth-context";
@@ -34,7 +35,14 @@ export function StockPanel() {
           Stock could not be loaded. <button onClick={() => void movements.refetch()}>Retry</button>
         </p>
       )}
-      {movements.isPending && <p role="status">Loading balances…</p>}
+      {movements.isPending && <LoadingRows label="Loading balances" count={2} variant="row" />}
+      {movements.isSuccess && !movements.data.items.length && (
+        <p className="text-sm text-muted-foreground">
+          {page
+            ? "No more stock entries. Go back to previous SKUs."
+            : "No stock recorded. Add an opening balance below."}
+        </p>
+      )}
       {movements.data?.items.map((item) => (
         <div key={item.sku} className="flex justify-between gap-3 border-t py-2 text-sm">
           <span>

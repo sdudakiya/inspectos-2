@@ -1,3 +1,4 @@
+import { LoadingRows } from "@/components/ui/skeleton";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -79,6 +80,10 @@ function Branches() {
           </div>
         ) : (
           <div className="space-y-2">
+            {branches.isPending && <LoadingRows label="Loading branches" count={2} variant="row" />}
+            {branches.isSuccess && !branches.data?.length && (
+              <p>No branches yet. Ask your shop owner to add a branch.</p>
+            )}
             {branches.data?.map((b) => {
               const isCurrent = b.id === me?.shop?.id;
               return (

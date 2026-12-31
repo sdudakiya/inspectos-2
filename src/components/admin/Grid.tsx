@@ -1,7 +1,12 @@
+import { LoadingRows } from "@/components/ui/skeleton";
 import { useState, type ReactNode } from "react";
 import { display, type Row } from "@/lib/admin";
 export function Status({ error }: { error: Error | null }) {
-  return <p role="status">{error ? error.message : "Loading…"}</p>;
+  return error ? (
+    <p role="alert">{error.message}</p>
+  ) : (
+    <LoadingRows label="Loading records" count={5} variant="row" />
+  );
 }
 export function Grid({
   rows,
@@ -24,7 +29,7 @@ export function Grid({
     : rows;
   const start = offset < rows.length ? offset : 0;
   return !rows.length ? (
-    <p className="muted">No matching records.</p>
+    <p className="muted">No matching records. Check your filters or try another search.</p>
   ) : (
     <>
       <div className="scroll" tabIndex={0} role="region" aria-label="Records">

@@ -161,7 +161,7 @@ const AppShell = () => {
           <div className="brand-icon grid h-8 w-8 place-items-center rounded-lg bg-primary font-display text-sm font-bold text-primary-foreground shadow-glow-primary">
             C
           </div>
-          <div className="leading-tight">
+          <div className="min-w-0 leading-tight">
             <div className="flex items-center gap-1 font-display text-sm font-bold">
               <span className="truncate">{me?.shop?.name ?? "ClaritAuto"}</span>
               <ChevronDown className="shrink-0" size={14} />
@@ -212,7 +212,7 @@ const AppShell = () => {
 
       <WorkspaceBar />
       {/* ── Main content ── */}
-      <main className="min-h-0 flex-1 overflow-auto">
+      <main className="min-h-0 min-w-0 flex-1 overflow-auto [scrollbar-gutter:stable]">
         <Outlet />
       </main>
 

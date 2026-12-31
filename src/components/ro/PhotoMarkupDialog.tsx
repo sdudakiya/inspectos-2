@@ -190,12 +190,12 @@ export function PhotoMarkupDialog({
             <Undo2 className="mr-1 h-4 w-4" /> Undo
           </Button>
         </div>
-        <div className="flex max-h-[60vh] justify-center overflow-hidden rounded-md bg-muted">
+        <div className="flex h-[min(60dvh,32rem)] items-center justify-center overflow-hidden rounded-md bg-muted">
           {bmp ? (
             <canvas
               ref={canvasRef}
               aria-label="Photo markup canvas"
-              className="max-h-[60vh] max-w-full cursor-crosshair touch-none object-contain"
+              className="max-h-full max-w-full cursor-crosshair touch-none object-contain"
               onPointerDown={(e) => {
                 e.currentTarget.setPointerCapture(e.pointerId);
                 const p = pos(e);
@@ -218,7 +218,7 @@ export function PhotoMarkupDialog({
               This photo could not be opened. Cancel and choose another image.
             </p>
           ) : (
-            <div className="h-64 w-full animate-pulse" />
+            <div className="load-shape h-full w-full bg-primary/10" />
           )}
         </div>
         <DialogFooter className="gap-2">

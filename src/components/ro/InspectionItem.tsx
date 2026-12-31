@@ -112,15 +112,13 @@ export function InspectionItem({
       );
       if (!active) return;
       if (error) {
+        setPhotos(Object.fromEntries(media.map((m) => [m.id, ""])));
         toast.error("Photos could not be loaded. Try refreshing.");
         return;
       }
-      const out: Record<string, string> = {};
-      data?.forEach((entry, index) => {
-        const m = media[index];
-        if (m && entry.signedUrl) out[m.id] = entry.signedUrl;
-      });
-      setPhotos(out);
+      setPhotos(
+        Object.fromEntries(media.map((m, index) => [m.id, data?.[index]?.signedUrl || ""])),
+      );
     }
     void sign();
     const timer = window.setInterval(() => void sign(), 45 * 60 * 1000);
@@ -512,6 +510,7 @@ export function InspectionItem({
               <div key={m.id} className="group relative">
                 <img
                   src={photos[m.id]}
+                  onError={() => setPhotos((prev) => ({ ...prev, [m.id]: "" }))}
                   alt={title}
                   className="h-20 w-28 rounded object-cover"
                   loading="lazy"
@@ -541,7 +540,20 @@ export function InspectionItem({
                   </button>
                 )}
               </div>
-            ) : null,
+            ) : photos[m.id] === undefined ? (
+              <span
+                key={m.id}
+                aria-label="Loading photo"
+                className="load-shape h-20 w-28 rounded bg-muted"
+              />
+            ) : (
+              <span
+                key={m.id}
+                className="grid h-20 w-28 place-items-center rounded bg-muted text-xs text-muted-foreground"
+              >
+                Photo unavailable
+              </span>
+            ),
           )}
         </div>
       )}

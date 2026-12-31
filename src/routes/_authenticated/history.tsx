@@ -6,7 +6,7 @@ import { useAuth } from "@/lib/auth-context";
 import { fetchBoardPage, BOARD_PAGE_SIZE, customerLabel, vehicleLabel } from "@/lib/shop-data";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
+import { LoadingRows } from "@/components/ui/skeleton";
 import {
   ArrowRight,
   Calendar,
@@ -148,11 +148,7 @@ function History() {
       )}
 
       {result.isLoading ? (
-        <div className="space-y-3">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-20 rounded-2xl" />
-          ))}
-        </div>
+        <LoadingRows label="Loading service history" count={4} variant="vehicle" />
       ) : (
         <div className="space-y-2.5">
           {orders.map((order) => (

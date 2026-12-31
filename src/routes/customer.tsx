@@ -1,3 +1,4 @@
+import { LoadingRows } from "@/components/ui/skeleton";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 
 import { Brand } from "@/components/Brand";
@@ -107,7 +108,7 @@ function Customer() {
         </p>
       </div>
       {loading ? (
-        <p>Loading…</p>
+        <LoadingRows label="Loading account" count={2} variant="form" />
       ) : !session ? (
         <section className="ticket">
           <h2 className="mb-4 text-xl font-bold">
@@ -211,7 +212,7 @@ function Customer() {
               </button>
             </p>
           ) : records.isPending ? (
-            <p>Loading records…</p>
+            <LoadingRows label="Loading service records" count={2} variant="vehicle" />
           ) : !records.data?.length ? (
             <p className="rounded border border-dashed p-6 text-sm">
               No service records match this verified email. Ask your shop to add this email to your

@@ -39,7 +39,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
+import { LoadingRows, Skeleton } from "@/components/ui/skeleton";
 import { TransitionDialog } from "@/components/board/TransitionDialog";
 import { InspectionPanel } from "@/components/ro/InspectionPanel";
 import { DocumentsPanel } from "@/components/ro/DocumentsPanel";
@@ -185,7 +185,7 @@ function OrderPage() {
 
   if (isLoading) {
     return (
-      <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6 animate-pulse">
+      <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6">
         <Skeleton className="h-6 w-32 rounded-lg" />
         <Skeleton className="h-32 w-full rounded-2xl" />
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -771,9 +771,10 @@ function OrderPage() {
               })}
             </ol>
 
-            {!history.length && !historyResult.isError && (
+            {historyResult.isLoading && <LoadingRows label="Loading activity" />}
+            {!history.length && historyResult.isSuccess && (
               <p className="py-6 text-center text-xs text-muted-foreground">
-                No audit trail events recorded yet.
+                No activity yet. Check back after the next order update.
               </p>
             )}
 

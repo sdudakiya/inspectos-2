@@ -144,10 +144,17 @@ function Reports() {
       )}
 
       {/* ── Content Skeletons ── */}
-      {report.isPending ? (
-        <div className="space-y-4">
-          <Skeleton className="h-64 rounded-2xl" />
-          <Skeleton className="h-48 rounded-2xl" />
+      {report.isSuccess && !report.data?.length ? (
+        <p>No activity for this period. Choose another date range.</p>
+      ) : report.isPending ? (
+        <div
+          className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"
+          role="status"
+          aria-label="Loading performance metrics"
+        >
+          {Array.from({ length: 8 }, (_, i) => (
+            <Skeleton key={i} className="h-28 rounded-2xl" />
+          ))}
         </div>
       ) : (
         report.data?.map((r) => {

@@ -1,3 +1,4 @@
+import { LoadingRows } from "@/components/ui/skeleton";
 import {
   CustomerConversation,
   ReplacementLink,
@@ -30,6 +31,14 @@ export const Route = createFileRoute("/portal/$token")({
       },
     ],
   }),
+  pendingMs: 0,
+  pendingMinMs: 0,
+  pendingComponent: () => (
+    <main className="mx-auto max-w-3xl p-5">
+      <LoadingRows label="Loading service record" count={1} variant="vehicle" />
+      <LoadingRows label="Loading inspection" count={4} variant="row" />
+    </main>
+  ),
   component: Portal,
 });
 

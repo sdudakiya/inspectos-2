@@ -149,7 +149,10 @@ function BayWatch() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {loading &&
           Array.from({ length: 6 }, (_, i) => (
-            <div key={i} className="rounded-2xl border border-border/40 glass p-4 space-y-3">
+            <div
+              key={i}
+              className="load-shell rounded-2xl border border-border/40 glass p-4 space-y-3"
+            >
               <div className="flex justify-between items-center">
                 <Skeleton className="h-6 w-24 rounded-lg" />
                 <Skeleton className="h-4 w-12 rounded-md" />
@@ -159,6 +162,11 @@ function BayWatch() {
             </div>
           ))}
 
+        {!loading && !loadError && !bays.length && (
+          <p className="col-span-full text-sm text-muted-foreground">
+            No bays set up. Ask a manager to add a bay in Settings.
+          </p>
+        )}
         {!loading &&
           !loadError &&
           bays.map((b) => {
@@ -298,7 +306,7 @@ function BayWatch() {
           <div className="max-h-72 space-y-1.5 overflow-y-auto pr-1">
             {!filteredUnassigned.length && (
               <p className="py-6 text-center text-xs text-muted-foreground">
-                No matching unassigned vehicles available.
+                No unassigned vehicles match. Try another plate or clear the search.
               </p>
             )}
 

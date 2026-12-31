@@ -1,3 +1,4 @@
+import { LoadingRows } from "@/components/ui/skeleton";
 import { useRuntime } from "@/lib/admin";
 import { useServiceTotals } from "@/lib/use-service-totals";
 import { useRef, useState } from "react";
@@ -57,7 +58,9 @@ export function BillingPanel({ order }: { order: BoardOrder }) {
             </button>
           </p>
         )}
-        {payments.isPending && <p role="status">Loading payments…</p>}{" "}
+        {(invoices.isPending || payments.isPending) && (
+          <LoadingRows label="Loading invoices and payments" count={1} />
+        )}
         {invoices.data?.map((invoice) => (
           <Invoice
             key={invoice.id}
@@ -68,7 +71,12 @@ export function BillingPanel({ order }: { order: BoardOrder }) {
           />
         ))}
         {!invoices.data?.length && invoices.isSuccess && (
-          <p className="text-sm text-muted-foreground">No invoice issued for this service.</p>
+          <p className="text-sm text-muted-foreground">
+            No invoice issued for this service.{" "}
+            {enabled
+              ? "Create one below when the bill is ready."
+              : "Contact your shop manager about billing."}
+          </p>
         )}
       </Panel>
       {!enabled && <p>New invoices are disabled for this workshop.</p>}
@@ -81,9 +89,11 @@ export function BillingPanel({ order }: { order: BoardOrder }) {
             Currency unavailable. <button onClick={() => void totals.refetch()}>Retry</button>
           </p>
         ) : !currency ? (
-          <p>
-            {totals.isPending ? "Loading currency…" : "Set the shop currency before invoicing."}
-          </p>
+          totals.isPending ? (
+            <LoadingRows label="Loading invoice form" variant="form" />
+          ) : (
+            <p>Set the shop currency before invoicing.</p>
+          )
         ) : (
           <Panel
             title="Create an itemized invoice"

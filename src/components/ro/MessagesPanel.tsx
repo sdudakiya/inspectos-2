@@ -1,14 +1,13 @@
+import { LoadingRows } from "@/components/ui/skeleton";
 import { useState } from "react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { Check, CheckCheck, Clock, ExternalLink, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
+import { OptimisticSwitch } from "@/components/ui/OptimisticSwitch";
 import { useRuntime } from "@/lib/admin";
 import { useAuth } from "@/lib/auth-context";
-import { parseAppError } from "@/lib/errors";
 import { formatPhone } from "@/lib/phone";
 import { renderPreview, TEMPLATES, type TemplateKey } from "@/lib/whatsapp-templates";
 import { isWhatsAppLinkOpening } from "@/lib/whatsapp-links";
@@ -70,15 +69,23 @@ export function MessagesPanel({ order }: { order: BoardOrder }) {
   };
   const preview = renderPreview(template, vars);
 
+  const [savingConsent, setSavingConsent] = useState(false);
   async function toggleConsent(v: boolean) {
-    const { error } = await supabase.rpc("set_whatsapp_consent", {
-      p_customer: order.customer_id!,
-      p_opt_in: v,
-      p_source: "verbal",
-    });
-    if (error) return toast.error(parseAppError(error).message);
-    qc.invalidateQueries({ queryKey: ["order", order.id] });
-    qc.invalidateQueries({ queryKey: ["board"] });
+    setSavingConsent(true);
+    try {
+      const { error } = await supabase.rpc("set_whatsapp_consent", {
+        p_customer: order.customer_id!,
+        p_opt_in: v,
+        p_source: "verbal",
+      });
+      if (error) throw error;
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["order", order.id] }),
+        qc.invalidateQueries({ queryKey: ["board"] }),
+      ]);
+    } finally {
+      setSavingConsent(false);
+    }
   }
 
   if (!can("messages.view"))
@@ -106,14 +113,18 @@ export function MessagesPanel({ order }: { order: BoardOrder }) {
           <div className="font-medium">WhatsApp updates</div>
           <div className="text-xs text-muted-foreground">
             {formatPhone(order.customer_phone)} ·{" "}
-            {order.whatsapp_opt_in ? "opted in" : "not opted in"}
+            {savingConsent
+              ? "Saving consent…"
+              : order.whatsapp_opt_in
+                ? "opted in"
+                : "not opted in"}
           </div>
         </div>
-        <Switch
+        <OptimisticSwitch
           checked={!!order.whatsapp_opt_in}
           disabled={!can("customers.consent")}
-          onCheckedChange={toggleConsent}
-          aria-label="WhatsApp consent"
+          save={toggleConsent}
+          label="WhatsApp consent"
         />
       </div>
 
@@ -140,7 +151,7 @@ export function MessagesPanel({ order }: { order: BoardOrder }) {
             order={order}
             template={template}
             vars={vars}
-            disabled={template === "status_update" && !update.trim()}
+            disabled={savingConsent || (template === "status_update" && !update.trim())}
           />
         </div>
       )}
@@ -178,7 +189,14 @@ export function MessagesPanel({ order }: { order: BoardOrder }) {
             </div>
           );
         })}
-        {!messages.length && <p className="text-sm text-muted-foreground">No messages yet.</p>}
+        {messagesResult.isLoading && (
+          <LoadingRows label="Loading messages" count={2} variant="row" />
+        )}
+        {messagesResult.isSuccess && !messages.length && (
+          <p className="text-sm text-muted-foreground">
+            No messages yet. Ask the service advisor to send the first update.
+          </p>
+        )}
         {messagesResult.isFetchNextPageError && (
           <p role="alert" className="text-sm text-destructive">
             Could not load older messages.

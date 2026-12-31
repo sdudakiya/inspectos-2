@@ -1,3 +1,4 @@
+import { LoadingRows } from "@/components/ui/skeleton";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -92,7 +93,8 @@ export function CustomerConversation({
         aria-label="Shop messages"
         className="conversation space-y-3 rounded-2xl p-4 max-h-96 overflow-y-auto"
       >
-        {!messages.data?.length && (
+        {messages.isPending && <LoadingRows label="Loading messages" count={2} variant="row" />}
+        {messages.isSuccess && !messages.data?.length && (
           <p className="py-6 text-center text-xs text-muted-foreground">
             No messages yet. Send a note below to reach your service advisor.
           </p>
@@ -366,7 +368,7 @@ export function CustomerBillingAndCollection({
         </div>
       )}
 
-      {billing.isPending && <p role="status">Loading your invoice…</p>}
+      {billing.isPending && <LoadingRows label="Loading invoice" count={2} variant="row" />}
       {billing.isSuccess && !billing.data.length && (
         <p className="rounded-xl bg-card p-4">
           Your invoice will appear here when the shop issues it.

@@ -1,3 +1,4 @@
+import { LoadingRows } from "@/components/ui/skeleton";
 import { scope } from "@/lib/workspace";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -149,8 +150,11 @@ export function DocumentsPanel({ order }: { order: BoardOrder }) {
           </button>
         </p>
       )}
-      {!query.isLoading && !query.data?.length && (
-        <p className="text-sm text-muted-foreground">No documents shared yet.</p>
+      {query.isLoading && <LoadingRows label="Loading documents" count={2} variant="row" />}
+      {query.isSuccess && !query.data?.length && (
+        <p className="text-sm text-muted-foreground">
+          No documents shared yet. Ask the service advisor to share a file.
+        </p>
       )}
       <ul className="space-y-3">
         {query.data?.map((document) => (

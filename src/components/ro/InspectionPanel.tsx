@@ -1,3 +1,4 @@
+import { LoadingRows } from "@/components/ui/skeleton";
 import { VehicleGuide } from "./VehicleGuide";
 import { useRuntime } from "@/lib/admin";
 import { pendingInspections, queueInspection, type OfflineJob } from "@/lib/offline-inspections";
@@ -132,7 +133,7 @@ export function InspectionPanel({
     setTemplateId(defaultTemplate?.id ?? templates[0]!.id);
   }, [templates]);
 
-  if (isLoading) return <p className="text-sm text-muted-foreground">Loading inspection…</p>;
+  if (isLoading) return <LoadingRows label="Loading inspection" count={3} variant="vehicle" />;
 
   if (inspection.isError)
     return (
@@ -158,7 +159,8 @@ export function InspectionPanel({
         Templates unavailable. <Button onClick={() => void templateQuery.refetch()}>Retry</Button>
       </p>
     );
-  if (!data && can("dvi.edit") && templateQuery.isPending) return <p>Loading templates…</p>;
+  if (!data && can("dvi.edit") && templateQuery.isPending)
+    return <LoadingRows label="Loading templates" count={2} variant="row" />;
   if (!data) {
     return (
       <div className="rounded-lg border border-dashed p-8 text-center">

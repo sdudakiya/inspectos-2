@@ -1,3 +1,4 @@
+import { LoadingRows } from "@/components/ui/skeleton";
 import { supabase } from "@/integrations/supabase/client";
 import { useRuntime } from "@/lib/admin";
 import { useNow, formatDuration } from "@/lib/time";
@@ -115,9 +116,9 @@ export function RepairWorkPanel({
         description="Only customer-approved recommendations create work items. A revised estimate requires fresh customer decisions and advisor acknowledgment."
       >
         {tasks.isPending || inspections.isPending ? (
-          <p>Loading work…</p>
+          <LoadingRows label="Loading repair tasks" count={1} variant="row" />
         ) : !current.length ? (
-          <p className="text-sm text-muted-foreground">
+          <p className="flex min-h-12 items-center text-sm text-muted-foreground">
             No approved repair tasks yet. Review the estimate decisions in Inspection.
           </p>
         ) : (
@@ -189,15 +190,26 @@ export function RepairWorkPanel({
               />
             </Field>
           )}
-          <ul className="space-y-2 text-sm">
-            {labor.data?.map((entry) => (
-              <li key={entry.id}>
-                {new Date(entry.started_at).toLocaleString()} ·{" "}
-                {entry.stopped_at ? laborDuration(entry.started_at, entry.stopped_at) : "Running"}
-                {entry.note && ` · ${entry.note}`}
-              </li>
-            ))}
-          </ul>
+          {labor.isLoading ? (
+            <LoadingRows label="Loading labor entries" count={1} />
+          ) : !labor.data?.length ? (
+            <p className="flex min-h-12 items-center text-sm text-muted-foreground">
+              No labor recorded.{" "}
+              {editable && features?.labor !== false
+                ? "Start the clock when repair work begins."
+                : "Check back after the technician logs time."}
+            </p>
+          ) : (
+            <ul className="space-y-2 text-sm">
+              {labor.data?.map((entry) => (
+                <li key={entry.id}>
+                  {new Date(entry.started_at).toLocaleString()} ·{" "}
+                  {entry.stopped_at ? laborDuration(entry.started_at, entry.stopped_at) : "Running"}
+                  {entry.note && ` · ${entry.note}`}
+                </li>
+              ))}
+            </ul>
+          )}
         </Panel>
       )}
       {editable && !canStart && !running && !inspections.isPending && !tasks.isPending && (

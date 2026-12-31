@@ -293,7 +293,11 @@ export function QuickAddDialog({
     },
   });
 
-  const { data: matches = [] } = useQuery({
+  const {
+    data: matches = [],
+    isSuccess: searched,
+    isError: searchFailed,
+  } = useQuery({
     queryKey: ["customer-search", shopId, term],
     enabled: !!shopId && term.length >= 2 && !customer,
     queryFn: async () => {
@@ -303,12 +307,13 @@ export function QuickAddDialog({
       const custMap = new Map<string, Customer>();
 
       // Search vehicles by plate
-      const { data: vehData } = await supabase
+      const { data: vehData, error: vehicleError } = await supabase
         .from("vehicles")
         .select("id, license_plate, customers!inner(*)")
         .eq("shop_id", shopId!)
         .ilike("license_plate", `%${safe}%`)
         .limit(4);
+      if (vehicleError) throw vehicleError;
       if (vehData) {
         for (const item of vehData) {
           if (item.customers) {
@@ -512,7 +517,16 @@ export function QuickAddDialog({
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                   />
-                  {term.length >= 2 && matches.length > 0 && (
+                  {term === search.trim() &&
+                    term.length >= 2 &&
+                    (searchFailed || (searched && !matches.length)) && (
+                      <p role="status" className="mt-2 text-sm text-muted-foreground">
+                        {searchFailed
+                          ? "Customer search failed. Check your connection and retry."
+                          : "No customers match. Try another name or enter a new customer below."}
+                      </p>
+                    )}
+                  {term === search.trim() && term.length >= 2 && matches.length > 0 && (
                     <div
                       role="listbox"
                       className="absolute z-20 mt-1 w-full overflow-hidden rounded-md border bg-popover shadow-raised"
@@ -603,6 +617,11 @@ export function QuickAddDialog({
                 </button>
               </p>
             ) : null}
+            {customer && garageQuery.isSuccess && !missingVehicle && !garage.length && (
+              <p className="text-sm text-muted-foreground">
+                No saved vehicles. Enter the vehicle details below.
+              </p>
+            )}
             {customer && garage.length > 0 && (
               <div className="grid gap-2 sm:grid-cols-2">
                 {garage.map((v) => (

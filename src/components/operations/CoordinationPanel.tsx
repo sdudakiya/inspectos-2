@@ -1,3 +1,4 @@
+import { LoadingRows } from "@/components/ui/skeleton";
 import { supabase } from "@/integrations/supabase/client";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -89,8 +90,13 @@ export function CoordinationPanel({ order }: { order: BoardOrder }) {
                 <button onClick={() => void conversation.refetch()}>Retry</button>
               </p>
             )}
-            {!conversation.isPending && !conversation.data?.length && (
-              <p className="text-sm text-muted-foreground">No questions or replies yet.</p>
+            {conversation.isPending && (
+              <LoadingRows label="Loading conversation" count={2} variant="row" />
+            )}
+            {conversation.isSuccess && !conversation.data?.length && (
+              <p className="text-sm text-muted-foreground">
+                No questions or replies yet. Check back after the customer opens the service page.
+              </p>
             )}
             {conversation.data
               ?.sort((a, b) => a.created_at.localeCompare(b.created_at))
@@ -137,6 +143,15 @@ export function CoordinationPanel({ order }: { order: BoardOrder }) {
               <p role="alert">
                 Follow-ups could not be loaded.{" "}
                 <button onClick={() => void followups.refetch()}>Retry</button>
+              </p>
+            )}
+            {followups.isLoading && <LoadingRows label="Loading follow-ups" count={2} />}
+            {followups.isSuccess && !followups.data?.length && (
+              <p className="text-sm text-muted-foreground">
+                No follow-ups scheduled.{" "}
+                {can("messages.send")
+                  ? "Add a reminder below."
+                  : "Ask an advisor to schedule a reminder."}
               </p>
             )}
             {followups.data

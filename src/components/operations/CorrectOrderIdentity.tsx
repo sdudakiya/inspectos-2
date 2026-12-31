@@ -142,7 +142,9 @@ export function CorrectOrderIdentity({ order }: { order: BoardOrder }) {
           </p>
         )}
         {normalizedPhone && customers.data?.length === 0 && (
-          <p className="text-sm">No customer matches this phone number.</p>
+          <p className="text-sm">
+            No customer matches this phone number. Check the number and country code.
+          </p>
         )}
         {conflict.data && (
           <p role="alert" className="text-sm">

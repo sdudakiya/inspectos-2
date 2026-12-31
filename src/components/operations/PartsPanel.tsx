@@ -1,3 +1,4 @@
+import { LoadingRows } from "@/components/ui/skeleton";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth-context";
@@ -41,8 +42,14 @@ export function PartsPanel({
           </button>
         </p>
       )}
+      {parts.isPending && <LoadingRows label="Loading parts" count={2} variant="row" />}
       {!parts.isError && !parts.isPending && !parts.data?.length && (
-        <p className="text-sm text-muted-foreground">No parts requested.</p>
+        <p className="text-sm text-muted-foreground">
+          No parts requested.{" "}
+          {enabled && !order.is_archived && can("ro.transition")
+            ? "Add the first request below."
+            : "Check the repair order for approved work."}
+        </p>
       )}
       {parts.data?.map((part) => (
         <Part

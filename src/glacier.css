@@ -720,3 +720,17 @@ html:not(.dark) .vehicle-card:nth-child(3n + 3) {
     padding: 12px;
   }
 }
+
+/* Keep long customer names, shop addresses and identifiers inside their cards. */
+:is(.workshop, .customer-access, .driver-portal, .access-page)
+  :is(.ticket, .page, form, [role="alert"], [role="status"]) {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.workshop :is(.page, .ticket) :is(input, select, textarea) {
+  min-width: 0;
+  max-width: 100%;
+}
+.workshop .ticket > div {
+  min-width: 0;
+}

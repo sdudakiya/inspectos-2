@@ -1,3 +1,4 @@
+import { LoadingRows } from "@/components/ui/skeleton";
 import { Brand } from "@/components/Brand";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useAuth } from "@/lib/auth-context";
@@ -60,7 +61,7 @@ function ResetPassword() {
         </div>
 
         {loading ? (
-          <p role="status">Checking your password link…</p>
+          <LoadingRows label="Loading password form" count={2} variant="form" />
         ) : !passwordLink ? (
           <div className="space-y-3">
             <p role="status">This password link is missing or expired.</p>

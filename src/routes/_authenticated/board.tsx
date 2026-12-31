@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
+import { LoadingRows, Skeleton } from "@/components/ui/skeleton";
 import { OrderCard } from "@/components/board/OrderCard";
 import { AppointmentCard } from "@/components/board/AppointmentCard";
 import { TransitionDialog } from "@/components/board/TransitionDialog";
@@ -57,11 +57,7 @@ const WAITS = ["all", "waiting", "dropoff", "shuttle", "loaner", "tow"] as const
 
 function BoardSkeleton() {
   return (
-    <section
-      aria-label="Loading service board"
-      aria-busy="true"
-      className="grid gap-4 sm:grid-cols-2"
-    >
+    <section aria-label="Loading service board" aria-busy="true" className="load-shell grid gap-4">
       {Array.from({ length: 4 }, (_, column) => (
         <section
           key={column}
@@ -369,6 +365,9 @@ function Board() {
         )}
         {!loadingBoard && (!loadError || statuses.length > 0) && (
           <div key={stage} className="scene-in space-y-4 pb-12">
+            {!statuses.length && (
+              <p>No stages available. Ask a manager to check the pipeline in Settings.</p>
+            )}
             {(selected ? [selected] : statuses).map((s) => {
               const isApptColumn = s.status_code === "APPT" || s.step_order === 1;
               const list = byStatus.get(s.id) ?? [];
@@ -466,20 +465,23 @@ function Board() {
                       />
                     ))}
 
-                    {isApptColumn && appointmentsUnknown && (
-                      <p role="status">
-                        {appointmentsResult.isError
-                          ? "Appointments unavailable. Retry above."
-                          : "Loading appointments…"}
-                      </p>
-                    )}
+                    {isApptColumn &&
+                      appointmentsUnknown &&
+                      (appointmentsResult.isError ? (
+                        <p role="status">Appointments unavailable. Retry above.</p>
+                      ) : (
+                        <LoadingRows label="Loading appointments" count={1} variant="appointment" />
+                      ))}
                     {!columnTotal && loadMore(false)}
                     {!columnTotal &&
                       !ordersResult.hasNextPage &&
                       !ordersResult.isError &&
                       !(isApptColumn && appointmentsUnknown) && (
-                        <div className="rounded-xl border border-dashed border-border/40 p-6 text-center text-xs text-muted-foreground/70">
-                          No vehicles in {s.label}
+                        <div className="rounded-xl border border-dashed border-border/40 p-6 text-center text-sm text-muted-foreground">
+                          No vehicles in {s.label}.{" "}
+                          {search || wait !== "all"
+                            ? "Clear the filters to see more vehicles."
+                            : "Check another stage or return after the next update."}
                         </div>
                       )}
                   </div>

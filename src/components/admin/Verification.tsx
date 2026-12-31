@@ -48,7 +48,13 @@ export function Verification() {
           {factor.qr && (
             <>
               <p>Scan this code with your authenticator app.</p>
-              <img alt="Authenticator setup code" src={factor.qr} />
+              <img
+                width={200}
+                height={200}
+                className="aspect-square max-w-full"
+                alt="Authenticator setup code"
+                src={factor.qr}
+              />
             </>
           )}
           <label>

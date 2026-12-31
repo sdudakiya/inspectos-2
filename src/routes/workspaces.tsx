@@ -1,3 +1,4 @@
+import { LoadingRows } from "@/components/ui/skeleton";
 import { workshopHome } from "@/lib/permissions";
 import { RuntimeGate } from "@/components/admin/Runtime";
 import { createFileRoute } from "@tanstack/react-router";
@@ -20,13 +21,13 @@ function Workspaces() {
     <main className="access-page max-w-xl mx-auto p-6 space-y-4">
       <h1 className="text-2xl font-semibold">Choose a workspace</h1>
       {loading ? (
-        "Loading…"
+        <LoadingRows label="Loading workspaces" count={3} variant="row" />
       ) : !session ? (
         <a href="/">Sign in</a>
       ) : q.isError ? (
         <button onClick={() => q.refetch()}>Retry loading workspaces</button>
       ) : q.isPending ? (
-        "Loading…"
+        <LoadingRows label="Loading workspaces" count={3} variant="row" />
       ) : (
         <>
           {q.data.manager && (

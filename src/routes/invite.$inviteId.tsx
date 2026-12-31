@@ -1,3 +1,4 @@
+import { LoadingRows } from "@/components/ui/skeleton";
 import { RuntimeGate } from "@/components/admin/Runtime";
 import { createFileRoute } from "@tanstack/react-router";
 import { useAuth } from "@/lib/auth-context";
@@ -14,7 +15,7 @@ function Invite() {
   const { inviteId } = Route.useParams();
   const { session, loading } = useAuth();
   const m = useChange();
-  if (loading) return null;
+  if (loading) return <LoadingRows label="Loading invitation" count={1} variant="form" />;
   return (
     <main className="access-page p-6 mx-auto max-w-lg">
       <h1 className="font-semibold text-xl">Shop invitation</h1>

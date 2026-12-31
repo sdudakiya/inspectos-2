@@ -355,6 +355,11 @@ function InspectionReview({
           )}
           {/* Inspection items list */}
           <div className="space-y-3">
+            {!data.items.length && (
+              <p className="text-sm text-muted-foreground">
+                No inspection findings yet. Ask your service advisor when the report will be ready.
+              </p>
+            )}
             {data.items.map((item) => (
               <FindingCard
                 key={item.id}
@@ -601,7 +606,13 @@ function FindingCard({
                 />
               )
             ) : (
-              <span key={media.id} className="text-xs text-muted-foreground">
+              <span
+                key={media.id}
+                className={cn(
+                  "grid h-20 shrink-0 place-items-center rounded-xl bg-muted text-xs text-muted-foreground",
+                  media.type === "image" ? "w-28" : "w-32",
+                )}
+              >
                 {media.type === "image" ? "Photo unavailable" : "Video unavailable"}
               </span>
             ),
@@ -674,7 +685,7 @@ function FindingCard({
               <img
                 src={photo.url}
                 alt={item.title}
-                className="max-h-[70vh] w-full rounded-xl object-contain bg-black/30"
+                className="h-[min(70dvh,36rem)] w-full rounded-xl object-contain bg-black/30"
               />
               {photo.original && (
                 <div className="text-right">

@@ -522,7 +522,10 @@
   }
   .wd-brand small {
     font-size: 11px;
-    max-width: 50px;
+    max-width: 66px;
+    letter-spacing: normal;
+    overflow-wrap: normal;
+    word-break: normal;
   }
   .wd .wd-option {
     padding-inline: 10px;

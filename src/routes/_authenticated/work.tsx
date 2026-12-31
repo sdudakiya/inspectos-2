@@ -7,7 +7,7 @@ import { customerLabel, vehicleLabel, type BoardOrder } from "@/lib/shop-data";
 import { supabase } from "@/integrations/supabase/client";
 import { useRuntime } from "@/lib/admin";
 import { ActionButton, Field, Panel, inputClass } from "@/components/operations/ActionForm";
-import { Skeleton } from "@/components/ui/skeleton";
+import { LoadingRows } from "@/components/ui/skeleton";
 import {
   ArrowRight,
   CheckCircle2,
@@ -150,11 +150,13 @@ function Work() {
               >
                 <Icon className="h-3.5 w-3.5" />
                 <span className="flex-1">{q.label}</span>
-                {showCount && (
-                  <span id={"count-" + q.id} className="queue-count">
-                    {counts[q.id] ?? 0}
-                  </span>
-                )}
+                <span
+                  id={"count-" + q.id}
+                  className={cn("queue-count", !showCount && "invisible")}
+                  aria-hidden={!showCount}
+                >
+                  {showCount ? (counts[q.id] ?? 0) : null}
+                </span>
               </button>
             );
           })}
@@ -179,11 +181,7 @@ function Work() {
 
       {/* ── Queue Content ── */}
       {pending ? (
-        <div className="space-y-3">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <Skeleton key={i} className="h-28 rounded-2xl" />
-          ))}
-        </div>
+        <LoadingRows label="Loading work queue" count={3} variant="vehicle" />
       ) : (
         <div key={queue} className="scene-in space-y-3">
           <div
@@ -361,7 +359,8 @@ function Work() {
           )}
           {!visible.length && !result.isError && (
             <div className="rounded-2xl border border-dashed border-border/60 glass p-10 text-center text-xs text-muted-foreground">
-              No pending orders in this queue.
+              No pending orders in this queue. Check another queue or return when new work is
+              assigned.
             </div>
           )}
         </div>

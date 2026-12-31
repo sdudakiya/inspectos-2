@@ -12,6 +12,8 @@ export default defineConfig({
       "@testing-library/jest-dom/vitest",
       "@testing-library/react",
       "aria-query",
+      "@radix-ui/react-tabs",
+      "@radix-ui/react-switch",
       "@testing-library/react/pure",
     ],
     exclude: ["@tanstack/react-start", "@tanstack/react-start/server"],
@@ -23,6 +25,7 @@ export default defineConfig({
     include: [
       "tests/browser/workshop.test.tsx",
       "tests/browser/admin.test.tsx",
+      "tests/browser/quality.test.tsx",
       "src/test/{audit-workflows,offline-sync,auth-recovery,customer-workflows}.test.{ts,tsx}",
     ],
     browser: {
