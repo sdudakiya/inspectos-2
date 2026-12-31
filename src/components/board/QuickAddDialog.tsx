@@ -1,3 +1,4 @@
+import { useDebounced } from "@/hooks/use-debounced";
 import { activeVehicleOrderQuery } from "@/lib/shop-data";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
@@ -70,15 +71,6 @@ type Vehicle = {
   license_plate: string | null;
   vin: string | null;
 };
-
-function useDebounced<T>(v: T, ms = 250) {
-  const [d, setD] = useState(v);
-  useEffect(() => {
-    const t = setTimeout(() => setD(v), ms);
-    return () => clearTimeout(t);
-  }, [v, ms]);
-  return d;
-}
 
 function toLocalDatetimeInput(date: Date) {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);

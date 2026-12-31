@@ -254,6 +254,11 @@ export function LandingPage({ onStart, onSignIn }: { onStart: () => void; onSign
           Try the workshop demo <ArrowRight size={18} />
         </Link>
       </div>
+      <footer className="flex flex-wrap justify-center gap-5 px-6 pb-8 text-sm underline">
+        <a href="/legal/license.txt">Software licence</a>
+        <a href="/legal/notice.txt">Notices</a>
+        <a href="/legal/third-party-notices.txt">Third-party licences</a>
+      </footer>
     </main>
   );
 }

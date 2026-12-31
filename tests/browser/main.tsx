@@ -1,10 +1,11 @@
 // Synthetic UI fixture, served only by the separate test Vite config.
-import samplePhoto from "../../src/assets/shop-floor.jpg";
 import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { CustomerServicePage } from "../../src/components/portal/CustomerServicePage";
 import { serviceRecord } from "../../src/test/fixtures/service-record";
 import "../../src/styles.css";
+
+const samplePhoto = "/claritauto-mark.svg";
 export function Fixture() {
   const [record, setRecord] = useState(() => {
     const stored = sessionStorage.getItem("synthetic-service-record");

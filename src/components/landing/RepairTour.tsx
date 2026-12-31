@@ -11,7 +11,7 @@ import {
   Gauge,
   Package,
 } from "lucide-react";
-import car from "@/assets/overhead.png";
+import { VehiclePlaceholder } from "@/components/VehiclePlaceholder";
 
 const stages = [
   {
@@ -75,7 +75,7 @@ export function RepairTour() {
       <h2 id="tour-title">Who handles your repair?</h2>
       <div className="tour-scene">
         <div className="guide-art" aria-hidden="true">
-          <img src={car} alt="" loading="lazy" />
+          <VehiclePlaceholder className="vehicle-placeholder" />
           <span className="tour-pin" style={{ transform: `translate(${stage.x}%, ${stage.y}%)` }}>
             <span key={index}>
               <stage.icon size={21} />

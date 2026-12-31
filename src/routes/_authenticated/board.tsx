@@ -1,7 +1,8 @@
 import { ArrowDownWideNarrow } from "lucide-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { useDebounced } from "@/hooks/use-debounced";
 import {
   Calendar,
   ChevronDown,
@@ -54,20 +55,35 @@ export const Route = createFileRoute("/_authenticated/board")({
 
 const WAITS = ["all", "waiting", "dropoff", "shuttle", "loaner", "tow"] as const;
 
+function BoardSkeleton() {
+  return (
+    <section
+      aria-label="Loading service board"
+      aria-busy="true"
+      className="grid gap-4 sm:grid-cols-2"
+    >
+      {Array.from({ length: 4 }, (_, column) => (
+        <section
+          key={column}
+          className="flex w-full flex-col gap-3 rounded-2xl border border-border/40 bg-card/30 p-3"
+        >
+          <Skeleton className="h-8 w-full rounded-lg" />
+          <Skeleton className="h-28 w-full rounded-xl" />
+          <Skeleton className="h-28 w-full rounded-xl" />
+        </section>
+      ))}
+    </section>
+  );
+}
+
 function Board() {
   const { me, can } = useAuth();
   const [stage, setStage] = useState("");
   const [dueFirst, setDueFirst] = useState(false);
-  const [q, setQ] = useState("");
-  const [search, setSearch] = useState("");
+  const [searchInput, setSearchInput] = useState("");
+  const search = useDebounced(searchInput.trim());
   const [wait, setWait] = useState<(typeof WAITS)[number]>("all");
   const [collapsedSwimlanes, setCollapsedSwimlanes] = useState<Record<string, boolean>>({});
-
-  useEffect(() => {
-    const timer = setTimeout(() => setSearch(q.trim()), 250);
-    return () => clearTimeout(timer);
-  }, [q]);
-
   const inbox = useQuery({ ...approvalInboxQuery, enabled: can("dvi.send") });
   const statusesResult = useQuery(statusesQuery);
   const ordersResult = useInfiniteQuery({
@@ -82,12 +98,12 @@ function Board() {
     operationsQuery("appointments", me?.shop?.id, undefined, "arrivals"),
   );
 
-  const { data: statuses = [], isLoading: ls } = statusesResult;
+  const { data: statuses = [] } = statusesResult;
   const orders = useMemo(
     () => ordersResult.data?.pages.flatMap((page) => page.items) ?? [],
     [ordersResult.data],
   );
-  const lo = ordersResult.isLoading;
+  const loadingBoard = statusesResult.isLoading || ordersResult.isLoading;
   const { data: bays = [] } = baysResult;
   const appointmentsUnknown = appointmentsResult.isPending || appointmentsResult.isError;
   const loadError =
@@ -150,6 +166,30 @@ function Board() {
   }, [orders, dueFirst]);
   const bayById = useMemo(() => new Map(bays.map((b) => [b.id, b])), [bays]);
 
+  function startCheckIn() {
+    setQuickAddInitial(null);
+    setAdding(true);
+  }
+
+  const canCheckIn = can("ro.create");
+  const canSchedule = canCheckIn || can("ro.assign_bay");
+  const { fetchNextPage, isFetchingNextPage, hasNextPage } = ordersResult;
+  function loadMore(compact: boolean) {
+    if (!hasNextPage) return null;
+    return (
+      <Button
+        type="button"
+        size={compact ? "sm" : "default"}
+        variant={compact ? "secondary" : "default"}
+        className={compact ? "rounded-xl border border-border/60 text-xs font-semibold" : undefined}
+        onClick={() => void fetchNextPage()}
+        disabled={isFetchingNextPage}
+      >
+        {isFetchingNextPage ? "Loading..." : "Load more orders"}
+      </Button>
+    );
+  }
+
   const selected = statuses.find((s) => s.id === stage);
   const totalMatching = (ordersResult.data?.pages[0]?.total ?? 0) + filteredAppointments.length;
 
@@ -167,21 +207,21 @@ function Board() {
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <div className="flex items-center gap-2">
+              <header className="flex flex-wrap items-center gap-2">
                 <h1 className="text-3xl font-extrabold tracking-tight text-foreground">
                   Service station
                 </h1>
                 <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 font-mono text-xs font-semibold text-primary">
                   {appointmentsUnknown ? "Appointments unavailable" : totalMatching + " active"}
                 </span>
-              </div>
+              </header>
               <p className="hidden text-xs text-muted-foreground sm:block">
                 {orders.length} vehicles loaded
               </p>
             </div>
 
-            <div className="flex items-center gap-2">
-              {(can("ro.create") || can("ro.assign_bay")) && (
+            <nav aria-label="Workshop actions" className="hidden items-center gap-2 sm:flex">
+              {canSchedule && (
                 <Link
                   to="/schedule"
                   className="hidden sm:inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border/60 bg-card/60 px-3 text-xs font-semibold text-foreground hover:bg-card hover:text-primary transition-all active:scale-95"
@@ -190,19 +230,8 @@ function Board() {
                   Schedule
                 </Link>
               )}
-              {can("ro.create") && (
-                <Button
-                  onClick={() => {
-                    setQuickAddInitial(null);
-                    setAdding(true);
-                  }}
-                  className="hidden sm:inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground shadow-glow-primary transition-all active:scale-95"
-                >
-                  <Plus className="h-4 w-4" />
-                  Check in
-                </Button>
-              )}
-            </div>
+              {canCheckIn && <CheckInButton onStart={startCheckIn} />}
+            </nav>
           </div>
 
           <div className="flex gap-2">
@@ -212,8 +241,8 @@ function Board() {
                 className="pl-9"
                 aria-label="Search orders and appointments"
                 placeholder="RO #, customer, plate, phone…"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.currentTarget.value)}
               />
             </div>
             <select
@@ -329,26 +358,16 @@ function Board() {
 
       {/* ── Kanban Columns / Responsive View ────────────── */}
       <div className="flex-1 p-3 sm:p-4">
-        {ls || lo ? (
-          <div className="grid gap-4 sm:grid-cols-2">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <div
-                key={i}
-                className="flex w-full flex-col gap-3 rounded-2xl border border-border/40 bg-card/30 p-3"
-              >
-                <Skeleton className="h-8 w-full rounded-lg" />
-                <Skeleton className="h-28 w-full rounded-xl" />
-                <Skeleton className="h-28 w-full rounded-xl" />
-              </div>
-            ))}
-          </div>
-        ) : loadError && !statuses.length ? (
-          <div className="flex h-64 flex-col items-center justify-center text-center">
-            <p role="alert" className="text-sm font-medium text-destructive">
-              Status columns could not be loaded.
-            </p>
-          </div>
-        ) : (
+        {loadingBoard && <BoardSkeleton />}
+        {!loadingBoard && loadError && statuses.length === 0 && (
+          <p
+            role="alert"
+            className="grid h-64 place-items-center text-center text-sm font-medium text-destructive"
+          >
+            Status columns could not be loaded.
+          </p>
+        )}
+        {!loadingBoard && (!loadError || statuses.length > 0) && (
           <div key={stage} className="scene-in space-y-4 pb-12">
             {(selected ? [selected] : statuses).map((s) => {
               const isApptColumn = s.status_code === "APPT" || s.step_order === 1;
@@ -454,14 +473,7 @@ function Board() {
                           : "Loading appointments…"}
                       </p>
                     )}
-                    {!columnTotal && ordersResult.hasNextPage && (
-                      <Button
-                        disabled={ordersResult.isFetchingNextPage}
-                        onClick={() => void ordersResult.fetchNextPage()}
-                      >
-                        Load more orders
-                      </Button>
-                    )}
+                    {!columnTotal && loadMore(false)}
                     {!columnTotal &&
                       !ordersResult.hasNextPage &&
                       !ordersResult.isError &&
@@ -475,19 +487,10 @@ function Board() {
               );
             })}
 
-            {/* Next page loader */}
-            {ordersResult.hasNextPage && (
-              <div className="flex shrink-0 items-center justify-center p-4">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={ordersResult.isFetchingNextPage}
-                  onClick={() => void ordersResult.fetchNextPage()}
-                  className="rounded-xl border border-border/60 text-xs font-semibold"
-                >
-                  {ordersResult.isFetchingNextPage ? "Loading..." : "Load more orders"}
-                </Button>
-              </div>
+            {hasNextPage && (
+              <footer className="flex shrink-0 items-center justify-center p-4">
+                {loadMore(true)}
+              </footer>
             )}
           </div>
         )}
@@ -504,5 +507,18 @@ function Board() {
         initialData={quickAddInitial}
       />
     </div>
+  );
+}
+
+function CheckInButton({ onStart }: { onStart: () => void }) {
+  return (
+    <Button
+      type="button"
+      onClick={onStart}
+      className="min-h-11 gap-1.5 rounded-lg px-3 text-xs font-semibold shadow-glow-primary"
+    >
+      <Plus size={16} aria-hidden />
+      Check in
+    </Button>
   );
 }

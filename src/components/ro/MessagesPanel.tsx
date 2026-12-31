@@ -20,6 +20,8 @@ import {
   type BoardOrder,
 } from "@/lib/shop-data";
 
+const UPDATE_TYPES = ["status_update", "checked_in", "vehicle_ready"] as const;
+
 const STATUS_ICON = {
   queued: Clock,
   sent: Check,
@@ -44,6 +46,20 @@ export function MessagesPanel({ order }: { order: BoardOrder }) {
   const messages = messagesResult.data?.pages.flat() ?? [];
   const [update, setUpdate] = useState("");
   const [template, setTemplate] = useState<TemplateKey>("status_update");
+
+  const templateField = {
+    id: "whatsapp-template",
+    value: template,
+    onChange(event: React.ChangeEvent<HTMLSelectElement>) {
+      const selected = UPDATE_TYPES.find((key) => key === event.currentTarget.value);
+      if (selected) setTemplate(selected);
+    },
+    children: UPDATE_TYPES.map((key) => (
+      <option key={key} value={key}>
+        {TEMPLATES[key].label}
+      </option>
+    )),
+  };
 
   const vars = {
     customer_name: order.customer_first_name ?? "",
@@ -107,17 +123,9 @@ export function MessagesPanel({ order }: { order: BoardOrder }) {
             Customer update
           </label>
           <select
-            id="whatsapp-template"
+            {...templateField}
             className="h-9 w-full rounded-md border bg-background px-3 text-sm"
-            value={template}
-            onChange={(e) => setTemplate(e.target.value as TemplateKey)}
-          >
-            {(["status_update", "checked_in", "vehicle_ready"] as const).map((key) => (
-              <option key={key} value={key}>
-                {TEMPLATES[key].label}
-              </option>
-            ))}
-          </select>
+          />
           {template === "status_update" && (
             <Input
               aria-label="Status update"

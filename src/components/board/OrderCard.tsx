@@ -40,14 +40,11 @@ export function OrderCard({
   const dviStatus = order.dvi_status ?? "not_started";
   if (!order.id) return null;
 
-  return (
-    <article
-      className={cn(
-        "vehicle-card ticket flex flex-col gap-3",
-        eta?.tone === "late" && "ring-1 ring-destructive/45",
-      )}
-    >
-      <Link to="/ro/$orderId" params={{ orderId: order.id }} className="card-link block flex-1">
+  const destination = { to: "/ro/$orderId", params: { orderId: order.id } } as const;
+  const summary = {
+    className: "card-link block flex-1",
+    children: (
+      <>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-mono text-xs font-semibold text-muted-foreground">
             RO #{order.ro_number}
@@ -87,7 +84,7 @@ export function OrderCard({
         {order.concern && (
           <p className="mt-3 line-clamp-2 text-sm text-muted-foreground">{order.concern}</p>
         )}
-        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold text-muted-foreground">
+        <footer className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold text-muted-foreground">
           {bay && (
             <span className="inline-flex items-center gap-1">
               <Warehouse size={14} />
@@ -95,12 +92,22 @@ export function OrderCard({
             </span>
           )}
           {WAIT_LABEL[order.wait_type ?? "dropoff"]}
-        </div>
-      </Link>
+        </footer>
+      </>
+    ),
+  };
+
+  return (
+    <article
+      className={cn(
+        "vehicle-card ticket flex flex-col gap-3",
+        eta?.tone === "late" && "ring-1 ring-destructive/45",
+      )}
+    >
+      <Link {...destination} {...summary} />
       {nextAction && (
         <Link
-          to="/ro/$orderId"
-          params={{ orderId: order.id }}
+          {...destination}
           search={{ tab: nextAction.tab }}
           className="inline-flex items-center min-h-11 rounded-md px-2 py-1 text-sm font-medium text-primary hover:underline"
         >

@@ -1,5 +1,5 @@
 import { ArrowLeft, ArrowRight } from "lucide-react";
-import car from "@/assets/overhead.png";
+import { VehiclePlaceholder } from "@/components/VehiclePlaceholder";
 
 const areas = [
   {
@@ -48,9 +48,9 @@ export function VehicleGuide({
   return (
     <div className="guide">
       <div className="guide-art">
-        <img
-          src={car}
-          alt={
+        <VehiclePlaceholder
+          className="vehicle-placeholder"
+          ariaLabel={
             area
               ? `Vehicle diagram highlighting ${area.label.toLowerCase()}`
               : "Top view of vehicle"

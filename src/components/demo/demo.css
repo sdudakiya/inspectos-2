@@ -157,7 +157,7 @@
   margin: 6px auto 12px;
   pointer-events: none;
 }
-.wd-car img {
+.wd-car .vehicle-placeholder {
   height: 222%;
   position: absolute;
   left: 50%;
@@ -587,10 +587,10 @@
   .wd dialog[open] {
     animation: wd-enter 0.28s cubic-bezier(0.17, 0.8, 0.25, 1);
   }
-  .wd-car img {
+  .wd-car .vehicle-placeholder {
     animation: wd-park 0.75s cubic-bezier(0.17, 0.8, 0.25, 1);
   }
-  .wd-car[data-done="true"] img {
+  .wd-car[data-done="true"] .vehicle-placeholder {
     animation: wd-leave 0.85s ease-in-out both;
   }
   .wd-spot {
