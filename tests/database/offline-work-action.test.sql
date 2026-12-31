@@ -46,7 +46,8 @@ SELECT pg_temp.reject(format(
  gen_random_uuid(),'task',:'order_id','{"state":"done"}'
 ),'unsupported repair action is rejected','VALIDATION_FAILED');
 RESET ROLE;
-SELECT id AS entry_id,stopped_at AS stopped \gset
+SELECT id AS entry_id,stopped_at AS stopped FROM labor_entries
+ WHERE repair_order_id=:'order_id' AND user_id='92000000-0000-4000-8000-000000000010' \gset
 SELECT pg_temp.assert_true(
  (SELECT count(*)=1 AND bool_and(stopped_at=:'stopped'::timestamptz) FROM labor_entries WHERE repair_order_id=:'order_id' AND user_id='92000000-0000-4000-8000-000000000010'),
  'retry does not change the stopped clock'
