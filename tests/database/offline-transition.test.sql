@@ -44,4 +44,18 @@ SELECT pg_temp.reject(
  'transition retry receipts are not directly readable by staff',
  'permission denied for schema shop_admin'
 );
+RESET ROLE;
+INSERT INTO auth.users(id,email,raw_user_meta_data)
+ VALUES('90000000-0000-4000-8000-000000000011','offline-transition-other@example.invalid','{"shop_name":"Other transition shop"}');
+SET request.jwt.claim.sub='90000000-0000-4000-8000-000000000011';
+SET ROLE authenticated;
+SELECT pg_temp.reject(format(
+ 'SELECT transition_order_idempotent(%L,%L,%L,%s,NULL,NULL,false,%L)',
+ gen_random_uuid(),:'order_id',:'target',:'version','Other shop attempt'
+),'cross-shop user cannot transition another shop order','NOT_FOUND');
+SELECT pg_temp.assert_true(
+ (SELECT row_version=:'version'::int FROM repair_orders WHERE id=:'order_id')
+ AND (SELECT count(*)=1 FROM audit_events WHERE repair_order_id=:'order_id' AND event_type='STATUS_TRANSITION'),
+ 'cross-shop transition attempt leaves order and audit history unchanged'
+);
 ROLLBACK;
