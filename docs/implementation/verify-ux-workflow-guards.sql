@@ -1,4 +1,4 @@
--- Read-only release verification. Run after migration 0036; no application data is changed.
+-- Read-only release verification. Run after migration 0046; no application data is changed.
 DO $verify$
 DECLARE missing text; bad text;
 BEGIN
@@ -43,7 +43,7 @@ BEGIN
 ('admin_change','action_name text, payload jsonb','1d6b777569fbe5f3d14c4f4df74b4267bce6241bd3337489187091b88740163a'),
 ('create_dvi_finding','p_dvi uuid, p_category text, p_title text, p_condition text, p_notes text, p_cost numeric, p_request_id uuid','625ba429caa728a3dab1174b890d230f9b23eaeef8f6a7dae8572a4262e063c3'),
 ('save_inspection_template','p_title text, p_categories jsonb, p_default boolean, p_template uuid','10dd258a4bd1b1ff5864d50e0192e902295645beafdd4450291e83a4f836ed2b'),
-('transition_order','p_order uuid, p_status uuid, p_expected_version integer, p_eta_minutes integer, p_parts_vendor uuid, p_qc_signoff boolean, p_notes text, p_technician uuid, p_bay uuid','68cd6c2ffa00216fd1bdb8bfad554140b484b66efc78af512448e206cd0bbefe'),
+('transition_order','p_order uuid, p_status uuid, p_expected_version integer, p_eta_minutes integer, p_parts_vendor uuid, p_qc_signoff boolean, p_notes text, p_technician uuid, p_bay uuid','ed33378a3b3bd847515d7a007e57b05ae312e558e4a2cad61b5be8adaae616cc'),
 ('correct_order_identity','p_order uuid, p_customer uuid, p_vehicle uuid, p_reason text, p_expected_version integer','6bc9c5face55df5b9c5b134c7b0713eebbcffd1221edec8cb991e2af4d4e4b31'),
 ('quick_add_order','p jsonb','1526807312e1cae2f56548dbc4faf726bf287e3ba99ddfd8d46302f6957564a8'),
 ('customer_services','p_order uuid','bb340a7351ebba3676b5ea987c55c23231eaa364b33fbe966e682cc0fbe7848a'),
@@ -80,6 +80,6 @@ BEGIN
  ) SELECT string_agg(e.name, ', ') INTO bad FROM expected e
  WHERE NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.pronamespace='public'::regnamespace AND p.proname=e.name AND pg_get_function_identity_arguments(p.oid)=e.arguments AND encode(extensions.digest(p.prosrc,'sha256'),'hex')=e.hash);
  IF bad IS NOT NULL THEN RAISE EXCEPTION 'Critical function body missing or different from release: %',bad; END IF;
- RAISE NOTICE 'PASS: persona workflow tables, RLS, columns, RPC grants and critical function hashes match release 0036';
+ RAISE NOTICE 'PASS: persona workflow tables, RLS, columns, RPC grants and critical function hashes match release 0046';
 END
 $verify$;
