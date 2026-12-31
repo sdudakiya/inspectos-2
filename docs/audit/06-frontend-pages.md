@@ -20,13 +20,13 @@ The root wraps `QueryClientProvider`, `AuthProvider` and toaster; it supplies a 
 
 The authenticated shell has links to Board, BayWatch, Settings (permission-gated), and sign-out. It is sticky and `min-h-screen`, but the header nav has no mobile collapse/overflow behavior in this component; test narrow viewport layouts. [Shell](../../src/routes/_authenticated/route.tsx#L23-L68)
 
-Primary board/bay/order/settings/message/history reads now render retryable query errors. Some secondary queries still only throw/default, notably quick-add customer/vehicle search and DVI inspection details; add equivalent error states there. [Query helper](../../src/lib/shop-data.ts#L8-L15) · [quick-add queries](../../src/components/board/QuickAddDialog.tsx#L58-L105) · [DVI query state](../../src/components/ro/InspectionPanel.tsx#L31-L44)
+Primary board/bay/order/settings/message/history reads and the quick-add customer/vehicle search render retryable query errors. DVI inspection details and estimate-version history also expose retry actions; estimate-version failures leave the currently loaded inspection available. [Query helper](../../src/lib/shop-data.ts#L8-L15) · [quick-add queries](../../src/components/board/QuickAddDialog.tsx#L58-L105) · [DVI query state](../../src/components/ro/InspectionPanel.tsx#L31-L70)
 
 ## Validation and accessibility
 
 Check-in has hand-written field validation and accessible error associations; staff invites and server functions use Zod; the public portal validates token/decision/signature/consent schema server-side. No `react-hook-form` component use was found despite dependencies. [Check-in validator](../../src/lib/checkin-validation.ts#L1-L26) · [dialog fields](../../src/components/board/QuickAddDialog.tsx#L36-L48) · [server schemas](../../src/api/shop.functions.ts#L34-L50) · [portal schema](../../src/api/portal.functions.ts#L58-L66) · [dependencies](../../package.json#L16-L88)
 
-Controls commonly use labels, `aria-label`, `aria-invalid`, dialogs and Radix UI; no automated accessibility suite was found in the test setup. The customer signature canvas is pointer-only in source and needs an accessible alternative. [Quick-add ARIA](../../src/components/board/QuickAddDialog.tsx#L120-L137) · [signature handlers](../../src/routes/portal.$token.tsx#L54-L78) · [test setup](../../src/test/setup.ts#L1-L20)
+Controls commonly use labels, `aria-label`, `aria-invalid`, dialogs and Radix UI; no automated accessibility suite was found in the test setup. Customer approval records the customer's typed name as an electronic signature, which works without pointer input. [Quick-add ARIA](../../src/components/board/QuickAddDialog.tsx#L120-L137) · [typed approval signature](../../src/components/portal/CustomerServicePage.tsx#L132) · [test setup](../../src/test/setup.ts#L1-L20)
 
 ## Rendering and SEO
 

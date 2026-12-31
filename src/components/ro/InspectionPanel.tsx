@@ -273,6 +273,14 @@ export function InspectionPanel({
 
   return (
     <div className="space-y-6">
+      {versions.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          Could not load estimate versions. The current inspection is still available.{" "}
+          <Button variant="link" className="h-auto p-0" onClick={() => void versions.refetch()}>
+            Retry
+          </Button>
+        </p>
+      )}
       {versions.data && versions.data.length > 1 && (
         <label className="block text-sm">
           Estimate version

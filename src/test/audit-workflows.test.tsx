@@ -345,6 +345,22 @@ it("an inspection query error offers recovery instead of starting", () => {
   expect(screen.getByRole("alert")).toHaveTextContent("Could not load");
   expect(screen.queryByRole("button", { name: "Start inspection" })).toBeNull();
 });
+it("an estimate-version query error can be retried without hiding the inspection", () => {
+  const refetch = vi.fn();
+  const data = {
+    dvi: { id: "d", version: 1, sent_at: null, customer_authorized_at: null },
+    items: [],
+    template: null,
+  };
+  mock.query.mockImplementation(({ queryKey: k }) =>
+    k[0] === "dvi" ? { data } : k[0] === "dvi-versions" ? { isError: true, refetch } : empty,
+  );
+  render(<InspectionPanel order={order} onPendingChange={vi.fn()} />);
+  expect(screen.getByRole("alert")).toHaveTextContent("Could not load estimate versions");
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  expect(refetch).toHaveBeenCalledOnce();
+  expect(screen.getByRole("button", { name: "Submit inspection" })).toBeInTheDocument();
+});
 const item = {
   id: "i",
   dvi_id: "d",
