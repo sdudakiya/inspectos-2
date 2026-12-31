@@ -51,7 +51,7 @@ SELECT pg_temp.reject(format(
  'SELECT operations_action_idempotent(%L,%L,%L,%L::jsonb)',
  gen_random_uuid(),'task',:'order_id','{"state":"done"}'
 ),'unsupported repair action is rejected','VALIDATION_FAILED');
-SELECT operations_action('vendor',NULL,'{"name":"Offline receipt supplier"}');
+SELECT operations_action('vendor',NULL,'{"name":"Offline receipt supplier","phone":"+14155552671"}');
 SELECT id AS vendor_id FROM parts_vendors WHERE shop_id=:'shop' AND name='Offline receipt supplier' ORDER BY created_at DESC LIMIT 1 \gset
 SELECT gen_random_uuid() AS part_request_id \gset
 SELECT operations_action_idempotent(:'part_request_id','part_create',:'order_id','{"title":"Offline brake pads","sku":"OFFLINE-PAD-1","quantity":2}') AS part_result \gset
