@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -62,6 +62,19 @@ export function ActionButton({
   const [busy, setBusy] = useState(false);
   const qc = useQueryClient();
   const { me } = useAuth();
+  const actionRequest = useRef<{ fingerprint: string; requestId: string } | null>(null);
+  const actionRequestId = (
+    actionName: string,
+    targetOrder: string | null | undefined,
+    payload?: Record<string, unknown>,
+  ) => {
+    const supplied = typeof payload?.requestId === "string" ? payload.requestId : undefined;
+    if (supplied) return supplied;
+    const fingerprint = JSON.stringify([actionName, targetOrder, payload ?? {}]);
+    if (!actionRequest.current || actionRequest.current.fingerprint !== fingerprint)
+      actionRequest.current = { fingerprint, requestId: crypto.randomUUID() };
+    return actionRequest.current.requestId;
+  };
 
   return (
     <Button
@@ -85,7 +98,7 @@ export function ActionButton({
               quantity: Number(payload.quantity),
               note: String(payload.note ?? "").trim(),
             };
-            const requestId = crypto.randomUUID();
+            const requestId = actionRequestId(action, orderId, data);
             const queue = async () => {
               if (!me?.shop?.id)
                 throw new Error("Reconnect to your workshop before queueing stock.");
@@ -130,7 +143,7 @@ export function ActionButton({
             ].includes(action) &&
             orderId
           ) {
-            const requestId = crypto.randomUUID();
+            const requestId = actionRequestId(action, orderId, data);
             const workAction = {
               action: action as WorkActionName,
               orderId,

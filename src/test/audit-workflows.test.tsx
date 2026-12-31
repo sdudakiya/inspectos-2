@@ -20,6 +20,7 @@ import {
 import { DocumentsPanel } from "@/components/ro/DocumentsPanel";
 import { invoiceStatus } from "@/lib/invoice-status";
 import { BillingPanel } from "@/components/operations/BillingPanel";
+import { ActionButton } from "@/components/operations/ActionForm";
 import { InspectionPanel } from "@/components/ro/InspectionPanel";
 import { InspectionItem } from "@/components/ro/InspectionItem";
 import { serviceRecord } from "@/test/fixtures/service-record";
@@ -459,6 +460,39 @@ it("can report QC failure before either check is verified", async () => {
     p_order: "ro",
     p_data: expect.objectContaining({ passed: false, roadTest: false, repairCheck: false }),
   });
+});
+
+it("reuses the invoice request ID after an uncertain online response", async () => {
+  mock.rpc
+    .mockResolvedValueOnce({ error: { message: "Connection lost after save" } })
+    .mockResolvedValueOnce({ error: null });
+  render(
+    <ActionButton
+      action="invoice"
+      orderId="ro"
+      data={{
+        number: "INV-204",
+        lines: [{ description: "Brake pads", quantity: 1, unitCents: 24000 }],
+        taxCents: 0,
+        note: "Approved repair work",
+        expectedCurrency: "USD",
+      }}
+    >
+      Issue invoice
+    </ActionButton>,
+  );
+
+  await click("Issue invoice");
+  await screen.findByRole("button", { name: "Issue invoice" });
+  await click("Issue invoice");
+
+  expect(mock.rpc).toHaveBeenCalledTimes(2);
+  expect(mock.rpc.mock.calls[0]?.[1]).toMatchObject({
+    p_action: "invoice",
+    p_order: "ro",
+    p_data: expect.objectContaining({ number: "INV-204" }),
+  });
+  expect(mock.rpc.mock.calls[0]?.[1].p_request_id).toBe(mock.rpc.mock.calls[1]?.[1].p_request_id);
 });
 
 it("staff estimate excludes a priced Good item which the portal excludes", async () => {
