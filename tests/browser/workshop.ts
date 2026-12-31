@@ -61,7 +61,9 @@ export async function workshop(_ctx: unknown, action: string, args: Record<strin
           await sql`select assign_bay(${id},${bay})`;
           const [{ id: vendor }] = await sql`select id from parts_vendors order by name limit 1`;
           for (const stage of statuses.filter((s) => s.step_order > 2 && s.step_order <= 7)) {
+            await sql`reset role`;
             await sql`update repair_orders set status_updated_at=now()-interval '1 hour' where id=${id}`;
+            await sql`set local role authenticated`;
             await sql`select transition_order(
               ${id}, ${stage.id}, p_parts_vendor=>${stage.requires_parts_vendor ? vendor : null},
               p_qc_signoff=>${stage.requires_qc_signoff}
