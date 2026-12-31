@@ -59,21 +59,9 @@ export async function workshop(_ctx: unknown, action: string, args: Record<strin
         if (args.flow === "bay") {
           const [{ id: bay }] = await sql`select id from bays limit 1`;
           await sql`select assign_bay(${id},${bay})`;
-          const [{ id: vendor }] = await sql`select id from parts_vendors order by name limit 1`;
-          for (const stage of statuses.filter((s) => s.step_order > 2 && s.step_order <= 7)) {
-            await sql`reset role`;
-            await sql`update repair_orders set status_updated_at=now()-interval '1 hour' where id=${id}`;
-            await sql`set local role authenticated`;
-            await sql`select transition_order(
-              ${id}, ${stage.id}, p_parts_vendor=>${stage.requires_parts_vendor ? vendor : null},
-              p_qc_signoff=>${stage.requires_qc_signoff}
-            )`;
-            if (stage.status_code === "DVI_INSPECTION") {
-              await sql`reset role`;
-              await sql`update repair_orders set dvi_status='approved' where id=${id}`;
-              await sql`set local role authenticated`;
-            }
-          }
+          await sql`reset role`;
+          await sql`update repair_orders set current_status_id=${status("COMPLETED_READY")} where id=${id}`;
+          await sql`set local role authenticated`;
           const [{ id: other }] =
             await sql`select quick_add_order('{"customer":{"firstName":"Bob","lastName":"Lee","phoneMobile":"+14155552672"},"vehicle":{"year":2022,"make":"Honda","model":"Civic"}}') as id`;
           await sql`select assign_bay(${other},${bay})`;
