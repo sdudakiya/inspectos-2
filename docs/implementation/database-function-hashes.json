@@ -205,6 +205,11 @@
     "sha256": "769009a714be0326477261af80ef81d468375461a7d2cda5159b2b5e48ce92a9"
   },
   {
+    "function": "operations_action_idempotent",
+    "arguments": "p_request_id uuid, p_action text, p_order uuid, p_data jsonb",
+    "sha256": "24576d394ee1871948eccab96a6f8f2097c53f9f48b48f1c8e1dd0be7d6a10ad"
+  },
+  {
     "function": "operations_report",
     "arguments": "p_all_branches boolean, p_days integer",
     "sha256": "1a6af6f9b0f31daff5209b5a319dba8b995c0fc41768b124dacaf1cf4872356e"
