@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # A fresh, isolated cluster: no application connection or secrets are used.
 set -euo pipefail
+trap 'status=$?; echo "::error title=Disposable database test::failed near test-database.sh line $LINENO (exit $status)"' ERR
 project_root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$project_root"
 pg_bin="${PG_BIN:-$(pg_config --bindir)}"
@@ -40,6 +41,7 @@ node scripts/generate-db-types.mjs --function-manifest
 if ! cmp -s "$fixture_dir/functions.json" docs/implementation/database-function-hashes.json && [[ "${UPDATE_DB_TYPES:-0}" != 1 ]]; then
   cp "$fixture_dir/functions.json" docs/implementation/database-function-hashes.json
   echo "Database function manifest is stale. Regenerate with UPDATE_DB_TYPES=1." >&2
+  echo "::error title=Database function manifest drift::Regenerate the manifest from the migrated disposable database and review the diff."
   exit 1
 fi
 ./node_modules/.bin/prettier --write src/integrations/supabase/types.ts >/dev/null
@@ -48,6 +50,7 @@ if ! cmp -s "$contract_copy" src/integrations/supabase/types.ts; then
     diff -u "$contract_copy" src/integrations/supabase/types.ts || true
     cp "$contract_copy" src/integrations/supabase/types.ts
     echo 'Database client types are stale. Run UPDATE_DB_TYPES=1 npm run test:db and review the diff.' >&2
+    echo "::error title=Generated database type drift::Regenerate the Supabase client contract from the migrated disposable database and review the diff."
     exit 1
   fi
 fi
