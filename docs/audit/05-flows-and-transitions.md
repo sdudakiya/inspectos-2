@@ -18,14 +18,14 @@ sequenceDiagram
     Trigger->>DB: create profile + invited role; delete invite
   else new shop
     Trigger->>DB: create tenant, shop, profile, owner role
-    Trigger->>DB: seed pipeline, bays, vendors, DVI template, sample orders
+    Trigger->>DB: seed pipeline, bays, vendors, DVI template, and RO sequence
   end
   Auth-->>UI: session (after configured provider/confirmation behavior)
   UI->>DB: load profile, user_roles, shop
   UI-->>User: /board
 ```
 
-Email/password sign-in, signup metadata, OAuth providers and reset email are wired in the login route. `handle_new_user` assigns invited role based on a matching email; otherwise it creates an owner and shop, then seeds samples. Provider enablement/email confirmation configuration is **UNVERIFIED**. [Login route](../../src/routes/index.tsx#L13-L81) · [signup trigger](../../drizzle/migrations/0001_shopos_business_functions.sql#L56-L82) · [profile load](../../src/lib/auth.tsx#L23-L47)
+Email/password sign-in, signup metadata, OAuth providers and reset email are wired in the login route. `handle_new_user` assigns invited role based on a matching email; otherwise it creates an owner and shop, then seeds the pipeline, bays, vendors, DVI template, and RO sequence without fabricated customer, vehicle, or order records. Provider enablement/email confirmation configuration is **UNVERIFIED**. [Login route](../../src/routes/index.tsx#L13-L81) · [signup trigger](../../drizzle/migrations/0006_signup_without_sample_orders.sql#L1-L31) · [profile load](../../src/lib/auth.tsx#L23-L47)
 
 ## 2. Vehicle check-in / repair order creation
 
@@ -87,18 +87,17 @@ sequenceDiagram
   Fn-->>UI: portal URL; staff may open WhatsApp Web with a prepared link
   Customer->>Fn: GET portal(token)
   Fn->>DB: portal_resolve(token hash + expiry)
-  Fn->>Storage: sign finding-photo URLs for 1 hour
+  Fn->>Storage: sign finding-photo and service-document URLs for 15 minutes
   Fn-->>Customer: shop/vehicle/findings/photos
-  Customer->>Fn: decisions + PNG signature + consent
-  Fn->>Storage: upload signature PNG
-  Fn->>DB: portal_authorize(token, decisions, signature key, IP, UA, consent)
+  Customer->>Fn: decisions + typed-name electronic signature + consent
+  Fn->>DB: portal_authorize(token, decisions, signature, IP, UA, consent)
   DB->>DB: lock DVI; update supplied item decisions; authorize; mark RO DVI approved; audit
   Fn-->>Customer: approved total + declined count
 ```
 
-The token is 32 random bytes, base64url-like encoded, SHA-256 hashed in storage, and expires after seven days. The browser captures a canvas signature; server checks PNG signature bytes and size before upload. Updated source rejects duplicate IDs and migration 0005 requires exactly one decision for each non-green finding; these protections remain pending deployment. [Token creation](../../drizzle/migrations/0001_shopos_business_functions.sql#L297-L318) · [portal reads](../../src/api/portal.functions.ts#L9-L55) · [signature/authorization handler](../../src/api/portal.functions.ts#L58-L120) · [DB decision guard](../../drizzle/migrations/0005_security_limits_and_staff_activation.sql#L66-L86)
+The token is 32 random bytes, base64url-like encoded, SHA-256 hashed in storage, and expires after seven days. The portal UI records a typed-name electronic signature; the API also accepts a bounded PNG signature for compatibility and validates its magic bytes and size. Source validation rejects duplicate decision IDs and migration 0005 requires exactly one decision for every non-green finding. Since the hosted migration ledger is unreconciled, the exact live deployment status of these guards is not proven. [Token creation](../../drizzle/migrations/0001_shopos_business_functions.sql#L297-L318) · [portal reads](../../src/api/portal.functions.ts#L9-L55) · [signature/authorization handler](../../src/api/portal.functions.ts#L58-L120) · [DB decision guard](../../drizzle/migrations/0005_security_limits_and_staff_activation.sql#L66-L86)
 
-The owner-facing inspection panel is refreshed via a Realtime subscription on `dvi_inspections` and React Query invalidation. No email/push notification to the shop after authorization was found; an in-app update is the evidenced path, while other notifications are **UNVERIFIED**. [Realtime](../../src/lib/shop-data.ts#L77-L95) · [publication](../../drizzle/migrations/0000_shopos_core_schema.sql#L377-L379)
+The inspection panel is refreshed through shop-filtered Realtime subscriptions and React Query invalidation. When a per-request branch scope is active, the app falls back to 15-second polling because Realtime cannot carry that header. No email/push notification to the shop after authorization was found; an in-app update is the evidenced path. [Realtime and branch fallback](../../src/lib/shop-data.ts#L281-L350) · [publication](../../drizzle/migrations/0000_shopos_core_schema.sql#L377-L379)
 
 ## 5. WhatsApp Web link opening
 
@@ -121,7 +120,7 @@ The history event records that the link was opened. WhatsApp Web does not provid
 | State/data                                        | Transition evidence                                                                   | Notes                                                                                                                                                                                                                                                                                     |
 | ------------------------------------------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | RO `current_status_id`                            | RPC sets target status and `status_updated_at`, increments `row_version`.             | No payment/shipping states or payment tables/flows in the supplied schema. [RO schema](../../drizzle/migrations/0000_shopos_core_schema.sql#L120-L145) · [transition](../../drizzle/migrations/0004_transition_guards_tech_bay_dvi.sql#L80-L98)                                           |
-| DVI `not_started → in_progress → sent → approved` | Quick add/start sets in progress; send sets sent; portal authorization sets approved. | `submitted_at` exists and `dvi_submit` SQL exists, but no caller was found in UI/server source; this appears unused. [DVI columns](../../drizzle/migrations/0000_shopos_core_schema.sql#L151-L170) · [submit/send](../../drizzle/migrations/0001_shopos_business_functions.sql#L285-L318) |
+| DVI `not_started → in_progress → submitted → reviewed → sent → approved` | Quick add/start sets in progress; staff submits and reviews through the guarded `operations_action` RPC; send publishes a service link; customer authorization records decisions. | `submitted_at`, `reviewed_at`, and reviewer are recorded before publishing. Finding/photo edits clear review so changed estimates must be reviewed again. [UI actions](../../src/components/ro/InspectionPanel.tsx#L360-L385) · [guarded actions](../../drizzle/migrations/0036_repair_labor_and_blocked_queue.sql#L18-L31) |
 | QC `pending → passed`                             | Optional authorized `p_qc_signoff` sets passed; terminal status may require QC.       | UI currently offers QC checkbox for terminal target requiring QC. [Guard](../../drizzle/migrations/0004_transition_guards_tech_bay_dvi.sql#L45-L49) · [UI](../../src/components/board/TransitionDialog.tsx#L64-L70)                                                                       |
 | WhatsApp history event                            | Staff action records that a prepared WhatsApp Web link was opened.                    | This is not a send/delivery receipt. Historical delivery-status columns remain in the schema but current code does not update them from a provider. [Opening function](../../src/api/shop.functions.ts) · [history panel](../../src/components/ro/MessagesPanel.tsx)                      |
 
