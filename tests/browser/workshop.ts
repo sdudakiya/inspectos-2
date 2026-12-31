@@ -59,7 +59,14 @@ export async function workshop(_ctx: unknown, action: string, args: Record<strin
         if (args.flow === "bay") {
           const [{ id: bay }] = await sql`select id from bays limit 1`;
           await sql`select assign_bay(${id},${bay})`;
-          await sql`select transition_order(${id},${status("COMPLETED_READY")},p_qc_signoff=>true)`;
+          const [{ id: vendor }] = await sql`select id from parts_vendors order by name limit 1`;
+          for (const stage of statuses.filter((s) => s.step_order > 2 && s.step_order <= 7)) {
+            await sql`update repair_orders set status_updated_at=now()-interval '1 hour' where id=${id}`;
+            await sql`select transition_order(
+              ${id}, ${stage.id}, p_parts_vendor=>${stage.requires_parts_vendor ? vendor : null},
+              p_qc_signoff=>${stage.requires_qc_signoff}
+            )`;
+          }
           const [{ id: other }] =
             await sql`select quick_add_order('{"customer":{"firstName":"Bob","lastName":"Lee","phoneMobile":"+14155552672"},"vehicle":{"year":2022,"make":"Honda","model":"Civic"}}') as id`;
           await sql`select assign_bay(${other},${bay})`;
