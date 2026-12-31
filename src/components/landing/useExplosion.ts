@@ -25,20 +25,18 @@ export function useExplosion() {
     }
     function measure() {
       distance = (wrapper.offsetHeight - scene.offsetHeight) * travel;
-      scene.style.top = Math.min(0, window.innerHeight - scene.offsetHeight) + "px";
+      scene.style.setProperty("--hero-height", scene.offsetHeight + "px");
       scroll();
     }
     const observer = new ResizeObserver(measure);
     observer.observe(wrapper);
     observer.observe(scene);
     window.addEventListener("scroll", scroll, { passive: true });
-    window.addEventListener("resize", measure);
     measure();
     return () => {
       observer.disconnect();
       cancelAnimationFrame(frame);
       window.removeEventListener("scroll", scroll);
-      window.removeEventListener("resize", measure);
     };
   }, []);
 

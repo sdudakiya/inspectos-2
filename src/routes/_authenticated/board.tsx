@@ -1,3 +1,4 @@
+import { privatePageHead } from "@/lib/page-head";
 import { ArrowDownWideNarrow } from "lucide-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
@@ -34,22 +35,11 @@ import {
 } from "@/lib/shop-data";
 
 export const Route = createFileRoute("/_authenticated/board")({
-  head: () => ({
-    meta: [
-      { title: "Live board — ClaritAuto" },
-      {
-        name: "description",
-        content: "Every repair order on the floor, by status, updating live.",
-      },
-      { property: "og:title", content: "Live board — ClaritAuto" },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-      {
-        property: "og:description",
-        content: "Every repair order on the floor, by status, updating live.",
-      },
-    ],
-  }),
+  head: () =>
+    privatePageHead(
+      "Live board — ClaritAuto",
+      "Every repair order on the floor, by status, updating live.",
+    ),
   component: Board,
 });
 
@@ -284,9 +274,9 @@ function Board() {
                       : "smooth",
                   });
                 }}
-                className="min-h-11 border-b-2 border-transparent text-sm font-semibold text-muted-foreground aria-pressed:border-primary aria-pressed:text-primary"
+                className="min-h-11 max-w-[85vw] whitespace-nowrap rounded-t-md border-b-2 border-transparent px-2 text-sm font-semibold text-muted-foreground aria-pressed:border-primary aria-pressed:text-primary"
               >
-                {s.label}
+                <span className="block truncate">{s.label}</span>
               </button>
             ))}
           </div>

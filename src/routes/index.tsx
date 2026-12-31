@@ -1,3 +1,4 @@
+import { publicPageHead } from "@/lib/page-head";
 import { workshopHome } from "@/lib/permissions";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -19,23 +20,12 @@ export const Route = createFileRoute("/")({
     next: staffDestination(search.next),
     reset: search.reset === true ? true : undefined,
   }),
-  head: () => ({
-    meta: [
-      { title: "ClaritAuto — Every repair, in plain view." },
-      {
-        name: "description",
-        content:
-          "ClaritAuto gives auto service teams a clear, customer-ready record of every inspection, update and approval.",
-      },
-      { property: "og:title", content: "ClaritAuto — Every repair, in plain view." },
-      {
-        property: "og:description",
-        content: "A customer-ready record for every vehicle in your workshop.",
-      },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
-  }),
+  head: () =>
+    publicPageHead(
+      "/",
+      "ClaritAuto — Every repair, in plain view.",
+      "ClaritAuto gives auto service teams a clear, customer-ready record of every inspection, update and approval.",
+    ),
   component: SignIn,
 });
 
@@ -179,7 +169,7 @@ function SignIn() {
   }
 
   return (
-    <div className="entry-screen min-h-dvh">
+    <div className="entry-screen min-h-stable-screen">
       <header className="flex items-center justify-between px-5 pb-3 pt-[calc(12px+env(safe-area-inset-top))]">
         <Brand />
         <Button

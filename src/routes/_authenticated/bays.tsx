@@ -1,3 +1,4 @@
+import { privatePageHead } from "@/lib/page-head";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -24,19 +25,11 @@ import {
 } from "@/lib/shop-data";
 
 export const Route = createFileRoute("/_authenticated/bays")({
-  head: () => ({
-    meta: [
-      { title: "BayWatch — ClaritAuto" },
-      { name: "description", content: "See which bays are busy and assign vehicles to open bays." },
-      { property: "og:title", content: "BayWatch — ClaritAuto" },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-      {
-        property: "og:description",
-        content: "See which bays are busy and assign vehicles to open bays.",
-      },
-    ],
-  }),
+  head: () =>
+    privatePageHead(
+      "BayWatch — ClaritAuto",
+      "See which bays are busy and assign vehicles to open bays.",
+    ),
   component: BayWatch,
 });
 

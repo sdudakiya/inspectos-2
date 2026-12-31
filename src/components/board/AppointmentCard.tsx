@@ -87,7 +87,7 @@ export const AppointmentCard = memo(function AppointmentCard({
             {isToday ? `Today at ${formattedStart}` : formattedStart}
           </span>
           {isPast && a.state === "booked" && (
-            <span className="text-[10px] font-semibold text-warning">· Due</span>
+            <span className="text-xs font-semibold text-warning">· Past due</span>
           )}
         </div>
 

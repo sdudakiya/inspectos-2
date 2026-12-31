@@ -1,3 +1,4 @@
+import { privatePageHead } from "@/lib/page-head";
 import { LoadingRows } from "@/components/ui/skeleton";
 import { useRuntime } from "@/lib/admin";
 import { createFileRoute } from "@tanstack/react-router";
@@ -25,7 +26,11 @@ import { appointmentCheckIn } from "@/lib/checkin-validation";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/schedule")({
-  head: () => ({ meta: [{ title: "Appointments — ClaritAuto" }] }),
+  head: () =>
+    privatePageHead(
+      "Appointments — ClaritAuto",
+      "See upcoming visits and manage workshop appointments.",
+    ),
   component: Schedule,
 });
 

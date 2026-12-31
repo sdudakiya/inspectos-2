@@ -1,3 +1,4 @@
+import { privatePageHead } from "@/lib/page-head";
 import { LoadingRows } from "@/components/ui/skeleton";
 import { workshopHome } from "@/lib/permissions";
 import { RuntimeGate } from "@/components/admin/Runtime";
@@ -8,6 +9,11 @@ import { workspaces } from "@/lib/admin";
 import { ROLE_LABELS } from "@/lib/permissions";
 export const Route = createFileRoute("/workspaces")({
   ssr: false,
+  head: () =>
+    privatePageHead(
+      "Choose a workspace — ClaritAuto",
+      "Open one of your ClaritAuto workshop workspaces.",
+    ),
   component: () => (
     <RuntimeGate>
       <Workspaces />

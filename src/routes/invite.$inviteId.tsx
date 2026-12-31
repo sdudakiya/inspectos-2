@@ -1,3 +1,4 @@
+import { privatePageHead } from "@/lib/page-head";
 import { LoadingRows } from "@/components/ui/skeleton";
 import { RuntimeGate } from "@/components/admin/Runtime";
 import { createFileRoute } from "@tanstack/react-router";
@@ -5,6 +6,8 @@ import { useAuth } from "@/lib/auth-context";
 import { useChange } from "@/lib/admin";
 export const Route = createFileRoute("/invite/$inviteId")({
   ssr: false,
+  head: () =>
+    privatePageHead("Shop invitation — ClaritAuto", "Sign in to respond to a workshop invitation."),
   component: () => (
     <RuntimeGate>
       <Invite />

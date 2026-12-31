@@ -144,15 +144,18 @@ export function LandingPage({ onStart, onSignIn }: { onStart: () => void; onSign
             <figure className="explorer">
               <div className="explorer-scene">
                 <Vehicle progress={progress} />
-                {progress === 1 &&
-                  findings.map((finding) => (
-                    <PartMarker
-                      key={finding.part}
-                      finding={finding}
-                      selected={selected.includes(finding)}
-                      toggle={() => toggle(finding)}
-                    />
-                  ))}
+                {progress === 1 && (
+                  <div className="part-markers">
+                    {findings.map((finding) => (
+                      <PartMarker
+                        key={finding.part}
+                        finding={finding}
+                        selected={selected.includes(finding)}
+                        toggle={() => toggle(finding)}
+                      />
+                    ))}
+                  </div>
+                )}
               </div>
               <div role="group" aria-label="Vehicle view" className="view-switch">
                 <button aria-pressed={progress === 0} onClick={() => seek(0, true)}>

@@ -144,7 +144,7 @@ const AppShell = () => {
   /* ══ Mobile layout ══════════════════════════════════════ */
 
   return (
-    <div className="workshop flex h-dvh flex-col overflow-hidden">
+    <div className="workshop flex h-stable-screen flex-col overflow-hidden">
       {/* ── Mobile top bar ── */}
       <header className="z-30 flex shrink-0 items-center gap-3 border-b border-border/60 bg-sidebar/90 px-4 py-2.5 backdrop-blur-xl safe-top">
         <a
@@ -321,8 +321,8 @@ function BottomTab({ item, active }: { item: (typeof NAV_ITEMS)[number]; active:
     to,
     children: content,
     className: cn(
-      "flex min-h-11 min-w-11 flex-col items-center justify-center gap-0.5 rounded-lg transition-colors",
-      active ? "text-primary" : "text-muted-foreground active:text-foreground",
+      "flex min-h-11 min-w-11 flex-col items-center justify-center gap-0.5 rounded-lg px-1.5 whitespace-nowrap transition-colors",
+      active ? "bg-primary/10 text-primary" : "text-muted-foreground active:text-foreground",
     ),
   };
   return <Link {...tabProps} aria-current={active ? "page" : undefined} />;

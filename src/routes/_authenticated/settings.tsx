@@ -1,3 +1,4 @@
+import { privatePageHead } from "@/lib/page-head";
 import { OptimisticSwitch } from "@/components/ui/OptimisticSwitch";
 import { LoadingRows } from "@/components/ui/skeleton";
 import "@/components/admin/admin.css";
@@ -63,22 +64,11 @@ export const Route = createFileRoute("/_authenticated/settings")({
           ? ("access" as const)
           : undefined,
   }),
-  head: () => ({
-    meta: [
-      { title: "Shop settings — ClaritAuto" },
-      {
-        name: "description",
-        content: "Configure your shop, status pipeline, bays, parts vendors and staff.",
-      },
-      { property: "og:title", content: "Shop settings — ClaritAuto" },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-      {
-        property: "og:description",
-        content: "Configure your shop, status pipeline, bays, parts vendors and staff.",
-      },
-    ],
-  }),
+  head: () =>
+    privatePageHead(
+      "Shop settings — ClaritAuto",
+      "Configure your shop, status pipeline, bays, parts vendors and staff.",
+    ),
   component: Settings,
 });
 

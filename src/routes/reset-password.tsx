@@ -1,3 +1,4 @@
+import { privatePageHead } from "@/lib/page-head";
 import { LoadingRows } from "@/components/ui/skeleton";
 import { Brand } from "@/components/Brand";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -11,16 +12,11 @@ import { Label } from "@/components/ui/label";
 import { ArrowLeft, KeyRound, ShieldCheck } from "lucide-react";
 
 export const Route = createFileRoute("/reset-password")({
-  head: () => ({
-    meta: [
-      { title: "Choose a new password — ClaritAuto" },
-      { name: "description", content: "Set a new password for your ClaritAuto account." },
-      { property: "og:title", content: "Choose a new password — ClaritAuto" },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-      { property: "og:description", content: "Set a new password for your ClaritAuto account." },
-    ],
-  }),
+  head: () =>
+    privatePageHead(
+      "Choose a new password — ClaritAuto",
+      "Set a new password for your ClaritAuto account.",
+    ),
   component: ResetPassword,
 });
 
@@ -46,7 +42,7 @@ function ResetPassword() {
   }
 
   return (
-    <div className="entry-screen flex min-h-dvh flex-col items-center justify-center">
+    <div className="entry-screen flex min-h-stable-screen flex-col items-center justify-center">
       <div className="entry-sheet w-full max-w-sm rounded-2xl border border-border/60 glass p-6 shadow-glass space-y-5 animate-slide-up">
         <Brand />
         <div>

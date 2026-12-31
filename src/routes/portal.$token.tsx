@@ -68,7 +68,7 @@ function Portal() {
 
   if (!data?.ok) {
     return (
-      <div className="flex min-h-dvh items-center justify-center p-4 bg-background safe-top safe-bottom">
+      <div className="flex min-h-stable-screen items-center justify-center p-4 bg-background safe-top safe-bottom">
         <div className="w-full max-w-md rounded-2xl border border-destructive/40 glass p-6 text-center shadow-glass animate-slide-up">
           <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-destructive/15 text-destructive">
             <ShieldX className="h-6 w-6" />
@@ -85,7 +85,7 @@ function Portal() {
   }
 
   return (
-    <div className="driver-portal min-h-dvh bg-background text-foreground flex flex-col safe-top">
+    <div className="driver-portal min-h-stable-screen bg-background text-foreground flex flex-col safe-top">
       {/* ── Fixed / Sticky App Header ── */}
       <header className="sticky top-0 z-30 shrink-0 border-b border-border/60 bg-sidebar/90 backdrop-blur-xl">
         <div className="mx-auto max-w-3xl px-4 py-2.5 flex items-center justify-between">

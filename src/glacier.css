@@ -24,6 +24,12 @@ body {
   font-family: inherit;
   font-variant-numeric: tabular-nums;
 }
+:where(.page, .service-board, .driver-portal, .workshop, .customer-access) :is(.plate, .font-mono),
+input[autocomplete="one-time-code"],
+.record-identifier {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums slashed-zero;
+}
 .workshop > header {
   background: var(--card);
   padding-block: max(0.6rem, env(safe-area-inset-top)) 0.35rem;
@@ -127,18 +133,22 @@ html:not(.dark) :is(.page, .driver-portal) .glass:not(.border-dashed) {
 .service-board {
   background: var(--card);
 }
+.service-board {
+  --board-gutter: clamp(1rem, 5%, 3rem);
+}
 .service-board > div:first-child {
   border: 0;
   background: var(--card);
-  padding: 1rem 5% 0;
+  padding: 1rem var(--board-gutter) 0;
 }
 .service-board > div:last-child {
-  padding-inline: 5%;
+  padding-inline: var(--board-gutter);
 }
 .stage-rail {
   border-bottom: 1px solid var(--border);
 }
 .stage-rail [aria-pressed="true"] {
+  background: color-mix(in srgb, var(--primary) 7%, var(--card));
   color: var(--foreground);
   border-color: var(--coral);
 }
@@ -161,10 +171,10 @@ html:not(.dark) :is(.page, .driver-portal) .glass:not(.border-dashed) {
 }
 html:not(.dark) .vehicle-card:nth-child(3n + 2),
 html:not(.dark) .arrival {
-  background: #ffe7df;
+  background: var(--accent);
 }
 html:not(.dark) .vehicle-card:nth-child(3n + 3) {
-  background: #e2ece5;
+  background: color-mix(in srgb, var(--success) 10%, var(--card));
 }
 .card-link {
   position: relative;
@@ -389,7 +399,8 @@ html:not(.dark) .vehicle-card:nth-child(3n + 3) {
 .entry-screen,
 .access-page {
   background: var(--glacier);
-  min-height: 100dvh;
+  min-height: 100vh;
+  min-height: 100svh;
   overflow: hidden;
 }
 .entry-screen {

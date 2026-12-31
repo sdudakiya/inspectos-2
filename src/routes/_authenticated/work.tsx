@@ -1,3 +1,4 @@
+import { privatePageHead } from "@/lib/page-head";
 import { StockPanel } from "@/components/operations/StockPanel";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -22,7 +23,11 @@ import {
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/work")({
-  head: () => ({ meta: [{ title: "Work queues — ClaritAuto" }] }),
+  head: () =>
+    privatePageHead(
+      "Work queues — ClaritAuto",
+      "View pending repairs, approvals and workshop handovers.",
+    ),
   component: Work,
 });
 

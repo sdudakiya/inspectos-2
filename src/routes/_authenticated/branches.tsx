@@ -1,3 +1,4 @@
+import { privatePageHead } from "@/lib/page-head";
 import { LoadingRows } from "@/components/ui/skeleton";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -13,7 +14,7 @@ import { Building2, Check, CheckCircle2, Plus, RefreshCw, Warehouse } from "luci
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/branches")({
-  head: () => ({ meta: [{ title: "Branches — ClaritAuto" }] }),
+  head: () => privatePageHead("Branches — ClaritAuto", "View and manage your workshop branches."),
   component: Branches,
 });
 

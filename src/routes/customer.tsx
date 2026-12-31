@@ -1,3 +1,4 @@
+import { privatePageHead } from "@/lib/page-head";
 import { LoadingRows } from "@/components/ui/skeleton";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 
@@ -11,12 +12,11 @@ import { Button } from "@/components/ui/button";
 import { Field, inputClass } from "@/components/operations/ActionForm";
 export const Route = createFileRoute("/customer")({
   ssr: false,
-  head: () => ({
-    meta: [
-      { title: "My vehicles & service history — ClaritAuto" },
-      { name: "robots", content: "noindex, nofollow" },
-    ],
-  }),
+  head: () =>
+    privatePageHead(
+      "My vehicles & service history — ClaritAuto",
+      "Sign in to view your vehicles and service history.",
+    ),
   component: Customer,
 });
 type Service = {
@@ -93,7 +93,7 @@ function Customer() {
     }
   }
   return (
-    <div className="customer-access mx-auto min-h-dvh max-w-xl space-y-6 px-5 pt-[calc(20px+env(safe-area-inset-top))] pb-10">
+    <div className="customer-access mx-auto min-h-stable-screen max-w-xl space-y-6 px-5 pt-[calc(20px+env(safe-area-inset-top))] pb-10">
       <Link to="/" className="inline-flex">
         <Brand />
       </Link>

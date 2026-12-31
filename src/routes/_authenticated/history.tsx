@@ -1,3 +1,4 @@
+import { privatePageHead } from "@/lib/page-head";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -25,7 +26,11 @@ const searchSchema = z.object({
 
 export const Route = createFileRoute("/_authenticated/history")({
   validateSearch: (search) => searchSchema.parse(search),
-  head: () => ({ meta: [{ title: "Service history — ClaritAuto" }] }),
+  head: () =>
+    privatePageHead(
+      "Service history — ClaritAuto",
+      "Find active and archived workshop service records.",
+    ),
   component: History,
 });
 

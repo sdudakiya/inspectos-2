@@ -193,7 +193,13 @@ html[data-theme="precision-dark"] {
     oklch(0.145 0.007 265) 10px 20px
   );
   --gradient-glow: radial-gradient(60% 60% at 20% 0%, oklch(0.82 0.165 75 / 10%), transparent 70%);
-  --gradient-glass: linear-gradient(135deg, oklch(1 0 0 / 4%) 0%, oklch(1 0 0 / 1%) 100%);
+  --gradient-glass: linear-gradient(
+    135deg,
+    oklch(1 0 0 / 4%) 0%,
+    oklch(1 0 0 / 3.5%) 25%,
+    oklch(1 0 0 / 2%) 70%,
+    oklch(1 0 0 / 1%) 100%
+  );
 }
 
 html[data-theme="midnight-navy"] {
@@ -256,7 +262,13 @@ html[data-theme="midnight-navy"] {
     oklch(0.135 0.02 245) 10px 20px
   );
   --gradient-glow: radial-gradient(60% 60% at 20% 0%, oklch(0.78 0.14 210 / 12%), transparent 70%);
-  --gradient-glass: linear-gradient(135deg, oklch(1 0 0 / 5%) 0%, oklch(1 0 0 / 1%) 100%);
+  --gradient-glass: linear-gradient(
+    135deg,
+    oklch(1 0 0 / 5%) 0%,
+    oklch(1 0 0 / 4.5%) 25%,
+    oklch(1 0 0 / 2%) 70%,
+    oklch(1 0 0 / 1%) 100%
+  );
 }
 
 /* ════════════════════════════════════════════════════
@@ -322,7 +334,13 @@ html[data-theme="cyber-matrix"] {
     oklch(0.105 0.006 280) 10px 20px
   );
   --gradient-glow: radial-gradient(60% 60% at 20% 0%, oklch(0.84 0.22 135 / 15%), transparent 70%);
-  --gradient-glass: linear-gradient(135deg, oklch(1 0 0 / 6%) 0%, oklch(1 0 0 / 1%) 100%);
+  --gradient-glass: linear-gradient(
+    135deg,
+    oklch(1 0 0 / 6%) 0%,
+    oklch(1 0 0 / 5.5%) 25%,
+    oklch(1 0 0 / 2%) 70%,
+    oklch(1 0 0 / 1%) 100%
+  );
 }
 
 /* ════════════════════════════════════════════════════
@@ -388,7 +406,13 @@ html[data-theme="stealth-titanium"] {
     oklch(0.155 0.004 260) 10px 20px
   );
   --gradient-glow: radial-gradient(60% 60% at 20% 0%, oklch(0.92 0.01 260 / 10%), transparent 70%);
-  --gradient-glass: linear-gradient(135deg, oklch(1 0 0 / 4%) 0%, oklch(1 0 0 / 1%) 100%);
+  --gradient-glass: linear-gradient(
+    135deg,
+    oklch(1 0 0 / 4%) 0%,
+    oklch(1 0 0 / 3.5%) 25%,
+    oklch(1 0 0 / 2%) 70%,
+    oklch(1 0 0 / 1%) 100%
+  );
 }
 
 @layer base {
@@ -486,7 +510,8 @@ html[data-theme="stealth-titanium"] {
 
 @layer base {
   body {
-    min-height: 100dvh;
+    min-height: 100vh;
+    min-height: 100svh;
     margin-inline: auto;
     max-width: 1024px;
     overflow-wrap: anywhere;
@@ -504,10 +529,6 @@ html[data-theme="stealth-titanium"] {
   select {
     touch-action: manipulation;
     cursor: pointer;
-  }
-  :focus-visible {
-    outline: 2px solid var(--primary);
-    outline-offset: 2px;
   }
   :is(button, a, summary):active:not(:disabled) {
     opacity: 0.75;
@@ -758,4 +779,25 @@ html[data-theme="stealth-titanium"] {
   [data-print-invoice] > div > div {
     break-inside: avoid;
   }
+}
+
+@utility min-h-stable-screen {
+  min-height: 100vh;
+  min-height: 100svh;
+}
+@utility h-stable-screen {
+  height: 100vh;
+  height: 100svh;
+}
+
+/* Keep a visible outline alongside component rings and selected-state fills. */
+:where(a, button, input, textarea, select, summary, [tabindex], [role="tab"]):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+:where(.touch-tabs, .stage-rail, .settings-nav) :focus-visible {
+  outline-offset: -3px;
+}
+:where(.console > aside, .decision-summary) :focus-visible {
+  outline-color: var(--coral);
 }

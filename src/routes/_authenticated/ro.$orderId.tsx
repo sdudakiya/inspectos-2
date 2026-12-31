@@ -1,3 +1,4 @@
+import { privatePageHead } from "@/lib/page-head";
 import { useRuntime } from "@/lib/admin";
 import { operationsQuery } from "@/lib/operations";
 import { CorrectOrderIdentity } from "@/components/operations/CorrectOrderIdentity";
@@ -82,22 +83,11 @@ export const Route = createFileRoute("/_authenticated/ro/$orderId")({
           .optional(),
       })
       .parse(search),
-  head: () => ({
-    meta: [
-      { title: "Repair order — ClaritAuto" },
-      {
-        name: "description",
-        content: "Repair order details, inspection, customer messages and history.",
-      },
-      { property: "og:title", content: "Repair order — ClaritAuto" },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-      {
-        property: "og:description",
-        content: "Repair order details, inspection, customer messages and history.",
-      },
-    ],
-  }),
+  head: () =>
+    privatePageHead(
+      "Repair order — ClaritAuto",
+      "Repair order details, inspection, customer messages and history.",
+    ),
   component: OrderPage,
 });
 
