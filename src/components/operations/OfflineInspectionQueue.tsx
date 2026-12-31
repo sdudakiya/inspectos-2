@@ -91,17 +91,20 @@ export function OfflineInspectionQueue() {
     // The outbox read can finish after the browser fires its online event.
     if (online && hasPendingJobs) void flush(true);
   }, [flush, hasPendingJobs, online]);
-  if (!jobs.length && !storageError && (online || !editable)) return null;
+  if (!jobs.length && !storageError && online) return null;
   return (
     <aside
       className="max-h-48 shrink-0 space-y-2 overflow-y-auto border-b bg-secondary px-4 py-3 text-sm"
       aria-label="Offline work outbox"
+      aria-live="polite"
     >
       <div className="flex flex-wrap items-center gap-3">
         <strong>
           {online
             ? "Offline work outbox"
-            : "Offline · check-ins, order changes, repair tasks, labor clocks, parts requests, invoices, payment records, inspection edits, appointments and stock adjustments can be queued on this device"}
+            : editable
+              ? "Offline · check-ins, order changes, repair tasks, labor clocks, parts requests, invoices, payment records, inspection edits, appointments and stock adjustments can be queued on this device"
+              : "Offline · workshop data may be out of date until you reconnect"}
         </strong>
         {!!jobs.length && (
           <span>

@@ -132,3 +132,25 @@ it("allows billing-only staff to sync queued invoices", async () => {
   await waitFor(() => expect(outbox.syncInspections).toHaveBeenCalledWith("advisor", "shop", true));
   expect(screen.getByRole("button", { name: "Sync queued work" })).toBeEnabled();
 });
+
+it("shows an offline status to staff who cannot queue workshop edits", async () => {
+  const connection = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  outbox.can.mockReturnValue(false);
+  outbox.pendingInspections.mockResolvedValue([]);
+
+  try {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <OfflineInspectionQueue />
+      </QueryClientProvider>,
+    );
+
+    expect(
+      await screen.findByText("Offline · workshop data may be out of date until you reconnect"),
+    ).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Sync queued work" })).toBeNull();
+  } finally {
+    connection.mockRestore();
+    outbox.can.mockImplementation((_permission: string) => true);
+  }
+});
