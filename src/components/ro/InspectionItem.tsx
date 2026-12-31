@@ -153,7 +153,7 @@ export function InspectionItem({
     if (!navigator.onLine || forceOffline || queued) {
       if (!me?.userId) return toast.error("Sign in before queuing edits");
       try {
-        await queueInspection({
+        const durability = await queueInspection({
           id:
             queued?.id ??
             `finding:${me.userId}:${shopId}:${dviId}:${item?.id ?? `${category}:${title}`}`,
@@ -168,7 +168,12 @@ export function InspectionItem({
         dirtyRef.current = false;
         setDirty(false);
         setSaveState("saved");
-        toast.success("Inspection edit queued on this device — sync when connected");
+        toast.message("Inspection edit queued on this device", {
+          description:
+            durability === "persistent"
+              ? "Persistent browser storage is enabled. Sync when connected."
+              : "Browser storage is best effort. Reconnect and sync soon to avoid losing this edit.",
+        });
       } catch {
         toast.error("Could not save to this device. Keep this page open and retry.");
       }
@@ -209,7 +214,7 @@ export function InspectionItem({
     if (!navigator.onLine) {
       if (!me?.userId) return toast.error("Sign in before queuing photos");
       try {
-        await queueInspection({
+        const durability = await queueInspection({
           id: crypto.randomUUID(),
           kind: "photo",
           userId: me.userId,
@@ -221,7 +226,12 @@ export function InspectionItem({
           image,
           original,
         });
-        toast.success("Photo queued on this device — sync when connected");
+        toast.message("Photo queued on this device", {
+          description:
+            durability === "persistent"
+              ? "Persistent browser storage is enabled. Sync when connected."
+              : "Browser storage is best effort. Reconnect and sync soon to avoid losing this photo.",
+        });
       } catch {
         setRetryPhoto({ image, original });
         toast.error("Could not store this photo on the device. Keep this page open and retry.");

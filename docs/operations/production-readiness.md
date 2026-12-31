@@ -5,7 +5,7 @@ This runbook separates repository work from Supabase/Cloudflare/GitHub account w
 ## Current repository status (31 Dec 2026)
 
 - Local development now launches Node with `--use-system-ca` through the `dev` script. This fixes the local certificate-chain issue without disabling TLS verification.
-- Repository lint, TypeScript, 160 unit/component tests, six edge tests, migration-journal check, and production build with public placeholders pass locally. The disposable PostgreSQL suite could not run in this environment because `pg_config` is unavailable; see the [validation report](../audit/08-validation-report.md).
+- Repository lint, TypeScript, 162 unit/component tests, six edge tests, migration-journal check, and production build with public placeholders pass locally. The disposable PostgreSQL suite could not run in this environment because `pg_config` is unavailable; see the [validation report](../audit/08-validation-report.md).
 - The migration journal contains 37 migrations. Remote database state and Drizzle migration ledger have not been independently queried. The local migration URL is still an HTTPS URL rather than a PostgreSQL URI.
 - The GitHub workflow is `.github/workflows/verify.yml`, triggered for pull requests and pushes to `main` and `dev`. Branch protection is unverified.
 - The PWA has a manifest, public recovery page, standard icons, and a 128-entry cache for visited fingerprinted app assets. It does not cache authenticated app routes or provide full offline-first workflows; cold offline launch is unavailable.

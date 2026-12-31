@@ -18,6 +18,16 @@ export type OfflineJob = Common &
     | { kind: "finding"; args: SaveArgs }
     | { kind: "photo"; itemId: string; dviId: string; image: Blob; original: File }
   );
+export type OfflineStorageDurability = "persistent" | "best-effort";
+async function requestPersistentStorage(): Promise<OfflineStorageDurability> {
+  if (!navigator.storage?.persist) return "best-effort";
+  try {
+    if (navigator.storage.persisted && (await navigator.storage.persisted())) return "persistent";
+    return (await navigator.storage.persist()) ? "persistent" : "best-effort";
+  } catch {
+    return "best-effort";
+  }
+}
 function database(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open("claritauto-inspection-outbox", 1);
@@ -52,10 +62,12 @@ export async function pendingInspections(userId: string, shopId: string) {
     .filter((job) => job.userId === userId && job.shopId === shopId)
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
-export async function queueInspection(job: OfflineJob) {
+export async function queueInspection(job: OfflineJob): Promise<OfflineStorageDurability> {
   if (scope?.visit) throw new Error("Support Mode requires an online connection.");
+  const durability = await requestPersistentStorage();
   await transaction("readwrite", (store) => store.put({ ...job, revision: crypto.randomUUID() }));
   window.dispatchEvent(new Event("inspection-outbox"));
+  return durability;
 }
 export async function discardInspection(id: string) {
   await transaction("readwrite", (store) => store.delete(id));

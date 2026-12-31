@@ -55,6 +55,39 @@ function installStore() {
 afterEach(() => {
   vi.unstubAllGlobals();
 });
+function findingJob(): OfflineJob {
+  return {
+    id: "finding",
+    kind: "finding",
+    shopId: "shop",
+    userId: "user",
+    createdAt: "2026-01-01",
+    title: "Pads",
+    args: {
+      p_dvi: "d",
+      p_category: "Brakes",
+      p_title: "Pads",
+      p_condition: "red",
+      p_cost: 100,
+      p_notes: "Replace",
+    },
+  };
+}
+it.each([
+  [true, "persistent"],
+  [false, "best-effort"],
+] as const)("reports browser storage persistence accurately (%s)", async (grant, durability) => {
+  installStore();
+  const persist = vi.fn(async () => grant);
+  vi.stubGlobal("navigator", {
+    storage: { persisted: async () => false, persist },
+  });
+
+  expect(await queueInspection(findingJob())).toBe(durability);
+  expect(persist).toHaveBeenCalledOnce();
+  expect(await pendingInspections("user", "shop")).toHaveLength(1);
+});
+
 it.each([true, false])("08 a newer edit survives an older sync (success %s)", async (success) => {
   if (!globalThis.indexedDB) installStore();
   const job: OfflineJob = {
