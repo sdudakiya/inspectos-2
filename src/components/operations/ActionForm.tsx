@@ -6,6 +6,8 @@ import { operate } from "@/lib/operations";
 import { useAuth } from "@/lib/auth-context";
 import { queueInspection } from "@/lib/offline-inspections";
 import { supabase } from "@/integrations/supabase/client";
+import type { Json } from "@/integrations/supabase/types";
+import { parseAppError } from "@/lib/errors";
 import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -101,6 +103,44 @@ export function ActionButton({
               }
             }
             if (queued) toast.message("Stock adjustment queued for sync");
+          } else if (["task", "clock_start", "clock_stop"].includes(action) && orderId) {
+            const requestId = crypto.randomUUID();
+            const workAction = {
+              action: action as "task" | "clock_start" | "clock_stop",
+              orderId,
+              data: data ?? {},
+            };
+            const queue = async () => {
+              if (!me?.shop?.id)
+                throw new Error("Reconnect to your workshop before queueing repair work.");
+              await queueInspection({
+                id: `work:${requestId}`,
+                requestId,
+                kind: "work_action",
+                userId: me.userId,
+                shopId: me.shop.id,
+                title: action === "task" ? "Repair task change" : "Labor clock change",
+                createdAt: new Date().toISOString(),
+                args: workAction,
+              });
+              queued = true;
+            };
+            if (!navigator.onLine) await queue();
+            else {
+              try {
+                const { error } = await supabase.rpc("operations_action_idempotent", {
+                  p_request_id: requestId,
+                  p_action: workAction.action,
+                  p_order: orderId,
+                  p_data: workAction.data as Json,
+                });
+                if (error) throw new Error(parseAppError(error).message);
+              } catch (error) {
+                if (!navigator.onLine) await queue();
+                else throw error;
+              }
+            }
+            if (queued) toast.message("Repair action queued for sync");
           } else await operate(action, orderId, data);
           onDone?.();
           await Promise.all([

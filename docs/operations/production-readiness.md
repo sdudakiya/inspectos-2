@@ -5,12 +5,12 @@ This runbook separates repository work from Supabase/Cloudflare/GitHub account w
 ## Current repository status (31 Dec 2026)
 
 - Local development now launches Node with `--use-system-ca` through the `dev` script. This fixes the local certificate-chain issue without disabling TLS verification.
-- Repository lint, TypeScript, 169 unit/component tests, six edge tests, migration-journal check, and production build with public placeholders pass locally. The full GitHub CI gate, including Chromium browser workflows, SQL and concurrency checks against a disposable PostgreSQL cluster, passed on `2da3fd4`; see the [validation report](../audit/08-validation-report.md).
-- The migration journal contains 40 migrations. Remote database state and Drizzle migration ledger have not been independently queried. The local migration URL is still an HTTPS URL rather than a PostgreSQL URI.
+- Repository lint, TypeScript, 175 unit/component tests, six edge tests, migration-journal check, and production build with public placeholders pass locally. The full GitHub CI gate, including Chromium browser workflows, SQL and concurrency checks against a disposable PostgreSQL cluster, passed on `d037263`; see the [validation report](../audit/08-validation-report.md).
+- The migration journal contains 41 migrations. The selected Lovable project was queried read-only: its Drizzle ledger contains six rows. Five hashes match migrations 0000–0004; the sixth hash does not match a current migration file. The hosted catalog also contains the shop permission policy, task/labor/stock tables, and operations actions for stock, task and labor clocks. The locally configured migration URL is still an HTTPS URL rather than a PostgreSQL URI.
 - The GitHub workflow is `.github/workflows/verify.yml`, triggered for pull requests and pushes to `main` and `dev`. Branch protection is unverified.
 - The PWA has a manifest, public recovery page, standard icons, and a 128-entry cache for visited fingerprinted app assets. It queues DVI finding/photo edits, appointment bookings, vehicle check-ins, and order transitions with server validation and idempotent sync. It does not cache authenticated app routes, business records, or API responses. A data-free recovery shell and its required public assets are precached at install; production Chromium verifies that cold offline navigation opens the shell. New workshop actions still require a previously opened app context and server permission verification.
 - The checked-in Supabase project reference matches the local project identifiers. The local `LOVABLE_DB_MIGRATION_URL` is still an HTTPS URL, not a PostgreSQL connection URI, so `db:migrate` cannot safely be used until it is replaced locally with the connection string from the Supabase Dashboard.
-- The owner reports applying migrations 0005 and 0006 in the SQL Editor. The remote schema and Drizzle migration ledger have not been independently queried.
+- The owner previously reported applying migrations 0005 and 0006 in SQL Editor. The current catalog confirms related objects but does not identify those exact migrations in the ledger. Migrations 0037, 0038, 0040 and 0041 were run in the selected Lovable SQL Editor; their tables/RPCs were confirmed and receipt tables have no direct SELECT grants for anon, authenticated, or service_role. Full live-schema parity and ledger reconciliation remain open.
 
 ## 1. Choose and maintain one migration history
 
@@ -18,7 +18,7 @@ This runbook separates repository work from Supabase/Cloudflare/GitHub account w
 
 1. In Supabase, verify the project reference in the Dashboard matches `supabase/config.toml` before running any database operation.
 2. In the local ignored `.env`, replace `LOVABLE_DB_MIGRATION_URL` with the PostgreSQL URI copied from Supabase **Connect → Direct connection** (or session pooler if the network cannot reach direct IPv6). Require TLS with `sslmode=require`. Do not use the HTTPS Project URL, and do not share the URI.
-3. Because 0005 and 0006 were reportedly run manually, first inspect the Drizzle history table read-only:
+3. First inspect the Drizzle history table read-only:
 
    ```sql
    SELECT id, hash, created_at
@@ -26,11 +26,11 @@ This runbook separates repository work from Supabase/Cloudflare/GitHub account w
    ORDER BY created_at;
    ```
 
-4. Compare the returned entries with `drizzle/migrations/meta/_journal.json`. Do **not** run `npm run db:migrate` until the manually applied migrations are represented in that history. If the history is missing or incomplete, use a reviewed reconciliation procedure against the exact SQL-file hashes and journal timestamps; do not blindly insert guessed values or rerun non-idempotent migration 0005.
+4. Compare the returned entries with `drizzle/migrations/meta/_journal.json`. The current sixth ledger hash is unknown against the current journal. Do **not** run `npm run db:migrate` until the unknown hash and manual applications are identified against an authoritative migration copy or reviewed schema diff. Do not insert guessed rows or rerun non-idempotent migrations.
 5. For each future change, add a numbered Drizzle migration, apply it to staging first with `npm run db:migrate`, verify it, then promote the same commit/migration to production. Avoid manual SQL except for an incident, and reconcile any emergency manual change immediately.
 6. Add a clean-database bootstrap check to release validation so a fresh staging project can be built from the full migration sequence.
 
-The local migration URL currently fails step 2; no remote query or migration was run by this work session.
+The local migration URL still fails step 2. Hosted SQL-editor inspection and the four missing receipt migrations were performed in the selected Lovable project; the ledger remains unreconciled.
 
 ## 2. Separate staging and production
 

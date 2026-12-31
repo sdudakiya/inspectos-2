@@ -71,6 +71,15 @@ export type OfflineJob = Common &
         requestId: string;
         args: { sku: string; title: string; quantity: number; note: string };
       }
+    | {
+        kind: "work_action";
+        requestId: string;
+        args: {
+          action: "task" | "clock_start" | "clock_stop";
+          orderId: string;
+          data: Record<string, unknown>;
+        };
+      }
   );
 export type OfflineStorageDurability = "persistent" | "best-effort";
 async function requestPersistentStorage(): Promise<OfflineStorageDurability> {
@@ -277,10 +286,19 @@ export async function syncInspections(
           p_order: job.orderId,
         });
         if (error) throw error;
-      } else {
+      } else if (job.kind === "stock") {
         const { error } = await supabase.rpc("adjust_stock_idempotent", {
           p_request_id: job.requestId,
           p_data: job.args,
+        });
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.rpc("operations_action_idempotent", {
+          p_request_id: job.requestId,
+          p_action: job.args.action,
+          p_order: job.args.orderId,
+          p_data: job.args
+            .data as Database["public"]["Functions"]["operations_action_idempotent"]["Args"]["p_data"],
         });
         if (error) throw error;
       }

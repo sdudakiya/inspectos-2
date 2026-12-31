@@ -51,7 +51,11 @@ export function OfflineInspectionQueue() {
   const shop = me?.shop?.id;
   const user = me?.userId;
   const editable =
-    can("dvi.edit") || can("ro.create") || can("ro.transition") || can("parts.manage");
+    can("dvi.edit") ||
+    can("ro.create") ||
+    can("ro.transition") ||
+    can("parts.manage") ||
+    can("repair.perform");
   const flush = useCallback(
     async (automatic: boolean) => {
       if (!user || !shop || !editable || syncing.current) return;
@@ -96,7 +100,7 @@ export function OfflineInspectionQueue() {
         <strong>
           {online
             ? "Offline work outbox"
-            : "Offline · check-ins, order changes, inspection edits, appointments and stock adjustments can be queued on this device"}
+            : "Offline · check-ins, order changes, repair tasks, labor clocks, inspection edits, appointments and stock adjustments can be queued on this device"}
         </strong>
         {!!jobs.length && (
           <span>
@@ -178,6 +182,17 @@ export function OfflineInspectionQueue() {
                   {job.args.sku} · {job.args.quantity > 0 ? "+" : ""}
                   {job.args.quantity} · {job.args.note}
                   {" · Pending server permission and stock validation"}
+                </p>
+              </details>
+            )}
+            {job.kind === "work_action" && (
+              <details>
+                <summary className="cursor-pointer underline">View repair action</summary>
+                <p className="max-w-lg whitespace-pre-wrap py-2">
+                  {job.args.action === "task"
+                    ? `Task · ${String(job.args.data.state ?? "update")}`
+                    : `Labor · ${job.args.action === "clock_start" ? "start" : "stop"}`}
+                  {" · Pending server permission and repair workflow checks"}
                 </p>
               </details>
             )}

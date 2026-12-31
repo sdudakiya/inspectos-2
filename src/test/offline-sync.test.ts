@@ -279,3 +279,40 @@ it("syncs a stock adjustment with its original idempotency request", async () =>
   });
   expect(await pendingInspections("user", "shop")).toEqual([]);
 });
+
+it("retries a repair task action with the original idempotency request", async () => {
+  if (!globalThis.indexedDB) installStore();
+  const requestId = crypto.randomUUID();
+  const args = {
+    action: "task" as const,
+    orderId: "order-1",
+    data: { id: "task-1", state: "working", note: "Repair started" },
+  };
+  await queueInspection({
+    id: "work:" + requestId,
+    requestId,
+    kind: "work_action",
+    shopId: "shop",
+    userId: "user",
+    createdAt: "2026-01-01",
+    title: "Repair task change",
+    args,
+  });
+  save
+    .mockClear()
+    .mockRejectedValueOnce(new Error("Connection lost"))
+    .mockResolvedValueOnce({ data: {}, error: null });
+  expect(await syncInspections("user", "shop")).toBe(0);
+  expect(await syncInspections("user", "shop")).toBe(1);
+  const expected = [
+    "operations_action_idempotent",
+    {
+      p_request_id: requestId,
+      p_action: "task",
+      p_order: "order-1",
+      p_data: args.data,
+    },
+  ];
+  expect(save.mock.calls).toEqual([expected, expected]);
+  expect(await pendingInspections("user", "shop")).toEqual([]);
+});

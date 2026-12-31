@@ -2016,6 +2016,10 @@ export type Database = {
         Args: { p_action: string; p_order?: string; p_data?: Json };
         Returns: Json;
       };
+      operations_action_idempotent: {
+        Args: { p_request_id: string; p_action: string; p_order: string; p_data?: Json };
+        Returns: Json;
+      };
       operations_report: { Args: { p_all_branches?: boolean; p_days?: number }; Returns: Json };
       portal_authorize: {
         Args: {
