@@ -72,7 +72,7 @@ async function open(flow: string) {
   let loseFirstFindingResponse = flow === "offline-advisor";
   api.rpc.mockImplementation(async (name, args) => {
     if (name === "current_shop_id") return { data: shop, error: null };
-    if (name === "operations_action" && args.p_action === "invoice_void") {
+    if (name === "operations_action_idempotent" && args.p_action === "invoice_void") {
       await run("void", { id: args.p_order, invoice: args.p_data.invoiceId });
     } else if (name === "create_dvi_finding") {
       const result = await run("add", {
