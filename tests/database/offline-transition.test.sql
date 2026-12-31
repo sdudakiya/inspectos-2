@@ -46,8 +46,8 @@ SELECT pg_temp.reject(
 );
 RESET ROLE;
 INSERT INTO auth.users(id,email,raw_user_meta_data)
- VALUES('90000000-0000-4000-8000-000000000011','offline-transition-other@example.invalid','{"shop_name":"Other transition shop"}');
-SET request.jwt.claim.sub='90000000-0000-4000-8000-000000000011';
+ VALUES('90000001-0000-4000-8000-000000000011','offline-transition-other@example.invalid','{"shop_name":"Other transition shop"}');
+SET request.jwt.claim.sub='90000001-0000-4000-8000-000000000011';
 SET ROLE authenticated;
 SELECT pg_temp.reject(format(
  'SELECT transition_order_idempotent(%L,%L,%L,%s,NULL,NULL,false,%L)',
