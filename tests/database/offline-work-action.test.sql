@@ -41,6 +41,12 @@ SELECT pg_temp.reject(
  'repair retry receipts are not directly readable by staff',
  'permission denied for schema shop_admin'
 );
+SELECT pg_temp.assert_true(
+ NOT has_function_privilege('anon','public.operations_action_idempotent(uuid,text,uuid,jsonb)','EXECUTE')
+ AND has_function_privilege('authenticated','public.operations_action_idempotent(uuid,text,uuid,jsonb)','EXECUTE')
+ AND NOT has_function_privilege('service_role','public.operations_action_idempotent(uuid,text,uuid,jsonb)','EXECUTE'),
+ 'only authenticated staff can execute repair receipt RPC'
+);
 SELECT pg_temp.reject(format(
  'SELECT operations_action_idempotent(%L,%L,%L,%L::jsonb)',
  gen_random_uuid(),'task',:'order_id','{"state":"done"}'
