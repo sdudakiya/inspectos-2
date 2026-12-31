@@ -75,7 +75,7 @@ export type OfflineJob = Common &
         kind: "work_action";
         requestId: string;
         args: {
-          action: "task" | "clock_start" | "clock_stop";
+          action: "task" | "clock_start" | "clock_stop" | "part_create" | "part_update";
           orderId: string;
           data: Record<string, unknown>;
         };

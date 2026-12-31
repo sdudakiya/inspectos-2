@@ -45,6 +45,29 @@ SELECT pg_temp.reject(format(
  'SELECT operations_action_idempotent(%L,%L,%L,%L::jsonb)',
  gen_random_uuid(),'task',:'order_id','{"state":"done"}'
 ),'unsupported repair action is rejected','VALIDATION_FAILED');
+SELECT operations_action('vendor',NULL,'{"name":"Offline receipt supplier"}');
+SELECT id AS vendor_id FROM parts_vendors WHERE shop_id=:'shop' AND name='Offline receipt supplier' ORDER BY created_at DESC LIMIT 1 \gset
+SELECT gen_random_uuid() AS part_request_id \gset
+SELECT operations_action_idempotent(:'part_request_id','part_create',:'order_id','{"title":"Offline brake pads","sku":"OFFLINE-PAD-1","quantity":2}') AS part_result \gset
+SELECT pg_temp.assert_true(
+ operations_action_idempotent(:'part_request_id','part_create',:'order_id','{"title":"Offline brake pads","sku":"OFFLINE-PAD-1","quantity":2}')=:'part_result'::jsonb
+ AND (SELECT count(*)=1 FROM part_requests WHERE repair_order_id=:'order_id' AND sku='OFFLINE-PAD-1'),
+ 'part creation retry returns the original result without duplicating the request'
+);
+SELECT pg_temp.reject(format(
+ 'SELECT operations_action_idempotent(%L,%L,%L,%L::jsonb)',
+ :'part_request_id','part_create',:'order_id','{"title":"Changed part","sku":"OFFLINE-PAD-1","quantity":2}'
+),'part request ID cannot be reused with changed details','IDEMPOTENCY_KEY_REUSED');
+SELECT id AS part_id FROM part_requests WHERE repair_order_id=:'order_id' AND sku='OFFLINE-PAD-1' \gset
+SELECT operations_action('part_update',:'order_id',jsonb_build_object('id',:'part_id','state','ordered','vendorId',:'vendor_id','unitCostCents',1250));
+SELECT gen_random_uuid() AS receipt_request_id \gset
+SELECT operations_action_idempotent(:'receipt_request_id','part_update',:'order_id',jsonb_build_object('id',:'part_id','state','received')) AS receipt_result \gset
+SELECT pg_temp.assert_true(
+ operations_action_idempotent(:'receipt_request_id','part_update',:'order_id',jsonb_build_object('id',:'part_id','state','received'))=:'receipt_result'::jsonb
+ AND (SELECT state='received' FROM part_requests WHERE id=:'part_id')
+ AND (SELECT count(*)=1 AND sum(quantity)=2 FROM stock_movements WHERE sku='OFFLINE-PAD-1'),
+ 'received part retry does not duplicate its inventory movement'
+);
 RESET ROLE;
 SELECT id AS entry_id,stopped_at AS stopped FROM labor_entries
  WHERE repair_order_id=:'order_id' AND user_id='92000000-0000-4000-8000-000000000010' \gset

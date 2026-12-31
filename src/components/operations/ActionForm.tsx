@@ -28,6 +28,7 @@ const confirmations: Record<string, string> = {
   followup: "Follow-up saved",
   followup_done: "Follow-up completed",
 };
+type WorkActionName = "task" | "clock_start" | "clock_stop" | "part_create" | "part_update";
 
 export function ActionButton({
   primary = false,
@@ -104,10 +105,13 @@ export function ActionButton({
               }
             }
             if (queued) toast.message("Stock adjustment queued for sync");
-          } else if (["task", "clock_start", "clock_stop"].includes(action) && orderId) {
+          } else if (
+            ["task", "clock_start", "clock_stop", "part_create", "part_update"].includes(action) &&
+            orderId
+          ) {
             const requestId = crypto.randomUUID();
             const workAction = {
-              action: action as "task" | "clock_start" | "clock_stop",
+              action: action as WorkActionName,
               orderId,
               data: data ?? {},
             };
@@ -120,7 +124,14 @@ export function ActionButton({
                 kind: "work_action",
                 userId: me.userId,
                 shopId: me.shop.id,
-                title: action === "task" ? "Repair task change" : "Labor clock change",
+                title:
+                  action === "task"
+                    ? "Repair task change"
+                    : action === "part_create"
+                      ? `Part request · ${String(data?.title ?? "New part")}`
+                      : action === "part_update"
+                        ? "Parts request update"
+                        : "Labor clock change",
                 createdAt: new Date().toISOString(),
                 args: workAction,
               });
@@ -141,7 +152,12 @@ export function ActionButton({
                 else throw error;
               }
             }
-            if (queued) toast.message("Repair action queued for sync");
+            if (queued)
+              toast.message(
+                action.startsWith("part_")
+                  ? "Parts change queued for sync"
+                  : "Repair action queued for sync",
+              );
           } else if (action === "payment_failed") {
             const { error } = await supabase.rpc("record_failed_payment_attempt", {
               p_order: orderId ?? "",
