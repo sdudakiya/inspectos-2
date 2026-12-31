@@ -13,7 +13,7 @@ CREATE TABLE public.payment_attempts (
 );
 CREATE INDEX payment_attempts_invoice ON public.payment_attempts(shop_id,invoice_id,created_at);
 ALTER TABLE public.payment_attempts ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.payment_attempts FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON public.payment_attempts FROM PUBLIC,anon,authenticated,service_role;
 GRANT SELECT ON public.payment_attempts TO authenticated;
 CREATE POLICY payment_attempts_read ON public.payment_attempts FOR SELECT TO authenticated
  USING(shop_id=(SELECT current_shop_id()) AND has_permission('reports.shop'));
