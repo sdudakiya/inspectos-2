@@ -385,6 +385,11 @@
     "sha256": "68cd6c2ffa00216fd1bdb8bfad554140b484b66efc78af512448e206cd0bbefe"
   },
   {
+    "function": "transition_order_idempotent",
+    "arguments": "p_request_id uuid, p_order uuid, p_status uuid, p_expected_version integer, p_eta_minutes integer, p_parts_vendor uuid, p_qc_signoff boolean, p_notes text, p_technician uuid, p_bay uuid",
+    "sha256": "3ffd5b58121f0dda8a55e70fadaba86f3da53d3dead313cea3c2e285e0651551"
+  },
+  {
     "function": "update_profile_name",
     "arguments": "p_first_name text, p_last_name text",
     "sha256": "e60997daaa998d15c4f76dc501d491b66ae04718b4afebac8f6c3b8416acd996"

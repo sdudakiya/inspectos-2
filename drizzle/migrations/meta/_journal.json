@@ -274,6 +274,13 @@
       "when": 1795995600000,
       "tag": "0038_offline_checkin_receipts",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796002800000,
+      "tag": "0040_offline_transition_receipts",
+      "breakpoints": true
     }
   ]
 }

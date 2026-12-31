@@ -2133,6 +2133,21 @@ export type Database = {
         Returns: undefined;
       };
       stock_balances: { Args: { p_page?: number }; Returns: Json };
+      transition_order_idempotent: {
+        Args: {
+          p_request_id: string;
+          p_order: string;
+          p_status: string;
+          p_expected_version?: number;
+          p_eta_minutes?: number;
+          p_parts_vendor?: string;
+          p_qc_signoff?: boolean;
+          p_notes?: string;
+          p_technician?: string;
+          p_bay?: string;
+        };
+        Returns: Json;
+      };
       transition_order: {
         Args: {
           p_order: string;

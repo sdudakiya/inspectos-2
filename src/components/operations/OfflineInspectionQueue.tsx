@@ -50,7 +50,7 @@ export function OfflineInspectionQueue() {
   const syncing = useRef(false);
   const shop = me?.shop?.id;
   const user = me?.userId;
-  const editable = can("dvi.edit") || can("ro.create");
+  const editable = can("dvi.edit") || can("ro.create") || can("ro.transition");
   const flush = useCallback(
     async (automatic: boolean) => {
       if (!user || !shop || !editable || syncing.current) return;
@@ -60,7 +60,7 @@ export function OfflineInspectionQueue() {
         const count = await syncInspections(user, shop, automatic);
         if (count) {
           await Promise.all(
-            ["dvi", "dvi-versions", "operations", "board"].map((key) =>
+            ["dvi", "dvi-versions", "operations", "board", "order"].map((key) =>
               qc.invalidateQueries({ queryKey: [key] }),
             ),
           );
@@ -95,7 +95,7 @@ export function OfflineInspectionQueue() {
         <strong>
           {online
             ? "Offline work outbox"
-            : "Offline · check-ins, inspection edits and appointments can be queued on this device"}
+            : "Offline · check-ins, order changes, inspection edits and appointments can be queued on this device"}
         </strong>
         {!!jobs.length && (
           <span>
@@ -157,6 +157,16 @@ export function OfflineInspectionQueue() {
                   {job.args.phone}
                   {job.args.note ? " · " + job.args.note : ""}
                   {" · Pending server capacity and permission checks"}
+                </p>
+              </details>
+            )}
+            {job.kind === "transition" && (
+              <details>
+                <summary className="cursor-pointer underline">View transition details</summary>
+                <p className="max-w-lg whitespace-pre-wrap py-2">
+                  Expected order version {job.args.p_expected_version ?? "not set"}
+                  {job.args.p_notes ? " · " + job.args.p_notes : ""}
+                  {" · Pending server workflow, permission and version checks"}
                 </p>
               </details>
             )}

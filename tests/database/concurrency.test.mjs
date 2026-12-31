@@ -188,6 +188,44 @@ try {
     await db`SELECT count(*)::int AS count FROM repair_orders WHERE shop_id=${shop} AND concern='Concurrent offline intake'`;
   assert.equal(checkinCount, 1);
   console.log("PASS: concurrent offline check-in retries create one repair order");
+  const transitionFixture = await db.begin(async (tx) => {
+    await auth(tx);
+    const [{ id: order }] = await tx`SELECT quick_add_order(${tx.json({
+      customer: { firstName: "Transition", lastName: "Retry", phoneMobile: "+14155550098" },
+      vehicle: { year: 2022, make: "Honda", model: "Accord" },
+    })}::jsonb) AS id`;
+    const [{ id: status }] = await tx`
+      SELECT id FROM status_pipelines WHERE shop_id=${shop} AND id<>(SELECT current_status_id FROM repair_orders WHERE id=${order})
+        AND NOT is_terminal AND NOT requires_parts_vendor AND NOT requires_dvi_complete
+      ORDER BY step_order LIMIT 1`;
+    const [{ row_version: version }] =
+      await tx`SELECT row_version FROM repair_orders WHERE id=${order}`;
+    return { order, status, version };
+  });
+  const [{ transition_request: transitionRequest }] =
+    await db`SELECT gen_random_uuid() AS transition_request`;
+  const transitionArgs = {
+    p_order: transitionFixture.order,
+    p_status: transitionFixture.status,
+    p_expected_version: transitionFixture.version,
+    p_notes: "Offline transition retry",
+  };
+  const submitTransition = (client) =>
+    client.begin(async (tx) => {
+      await auth(tx);
+      return (
+        await tx`SELECT transition_order_idempotent(${transitionRequest},${transitionArgs.p_order},${transitionArgs.p_status},${transitionArgs.p_expected_version},NULL,NULL,false,${transitionArgs.p_notes}) AS result`
+      )[0].result;
+    });
+  const transitionRetries = await Promise.all([
+    submitTransition(writer),
+    submitTransition(publisher),
+  ]);
+  assert.deepEqual(transitionRetries[0], transitionRetries[1]);
+  const [{ count: transitionCount }] = await db`
+    SELECT count(*)::int AS count FROM audit_events WHERE repair_order_id=${transitionFixture.order} AND event_type='STATUS_TRANSITION'`;
+  assert.equal(transitionCount, 1);
+  console.log("PASS: concurrent offline transition retries apply one order change");
   const [appointment] =
     await db`SELECT id FROM appointments WHERE shop_id=${shop} AND title='Concurrent visit'`;
   const [identity] = await db`SELECT customer_id FROM repair_orders WHERE id=${fixture.order}`;

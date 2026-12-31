@@ -14,12 +14,12 @@
 - Formatted the four release-gallery capture scripts so the repository-wide blocking lint command passes.
 - Added direct `dev` pushes to the GitHub verification workflow. CI passed on `e5648e9` with PostgreSQL security checks and the Node production build, on `25715ab` with the offline asset-cache tests, and on `e76ac24` with browser-storage durability changes.
 - The CI gate now installs Chromium and executes the existing real-browser workshop flows plus SQL and concurrency tests against one disposable database. This full gate passed on `9861663`.
-- Offline appointments and vehicle check-ins now use a durable shop/user-scoped outbox with server idempotency and validation. Local validation has 167 unit/component tests, typecheck, lint and production build passing; the full Chromium and disposable PostgreSQL CI gate passed on `2da3fd4`. Hosted state remains unverified. See [validation](08-validation-report.md).
+- Offline appointments, vehicle check-ins, and order status changes now use a durable shop/user-scoped outbox with server idempotency and validation. Local typecheck and all 169 unit/component tests pass with the transition queue changes. Chromium and disposable PostgreSQL CI passed on `2da3fd4` before the transition migration; the new transition database path is awaiting its CI run. Hosted state remains unverified. See [validation](08-validation-report.md).
 
 ## Remaining release blockers and limits
 
 - The `dev` branch is on `origin/dev`, but hosted Supabase migration state and direct RLS denial checks have not been verified. The configured migration URL cannot be used with Drizzle until it is a PostgreSQL URI; follow the [production readiness runbook](../operations/production-readiness.md).
-- Offline capability remains limited to advisor edits and photos for an already-open DVI, appointment bookings, and vehicle check-ins. A cold offline launch and offline order transitions, inventory, labor, invoicing, and payments are not implemented.
+- Offline capability remains limited to advisor edits and photos for an already-open DVI, appointment bookings, vehicle check-ins, and order status changes. A cold offline launch and offline task edits, inventory, labor, invoicing, and payments are not implemented.
 - The source stack is React/TanStack Start/Supabase, while the master objective names Vue/TypeScript/Pinia/NestJS. No migration has been made; the existing stack and database guards should be documented and evaluated before a costly rewrite.
 - Actual staging and production configuration, cross-tenant API/RLS behavior, hosted storage, backup restoration, monitoring, and deployment procedures remain unverified.
 - The current user-facing billing workflow records itemized invoices and externally collected payments/refunds; it does not move funds through a payment processor or export to accounting systems.

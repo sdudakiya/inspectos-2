@@ -221,3 +221,31 @@ it("retries an offline vehicle check-in with its original idempotency key", asyn
   ]);
   expect(await pendingInspections("user", "shop")).toEqual([]);
 });
+
+it("syncs a queued order transition with its idempotency request", async () => {
+  if (!globalThis.indexedDB) installStore();
+  const requestId = crypto.randomUUID();
+  const args = {
+    p_order: "order-1",
+    p_status: "status-2",
+    p_expected_version: 4,
+    p_notes: "Diagnosis complete",
+  };
+  await queueInspection({
+    id: "transition:" + requestId,
+    requestId,
+    kind: "transition",
+    shopId: "shop",
+    userId: "user",
+    createdAt: "2026-01-01",
+    title: "RO #1001 → Diagnosis",
+    args,
+  });
+  save.mockClear().mockResolvedValue({ data: { orderId: "order-1", version: 5 }, error: null });
+  expect(await syncInspections("user", "shop")).toBe(1);
+  expect(save).toHaveBeenCalledWith("transition_order_idempotent", {
+    p_request_id: requestId,
+    ...args,
+  });
+  expect(await pendingInspections("user", "shop")).toEqual([]);
+});

@@ -478,6 +478,43 @@ it("pending check-in cannot be cancelled", async () => {
   });
   expect(mock.navigate).not.toHaveBeenCalled();
 });
+it("queues an offline order transition with its expected version", async () => {
+  const connection = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  mock.query.mockImplementation(({ queryKey: k }) =>
+    k[0] === "statuses"
+      ? {
+          data: [
+            { id: "intake", step_order: 1, status_code: "CHECKED_IN", label: "Checked in" },
+            { id: "diagnosis", step_order: 2, status_code: "DIAGNOSIS", label: "Diagnosis" },
+          ],
+        }
+      : empty,
+  );
+  try {
+    render(
+      <TransitionDialog
+        order={{ ...order, ro_number: "1001", current_status_id: "intake", row_version: 4 }}
+        onClose={vi.fn()}
+      />,
+    );
+    await click("Move to Diagnosis");
+    expect(mock.queue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: "transition",
+        requestId: expect.any(String),
+        args: expect.objectContaining({
+          p_order: "ro",
+          p_status: "diagnosis",
+          p_expected_version: 4,
+        }),
+      }),
+    );
+    expect(mock.transition).not.toHaveBeenCalled();
+    expect(mock.sync).not.toHaveBeenCalled();
+  } finally {
+    connection.mockRestore();
+  }
+});
 it("a delayed approval response for the previous version cannot mark the new version submitted", async () => {
   const sent = deferred<{ ok: boolean }>();
   const options = {

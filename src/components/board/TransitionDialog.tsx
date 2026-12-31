@@ -36,6 +36,7 @@ import {
   type BoardOrder,
 } from "@/lib/shop-data";
 import { transitionOrder } from "@/api/shop.functions";
+import { queueInspection, type OfflineTransitionArgs } from "@/lib/offline-inspections";
 
 function toLocalDatetimeInput(date: Date) {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
@@ -55,7 +56,7 @@ export function TransitionDialog({
   const { data: bays = [] } = useQuery(baysQuery);
   const { data: staff = [] } = useQuery(staffQuery);
   const { data: board = [] } = useQuery(boardQuery);
-  const { can } = useAuth();
+  const { can, me } = useAuth();
   const baysEnabled = useRuntime().data?.features?.bays !== false;
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -122,18 +123,52 @@ export function TransitionDialog({
             ? Number(eta)
             : undefined;
 
+      const data: OfflineTransitionArgs = {
+        p_order: order.id,
+        p_status: tgt.id,
+        p_expected_version: order.row_version ?? undefined,
+        p_eta_minutes: etaMinutes,
+        p_parts_vendor: vendor || undefined,
+        p_qc_signoff: needsQc ? qc_ : undefined,
+        p_notes: notes || undefined,
+        p_technician:
+          startsLabor && tech && tech !== order.assigned_technician_id ? tech : undefined,
+        p_bay: baysEnabled && startsLabor && bay && bay !== order.bay_id ? bay : undefined,
+      };
+      if (!navigator.onLine) {
+        if (!me?.userId || !me.shop?.id) throw new Error("Sign in to save this order change.");
+        const requestId = crypto.randomUUID();
+        const durability = await queueInspection({
+          id: "transition:" + requestId,
+          kind: "transition",
+          requestId,
+          shopId: me.shop.id,
+          userId: me.userId,
+          title: `RO #${order.ro_number} → ${tgt.label}`,
+          createdAt: new Date().toISOString(),
+          args: data,
+        });
+        toast.message("Order change saved on this device; status not confirmed", {
+          description:
+            (durability === "persistent"
+              ? "Persistent browser storage is enabled. "
+              : "Browser storage is best effort. ") +
+            "The server will recheck permissions, workflow guards and the order version when the connection returns.",
+        });
+        onClose();
+        return;
+      }
       const res = await transitionOrder({
         data: {
-          orderId: order.id,
-          statusId: tgt.id,
-          expectedVersion: order.row_version ?? undefined,
-          etaMinutes,
-          partsVendorId: vendor || undefined,
-          qcSignoff: (needsQc && qc_) || undefined,
-          notes: notes || undefined,
-          technicianId:
-            startsLabor && tech && tech !== order.assigned_technician_id ? tech : undefined,
-          bayId: baysEnabled && startsLabor && bay && bay !== order.bay_id ? bay : undefined,
+          orderId: data.p_order,
+          statusId: data.p_status,
+          expectedVersion: data.p_expected_version,
+          etaMinutes: data.p_eta_minutes,
+          partsVendorId: data.p_parts_vendor,
+          qcSignoff: data.p_qc_signoff,
+          notes: data.p_notes,
+          technicianId: data.p_technician,
+          bayId: data.p_bay,
         },
       });
       if (!res.ok) {

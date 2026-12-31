@@ -28,6 +28,10 @@ export type OfflineCheckinArgs = {
   etaDueAt?: string;
   appointmentId?: string;
 };
+export type OfflineTransitionArgs = Omit<
+  Database["public"]["Functions"]["transition_order_idempotent"]["Args"],
+  "p_request_id"
+>;
 export type OfflineAppointmentArgs = {
   title: string;
   phone: string;
@@ -55,6 +59,7 @@ export type OfflineJob = Common &
     | { kind: "finding"; args: SaveArgs }
     | { kind: "photo"; itemId: string; dviId: string; image: Blob; original: File }
     | { kind: "checkin"; requestId: string; args: OfflineCheckinArgs }
+    | { kind: "transition"; requestId: string; args: OfflineTransitionArgs }
     | {
         kind: "appointment";
         requestId: string;
@@ -242,7 +247,13 @@ export async function syncInspections(
             throw error;
         }
       } else if (job.kind === "photo") await uploadQueuedPhoto(job);
-      else if (job.kind === "checkin") {
+      else if (job.kind === "transition") {
+        const { error } = await supabase.rpc("transition_order_idempotent", {
+          p_request_id: job.requestId,
+          ...job.args,
+        });
+        if (error) throw error;
+      } else if (job.kind === "checkin") {
         const { data, error } = await supabase.rpc("checkin_order_idempotent", {
           p_request_id: job.requestId,
           p_data: job.args,
