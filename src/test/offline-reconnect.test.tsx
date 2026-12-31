@@ -8,13 +8,14 @@ const outbox = vi.hoisted(() => ({
   pendingInspections: vi.fn(),
   syncInspections: vi.fn(),
   discardInspection: vi.fn(),
+  can: vi.fn((_permission: string) => true),
 }));
 
 vi.mock("@/lib/offline-inspections", () => outbox);
 vi.mock("@/lib/auth-context", () => ({
   useAuth: () => ({
     me: { userId: "advisor", shop: { id: "shop", name: "QA shop" } },
-    can: () => true,
+    can: outbox.can,
   }),
 }));
 
@@ -55,7 +56,7 @@ it("syncs once when the queued finding becomes visible after reconnect", async (
       </QueryClientProvider>,
     );
     await screen.findByText(
-      /parts requests, inspection edits, appointments and stock adjustments can be queued/,
+      /parts requests, invoices, payment records, inspection edits, appointments and stock adjustments can be queued/,
     );
     act(() => window.dispatchEvent(new Event("inspection-outbox")));
     act(() => {
@@ -99,4 +100,35 @@ it("shows queued part details instead of describing the action as labor", async 
   fireEvent.click(await screen.findByText("View queued details"));
   expect(screen.getByText(/Part request · Brake pads · PAD-001 · Qty 2/)).toBeVisible();
   expect(screen.queryByText(/Labor ·/)).toBeNull();
+});
+
+it("allows billing-only staff to sync queued invoices", async () => {
+  const invoice: OfflineJob = {
+    id: "invoice-job",
+    kind: "work_action",
+    requestId: "invoice-request",
+    shopId: "shop",
+    userId: "advisor",
+    createdAt: "2026-12-26",
+    title: "Invoice issue",
+    args: {
+      action: "invoice",
+      orderId: "order",
+      data: { number: "INV-204", lines: [], taxCents: 0 },
+    },
+  };
+  outbox.can.mockImplementation((permission) => permission === "reports.shop");
+  outbox.pendingInspections.mockResolvedValue([invoice]);
+  outbox.syncInspections.mockResolvedValue(1);
+
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <OfflineInspectionQueue />
+    </QueryClientProvider>,
+  );
+
+  fireEvent.click(await screen.findByText("View queued details"));
+  expect(await screen.findByText(/Invoice · INV-204/)).toBeVisible();
+  await waitFor(() => expect(outbox.syncInspections).toHaveBeenCalledWith("advisor", "shop", true));
+  expect(screen.getByRole("button", { name: "Sync queued work" })).toBeEnabled();
 });

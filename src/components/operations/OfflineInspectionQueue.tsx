@@ -55,7 +55,8 @@ export function OfflineInspectionQueue() {
     can("ro.create") ||
     can("ro.transition") ||
     can("parts.manage") ||
-    can("repair.perform");
+    can("repair.perform") ||
+    can("reports.shop");
   const flush = useCallback(
     async (automatic: boolean) => {
       if (!user || !shop || !editable || syncing.current) return;
@@ -100,7 +101,7 @@ export function OfflineInspectionQueue() {
         <strong>
           {online
             ? "Offline work outbox"
-            : "Offline · check-ins, order changes, repair tasks, labor clocks, parts requests, inspection edits, appointments and stock adjustments can be queued on this device"}
+            : "Offline · check-ins, order changes, repair tasks, labor clocks, parts requests, invoices, payment records, inspection edits, appointments and stock adjustments can be queued on this device"}
         </strong>
         {!!jobs.length && (
           <span>
@@ -195,8 +196,23 @@ export function OfflineInspectionQueue() {
                       ? `Labor · ${job.args.action === "clock_start" ? "start" : "stop"}`
                       : job.args.action === "part_create"
                         ? `Part request · ${String(job.args.data.title ?? "New part")} · ${String(job.args.data.sku ?? "No SKU")} · Qty ${String(job.args.data.quantity ?? 1)}`
-                        : `Parts request · ${String(job.args.data.state ?? "update")}`}
-                  {" · Pending server permission and repair workflow checks"}
+                        : job.args.action === "part_update"
+                          ? `Parts request · ${String(job.args.data.state ?? "update")}`
+                          : job.args.action === "invoice"
+                            ? `Invoice · ${String(job.args.data.number ?? "New invoice")}`
+                            : job.args.action === "invoice_void"
+                              ? "Invoice void"
+                              : job.args.action === "payment_failed"
+                                ? "Failed payment record"
+                                : `${job.args.action === "refund" ? "Refund" : "Payment"} record · ${String(job.args.data.amountCents ?? 0)} cents`}
+                  {" · Pending server permission and "}
+                  {job.args.action === "invoice" ||
+                  job.args.action === "payment" ||
+                  job.args.action === "refund" ||
+                  job.args.action === "invoice_void" ||
+                  job.args.action === "payment_failed"
+                    ? "invoice balance checks"
+                    : "repair workflow checks"}
                 </p>
               </details>
             )}
@@ -226,8 +242,8 @@ export function OfflineInspectionQueue() {
       ))}
       <p className="text-xs text-muted-foreground">
         Queued data is saved in this browser for this account and shop. Conflicts remain here for
-        review; syncing does not overwrite a newer finding. Stock and parts changes are provisional
-        until the server accepts them.
+        review; syncing does not overwrite a newer finding. All queued financial, stock and parts
+        changes are provisional until the server accepts them.
       </p>
     </aside>
   );
