@@ -397,7 +397,7 @@
   {
     "function": "transition_order",
     "arguments": "p_order uuid, p_status uuid, p_expected_version integer, p_eta_minutes integer, p_parts_vendor uuid, p_qc_signoff boolean, p_notes text, p_technician uuid, p_bay uuid",
-    "sha256": "68cd6c2ffa00216fd1bdb8bfad554140b484b66efc78af512448e206cd0bbefe"
+    "sha256": "ed33378a3b3bd847515d7a007e57b05ae312e558e4a2cad61b5be8adaae616cc"
   },
   {
     "function": "transition_order_idempotent",
