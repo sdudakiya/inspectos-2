@@ -14,7 +14,7 @@
 - Formatted the four release-gallery capture scripts so the repository-wide blocking lint command passes.
 - Added direct `dev` pushes to the GitHub verification workflow. CI passed on `e5648e9` with PostgreSQL security checks and the Node production build, on `25715ab` with the offline asset-cache tests, and on `e76ac24` with browser-storage durability changes.
 - The CI gate now installs Chromium and executes the existing real-browser workshop flows plus SQL and concurrency tests against one disposable database. This full gate passed on `9861663`.
-- Offline appointments, vehicle check-ins, and order status changes now use a durable shop/user-scoped outbox with server idempotency and validation. Local typecheck and all 174 unit/component tests pass with the offline queue changes. A production Chromium run locally verified the cold-offline recovery shell; a dedicated CI step was added and is awaiting its first run. The status transition SQL path passed on `59078a2` before this shell update. Hosted state remains unverified. See [validation](08-validation-report.md).
+- Offline appointments, vehicle check-ins, and order status changes now use a durable shop/user-scoped outbox with server idempotency and validation. Local typecheck and all 174 unit/component tests pass with the offline queue changes. The full CI gate on `11cb33c` verified the cold-offline recovery shell in production Chromium, including install-time cache contents and offline navigation. The status transition SQL path passed on `59078a2` before this shell update. Hosted state remains unverified. See [validation](08-validation-report.md).
 
 ## Remaining release blockers and limits
 
