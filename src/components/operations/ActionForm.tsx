@@ -22,6 +22,7 @@ const confirmations: Record<string, string> = {
   vendor: "Supplier added",
   invoice: "Invoice saved",
   invoice_void: "Invoice voided",
+  payment_failed: "Failed payment attempt recorded",
   customer_email: "Customer email updated",
   reply: "Reply saved",
   followup: "Follow-up saved",
@@ -141,6 +142,17 @@ export function ActionButton({
               }
             }
             if (queued) toast.message("Repair action queued for sync");
+          } else if (action === "payment_failed") {
+            const { error } = await supabase.rpc("record_failed_payment_attempt", {
+              p_order: orderId ?? "",
+              p_invoice: String(data?.invoiceId ?? ""),
+              p_request_id: String(data?.requestId ?? ""),
+              p_amount_cents: Number(data?.amountCents ?? 0),
+              p_method: String(data?.method ?? ""),
+              p_reference: String(data?.reference ?? ""),
+              p_reason: String(data?.reason ?? ""),
+            });
+            if (error) throw new Error(parseAppError(error).message);
           } else await operate(action, orderId, data);
           onDone?.();
           await Promise.all([

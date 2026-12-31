@@ -943,6 +943,67 @@ export type Database = {
           },
         ];
       };
+      payment_attempts: {
+        Row: {
+          id: string;
+          shop_id: string;
+          invoice_id: string;
+          amount_cents: number;
+          method: string;
+          reference: string;
+          failure_reason: string;
+          request_id: string;
+          recorded_by: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          shop_id: string;
+          invoice_id: string;
+          amount_cents: number;
+          method: string;
+          reference?: string;
+          failure_reason: string;
+          request_id: string;
+          recorded_by: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          shop_id?: string;
+          invoice_id?: string;
+          amount_cents?: number;
+          method?: string;
+          reference?: string;
+          failure_reason?: string;
+          request_id?: string;
+          recorded_by?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "payment_attempts_invoice_id_fkey";
+            columns: ["invoice_id"];
+            isOneToOne: false;
+            referencedRelation: "invoices";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "payment_attempts_recorded_by_fkey";
+            columns: ["recorded_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "payment_attempts_shop_id_fkey";
+            columns: ["shop_id"];
+            isOneToOne: false;
+            referencedRelation: "shops";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       payment_records: {
         Row: {
           id: string;
@@ -2059,6 +2120,18 @@ export type Database = {
         Returns: undefined;
       };
       quick_add_order: { Args: { p: Json }; Returns: string };
+      record_failed_payment_attempt: {
+        Args: {
+          p_order: string;
+          p_invoice: string;
+          p_request_id: string;
+          p_amount_cents: number;
+          p_method: string;
+          p_reference: string;
+          p_reason: string;
+        };
+        Returns: string;
+      };
       record_inspection_share: { Args: { p_dvi: string }; Returns: undefined };
       record_service_totals: {
         Args: {

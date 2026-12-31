@@ -22,6 +22,9 @@ export function BillingPanel({ order }: { order: BoardOrder }) {
   const payments = useQuery(
     operationsQuery("payment_records", can("reports.shop") ? me?.shop?.id : undefined, order.id!),
   );
+  const attempts = useQuery(
+    operationsQuery("payment_attempts", can("reports.shop") ? me?.shop?.id : undefined, order.id!),
+  );
   const [customNumber, setNumber] = useState<string>();
   const usedNumbers = new Set(invoices.data?.map((invoice) => invoice.number));
   const base = `INV-${order.ro_number}`;
@@ -44,7 +47,7 @@ export function BillingPanel({ order }: { order: BoardOrder }) {
         title="Invoices & manual payments"
         description="Record money collected outside the app. Entries do not charge a card or move funds. Refund entries record refunds you have already made."
       >
-        {(invoices.isError || payments.isError) && (
+        {(invoices.isError || payments.isError || attempts.isError) && (
           <p role="alert">
             Billing could not be loaded.{" "}
             <button
@@ -52,21 +55,23 @@ export function BillingPanel({ order }: { order: BoardOrder }) {
               onClick={() => {
                 void invoices.refetch();
                 void payments.refetch();
+                void attempts.refetch();
               }}
             >
               Retry
             </button>
           </p>
         )}
-        {(invoices.isPending || payments.isPending) && (
+        {(invoices.isPending || payments.isPending || attempts.isPending) && (
           <LoadingRows label="Loading invoices and payments" count={1} />
         )}
         {invoices.data?.map((invoice) => (
           <Invoice
             key={invoice.id}
             invoice={invoice}
-            paymentsReady={payments.isSuccess}
+            paymentsReady={payments.isSuccess && attempts.isSuccess}
             payments={payments.data?.filter((p) => p.invoice_id === invoice.id) ?? []}
+            attempts={attempts.data?.filter((p) => p.invoice_id === invoice.id) ?? []}
             money={(n) => money(n, invoice.currency)}
           />
         ))}
@@ -252,18 +257,21 @@ export function BillingPanel({ order }: { order: BoardOrder }) {
 function Invoice({
   invoice,
   payments,
+  attempts,
   paymentsReady,
   money,
 }: {
   invoice: Row<"invoices">;
   paymentsReady: boolean;
   payments: Row<"payment_records">[];
+  attempts: Row<"payment_attempts">[];
   money: (value: number) => string;
 }) {
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState("cash");
   const [reference, setReference] = useState("");
   const [kind, setKind] = useState("payment");
+  const [reason, setReason] = useState("");
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const latestDraft = useRef(requestId);
   function editDraft() {
@@ -315,6 +323,20 @@ function Invoice({
           </li>
         ))}
       </ol>
+      {!!attempts.length && (
+        <section aria-label="Failed payment attempts" className="space-y-1">
+          <h4 className="text-sm font-semibold">Failed payment attempts</h4>
+          <ol className="space-y-1 text-sm">
+            {attempts.map((attempt) => (
+              <li key={attempt.id}>
+                {new Date(attempt.created_at).toLocaleString()} · {money(attempt.amount_cents)} ·{" "}
+                {attempt.method} · {attempt.failure_reason}
+                {attempt.reference ? ` · ${attempt.reference}` : ""}
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
       {paymentsReady && invoice.state === "issued" && (
         <>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -329,6 +351,7 @@ function Invoice({
               >
                 <option value="payment">Payment received</option>
                 <option value="refund">Refund made</option>
+                <option value="failed">Failed attempt</option>
               </select>
             </Field>
             <Field label="Amount">
@@ -356,7 +379,13 @@ function Invoice({
                 ))}
               </select>
             </Field>
-            <Field label="Receipt / bank reference">
+            <Field
+              label={
+                kind === "failed"
+                  ? "Attempt / processor reference (optional)"
+                  : "Receipt / bank reference"
+              }
+            >
               <input
                 className={inputClass}
                 value={reference}
@@ -367,23 +396,44 @@ function Invoice({
                 }}
               />
             </Field>
+            {kind === "failed" && (
+              <Field label="Failure reason">
+                <textarea
+                  className={inputClass}
+                  value={reason}
+                  maxLength={1000}
+                  onChange={(e) => {
+                    setReason(e.target.value);
+                    editDraft();
+                  }}
+                />
+              </Field>
+            )}
           </div>
           <div className="flex flex-wrap gap-3">
             <ActionButton
-              action={kind}
+              action={kind === "failed" ? "payment_failed" : kind}
               orderId={invoice.repair_order_id}
               data={{
                 invoiceId: invoice.id,
                 amountCents: valid ? cents(amount) : 0,
                 method,
                 reference,
+                reason,
                 requestId,
               }}
-              disabled={!valid || Number(amount) <= 0 || !reference.trim()}
+              disabled={
+                !valid ||
+                Number(amount) <= 0 ||
+                (kind === "failed"
+                  ? reason.trim().length < 3 || cents(amount) > invoice.total_cents - net
+                  : !reference.trim())
+              }
               onDone={() => {
                 if (latestDraft.current !== requestId) return;
                 setAmount("");
                 setReference("");
+                setReason("");
                 editDraft();
               }}
             >

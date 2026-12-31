@@ -295,6 +295,13 @@
       "when": 1796008200000,
       "tag": "0042_offline_work_action_receipts",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1798750384544,
+      "tag": "0043_failed_payment_attempts",
+      "breakpoints": true
     }
   ]
 }

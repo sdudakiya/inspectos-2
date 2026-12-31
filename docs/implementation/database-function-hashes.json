@@ -275,6 +275,11 @@
     "sha256": "1526807312e1cae2f56548dbc4faf726bf287e3ba99ddfd8d46302f6957564a8"
   },
   {
+    "function": "record_failed_payment_attempt",
+    "arguments": "p_order uuid, p_invoice uuid, p_request_id uuid, p_amount_cents bigint, p_method text, p_reference text, p_reason text",
+    "sha256": "38220d3ba3cf70659bc0dcb958d33fa3239711f9ab4f02baefa353e3e53f133c"
+  },
+  {
     "function": "record_inspection_share",
     "arguments": "p_dvi uuid",
     "sha256": "46d30fd4eb2f7f06a010c570fd89deefdb8a90be7fe463043b911344effd77d4"

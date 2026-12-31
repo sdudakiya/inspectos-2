@@ -36,7 +36,7 @@ The production manifest supports installation over HTTPS. The service worker pre
 ## Operational boundaries
 
 - WhatsApp remains click-to-chat. Staff press Send. Follow-ups never manufacture a send, delivery, or read receipt.
-- Payments/refunds are records of transactions already handled outside the app. There is no payment gateway or movement of funds.
+- Payments/refunds are records of transactions already handled outside the app. Failed collection attempts retain an append-only reason, method, amount and optional reference without changing invoice balance. There is no payment gateway or movement of funds.
 - Invoices preserve descriptions, quantities, unit prices and an explicit tax amount; jurisdiction-specific tax calculation, accounting exports and fiscal invoicing integrations are not included.
 - A PO reference identifies an order request. There is no electronic supplier ordering integration. Stock consumption/count corrections are explicit adjustments.
 - Collection slots are 30 minutes, offered daily for the next seven days using shop hours/capacity. The Schedule screen uses the device timezone and labels it; the customer collection screen uses the shop timezone. Holiday and staff-shift calendars are not modeled.

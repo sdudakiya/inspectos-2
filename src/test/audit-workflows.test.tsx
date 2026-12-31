@@ -783,6 +783,44 @@ it("05 blocks invoice line quantities beyond the server limit", () => {
   input(screen.getByLabelText("Quantity"), "10001");
   expect(screen.getByRole("button", { name: "Add line" })).toBeDisabled();
 });
+it("05 records failed collection attempts without presenting them as payments", async () => {
+  const invoice = {
+    id: "invoice-1",
+    repair_order_id: "ro",
+    state: "issued",
+    number: "INV-1",
+    currency: "USD",
+    lines: [{ description: "Labor", quantity: 1, unitCents: 5000 }],
+    subtotal_cents: 5000,
+    tax_cents: 0,
+    total_cents: 5000,
+    note: "Approved work",
+  };
+  mock.query.mockImplementation(({ queryKey: k }) =>
+    k[1] === "invoices"
+      ? { data: [invoice], isSuccess: true }
+      : k[1] === "payment_records" || k[1] === "payment_attempts"
+        ? { data: [], isSuccess: true }
+        : k[0] === "service-totals"
+          ? { data: { entryCurrency: "USD" } }
+          : empty,
+  );
+  render(<BillingPanel order={order} />);
+  input(screen.getByLabelText("Record type"), "failed");
+  input(screen.getByLabelText("Amount"), "50");
+  input(screen.getByLabelText("Failure reason"), "Issuer declined the attempt");
+  await click("Record failed");
+  expect(mock.rpc).toHaveBeenCalledWith(
+    "record_failed_payment_attempt",
+    expect.objectContaining({
+      p_invoice: "invoice-1",
+      p_order: "ro",
+      p_amount_cents: 5000,
+      p_reason: "Issuer declined the attempt",
+    }),
+  );
+  expect(screen.getByText(/Net collected/)).toHaveTextContent("$0.00");
+});
 it("21 ignores archived and ready occupants but retains active assignments", () => {
   const active = { ...order, current_status_id: "intake", bay_id: "bay" };
   expect(

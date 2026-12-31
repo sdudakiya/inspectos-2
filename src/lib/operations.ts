@@ -25,6 +25,7 @@ export type OperationsTable =
   | "service_conversations"
   | "invoices"
   | "payment_records"
+  | "payment_attempts"
   | "stock_movements"
   | "dvi_inspections";
 export type Row<T extends OperationsTable> = Database["public"]["Tables"][T]["Row"];
@@ -45,7 +46,11 @@ export const operationsQuery = <T extends OperationsTable>(
       for (let page = 0; ; page++) {
         let query = supabase
           .from(table)
-          .select(table === "payment_records" ? "*,invoices!inner(repair_order_id)" : "*")
+          .select(
+            table === "payment_records" || table === "payment_attempts"
+              ? "*,invoices!inner(repair_order_id)"
+              : "*",
+          )
           .eq("shop_id" as never, shopId)
           .order("id" as never)
           .range(page * 500, page * 500 + 499);
@@ -65,11 +70,13 @@ export const operationsQuery = <T extends OperationsTable>(
               .lt("starts_at" as never, end.toISOString());
           }
         }
-        if (table === "payment_records" && !orderId)
+        if ((table === "payment_records" || table === "payment_attempts") && !orderId)
           throw new Error("Choose a repair order to load payments.");
         if (orderId)
           query = query.eq(
-            (table === "payment_records" ? "invoices.repair_order_id" : "repair_order_id") as never,
+            (table === "payment_records" || table === "payment_attempts"
+              ? "invoices.repair_order_id"
+              : "repair_order_id") as never,
             orderId,
           );
         const { data, error } = await query;

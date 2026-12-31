@@ -162,6 +162,12 @@ SELECT operations_action('followup_done',:'ro',jsonb_build_object('id',:'followu
 SELECT operations_action('reply',:'ro','{"body":"Yes, collection after 5 is available."}');
 SELECT operations_action('invoice',:'ro','{"number":"OPS-001","lines":[{"description":"Brake pads","quantity":2,"unitCents":5000}],"taxCents":1000,"note":"Agreed repair scope"}');
 SELECT id AS invoice FROM invoices WHERE repair_order_id=:'ro' \gset
+SELECT record_failed_payment_attempt(:'ro',:'invoice','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',11000,'card','DECL-1','Issuer declined this attempt') AS failed_attempt \gset
+SELECT pg_temp.assert_true(record_failed_payment_attempt(:'ro',:'invoice','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',11000,'card','DECL-1','Issuer declined this attempt')=:'failed_attempt'::uuid,'failed payment retries return the same attempt');
+SELECT pg_temp.assert_true((SELECT count(*)=1 FROM payment_attempts WHERE invoice_id=:'invoice'),'failed attempt is durably recorded once');
+SELECT pg_temp.assert_true((SELECT count(*)=0 FROM payment_records WHERE invoice_id=:'invoice'),'failed attempt does not change collected payments');
+SELECT pg_temp.reject(format('SELECT record_failed_payment_attempt(%L,%L,%L,10000,''card'',''DECL-1'',''Issuer declined this attempt'')',:'ro',:'invoice','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),'failed payment key reuse with different amount','IDEMPOTENCY_KEY_REUSED');
+SELECT pg_temp.reject(format('SELECT record_failed_payment_attempt(%L,%L,gen_random_uuid(),11001,''card'','''',''Issuer declined this attempt'')',:'ro',:'invoice'),'failed payment above balance','VALIDATION_FAILED');
 SELECT operations_action('payment',:'ro',jsonb_build_object('invoiceId',:'invoice','amountCents',11000,'method','cash','reference','Receipt-1','requestId','11111111-1111-4111-8111-111111111111'));
 SELECT operations_action('payment',:'ro',jsonb_build_object('invoiceId',:'invoice','amountCents',11000,'method','cash','reference','Receipt-1','requestId','11111111-1111-4111-8111-111111111111'));
 SELECT pg_temp.assert_true((SELECT count(*)=1 FROM payment_records WHERE invoice_id=:'invoice'),'payment retries are idempotent');
@@ -186,6 +192,7 @@ SET ROLE authenticated;
 SELECT pg_temp.reject(format('SELECT operations_action(''task'',%L,jsonb_build_object(''id'',%L,''state'',''pending''))',:'ro',:'task'),'unassigned technician cannot change repair tasks');
 SELECT pg_temp.reject('SELECT operations_action(''vendor'',NULL,''{"name":"Forbidden"}'')','technician cannot administer suppliers');
 SELECT pg_temp.assert_true(NOT has_permission('settings.shop'),'technician has no shop settings access');
+SELECT pg_temp.assert_true((SELECT count(*)=0 FROM payment_attempts WHERE invoice_id=:'invoice'),'technician cannot read billing attempt history');
 RESET ROLE;
 SET request.jwt.claim.sub='50000000-0000-4000-8000-000000000005';
 SET ROLE authenticated;
@@ -251,6 +258,7 @@ SET request.jwt.claim.sub='20000000-0000-4000-8000-000000000002';
 SET ROLE authenticated;
 SELECT pg_temp.assert_true((SELECT count(*)=0 FROM work_tasks WHERE repair_order_id=:'ro'),'cross-shop tasks isolated');
 SELECT pg_temp.assert_true((SELECT count(*)=0 FROM invoices WHERE repair_order_id=:'ro'),'cross-shop invoices isolated');
+SELECT pg_temp.assert_true((SELECT count(*)=0 FROM payment_attempts WHERE invoice_id=:'invoice'),'cross-shop payment attempts isolated');
 SELECT pg_temp.reject(format('SELECT operations_action(''task'',%L,''{}'')',:'ro'),'cross-shop mutation refused');
 SELECT pg_temp.reject(format('SELECT manage_branch(NULL,%L)',:'branch'),'unrelated owner cannot switch branches');
 RESET ROLE;
