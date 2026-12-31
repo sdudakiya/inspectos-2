@@ -53,6 +53,8 @@ SELECT pg_temp.reject(format(
  'SELECT transition_order_idempotent(%L,%L,%L,%s,NULL,NULL,false,%L)',
  gen_random_uuid(),:'order_id',:'target',:'version','Other shop attempt'
 ),'cross-shop user cannot transition another shop order','NOT_FOUND');
+RESET ROLE;
+SET ROLE service_role;
 SELECT pg_temp.assert_true(
  (SELECT row_version=:'version'::int FROM repair_orders WHERE id=:'order_id')
  AND (SELECT count(*)=1 FROM audit_events WHERE repair_order_id=:'order_id' AND event_type='STATUS_TRANSITION'),
