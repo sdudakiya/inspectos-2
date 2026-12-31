@@ -47,10 +47,15 @@ fi
 ./node_modules/.bin/prettier --write src/integrations/supabase/types.ts >/dev/null
 if ! cmp -s "$contract_copy" src/integrations/supabase/types.ts; then
   if [[ "${UPDATE_DB_TYPES:-0}" != 1 ]]; then
-    diff -u "$contract_copy" src/integrations/supabase/types.ts || true
+    drift="$(diff -u "$contract_copy" src/integrations/supabase/types.ts || true)"
+    echo "$drift"
     cp "$contract_copy" src/integrations/supabase/types.ts
     echo 'Database client types are stale. Run UPDATE_DB_TYPES=1 npm run test:db and review the diff.' >&2
-    echo "::error title=Generated database type drift::Regenerate the Supabase client contract from the migrated disposable database and review the diff."
+    drift="${drift:0:2500}"
+    drift="${drift//'%'/'%25'}"
+    drift="${drift//$'\r'/'%0D'}"
+    drift="${drift//$'\n'/'%0A'}"
+    echo "::error title=Generated database type drift::$drift"
     exit 1
   fi
 fi
