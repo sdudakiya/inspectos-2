@@ -19,8 +19,12 @@ The `storage.objects` policy inventory returned four authenticated policies:
 
 No client UPDATE policy or service-document write policy appeared in this inventory. Those operations may be provided by server-side paths; this query does not verify those paths or bucket visibility/configuration.
 
+## Public function privileges
+
+The `has_function_privilege('anon', oid, 'EXECUTE')` inventory returned two public-schema routines. `role_permissions(app_role)` is a SECURITY DEFINER SQL function that returns the enabled permission names for the supplied enum role; this is the static role map used by the app. The other is `touch_updated_at() RETURNS trigger`, a trigger helper rather than a normal RPC. No business or workflow SECURITY DEFINER function was executable by `anon` in this catalog check. Authenticated users can execute the protected workflow functions, and the service-role receipt grant for `operations_action_idempotent` remains revoked as recorded in the deployment runbook.
+
 ## What this establishes and what remains open
 
-This establishes that the inspected hosted project currently has a broad public table inventory, RLS enabled throughout, no anonymous table policies, shop-scoped authenticated policies on the inspected business data, read-only client policies for repair orders and inspections, and shop-path-scoped storage policies for DVI media and service document reads.
+This establishes that the inspected hosted project currently has a broad public table inventory, RLS enabled throughout, no anonymous table policies, shop-scoped authenticated policies on the inspected business data, read-only client policies for repair orders and inspections, shop-path-scoped storage policies for DVI media and service document reads, and no anonymous execute grant on a business or workflow SECURITY DEFINER function.
 
 It does not prove policy behavior for two real authenticated users in separate shops, absence of other SQL grants, PostgREST denial responses, Realtime filtering, signed URL behavior, storage bucket privacy, trusted proxy behavior, complete migration parity, or backup and restore readiness. The Drizzle ledger still has one hash that does not match a current migration file. Keep the existing warning against automated migrations or guessed ledger reconciliation until the full schema and history are compared against an authoritative copy.
