@@ -68,6 +68,11 @@ export async function workshop(_ctx: unknown, action: string, args: Record<strin
               ${id}, ${stage.id}, p_parts_vendor=>${stage.requires_parts_vendor ? vendor : null},
               p_qc_signoff=>${stage.requires_qc_signoff}
             )`;
+            if (stage.status_code === "DVI_INSPECTION") {
+              await sql`reset role`;
+              await sql`update repair_orders set dvi_status='approved' where id=${id}`;
+              await sql`set local role authenticated`;
+            }
           }
           const [{ id: other }] =
             await sql`select quick_add_order('{"customer":{"firstName":"Bob","lastName":"Lee","phoneMobile":"+14155552672"},"vehicle":{"year":2022,"make":"Honda","model":"Civic"}}') as id`;
