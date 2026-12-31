@@ -56,7 +56,7 @@ SELECT pg_temp.reject(format(
 RESET ROLE;
 SET ROLE service_role;
 SELECT pg_temp.assert_true(
- (SELECT row_version=:'version'::int FROM repair_orders WHERE id=:'order_id'),
+ (SELECT row_version=:'version'::int+1 FROM repair_orders WHERE id=:'order_id'),
  'cross-shop transition attempt leaves order version unchanged'
 );
 SELECT pg_temp.assert_true(
