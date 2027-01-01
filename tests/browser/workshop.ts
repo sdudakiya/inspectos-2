@@ -16,11 +16,95 @@ export async function workshop(_ctx: unknown, action: string, args: Record<strin
   try {
     return await db.begin(async (sql) => {
       let user = args.user ?? randomUUID();
-      if (action === "setup" || action === "adminSetup")
+      if (action === "setup" || action === "adminSetup" || action === "journeySetup")
         await sql`insert into auth.users(id,email,raw_user_meta_data) values(${user},${user + "@example.invalid"},'{"shop_name":"Browser"}')`;
       if (action === "adminSetup") await sql`select grant_app_manager(${user})`;
       await sql`select set_config('request.jwt.claim.sub',${user},true)`;
       await sql`set local role authenticated`;
+      if (action === "journeySetup") {
+        await sql`update shops set name='Journey Workshop',country_code='US',currency_code='USD',locale='en-US',distance_unit='mi' where id=current_shop_id()`;
+        await sql`update status_pipelines set cooldown_seconds=0 where shop_id=current_shop_id()`;
+        const [{ shop }] = await sql`select current_shop_id() as shop`;
+        const technician = randomUUID();
+        const email = technician + "@example.invalid";
+        await sql`insert into staff_invites(shop_id,email,role,first_name,last_name) values(${shop},${email},'technician','Jamie','Mechanic')`;
+        await sql`reset role`;
+        await sql`insert into auth.users(id,email) values(${technician},${email})`;
+        return { user, shop, technician };
+      }
+      if (action === "journeyRead") {
+        const table = args.table!;
+        if (
+          ![
+            "appointments",
+            "bays",
+            "status_pipelines",
+            "board_orders",
+            "repair_orders",
+            "customers",
+            "vehicles",
+            "dvi_inspections",
+            "dvi_items",
+            "dvi_templates",
+            "parts_vendors",
+            "part_requests",
+            "work_tasks",
+            "labor_entries",
+            "invoices",
+            "payment_records",
+            "payment_attempts",
+          ].includes(table)
+        )
+          throw Error("Unsupported table: " + table);
+        return {
+          data: (
+            await sql`select coalesce(jsonb_agg(to_jsonb(t)),'[]'::jsonb) as rows from public.${sql(table)} t`
+          )[0]!.rows,
+          error: null,
+        };
+      }
+      if (action === "journeyRpc") {
+        const name = args.name!;
+        if (["portal_get", "authorize_estimate"].includes(name))
+          await sql`set local role service_role`;
+        if (
+          ![
+            "current_shop_id",
+            "search_orders",
+            "book_appointment",
+            "appointment_action_idempotent",
+            "checkin_order_idempotent",
+            "operations_action",
+            "operations_action_idempotent",
+            "admin_read",
+            "dvi_start",
+            "create_dvi_finding",
+            "save_dvi_item",
+            "dvi_send",
+            "portal_get",
+            "authorize_estimate",
+            "acknowledge_approval",
+            "assign_technician",
+            "transition_order",
+            "repair_context",
+            "service_totals",
+            "record_inspection_share",
+          ].includes(name)
+        )
+          throw Error("Unsupported RPC: " + name);
+        const payload = JSON.parse(args.payload!);
+        const parameters = Object.entries(payload).map(
+          ([key, val]) =>
+            sql`${sql(key)} => ${val !== null && typeof val === "object" ? sql.json(val) : val}`,
+        );
+        const [first, ...rest] = parameters;
+        const [result] = await (first
+          ? rest.length
+            ? sql`select public.${sql(name)}(${first}${rest.map((param) => sql`, ${param}`)}) as value`
+            : sql`select public.${sql(name)}(${first}) as value`
+          : sql`select public.${sql(name)}() as value`);
+        return { data: result.value, error: null };
+      }
       if (action === "adminSetup") return { user };
       if (action === "adminRead")
         return (await sql`select admin_read(${args.section!},${args.target || null}) as result`)[0]!
@@ -113,6 +197,15 @@ export async function workshop(_ctx: unknown, action: string, args: Record<strin
         JSON.stringify({ user, id, order, statuses, invoices, tasks, templates, dvi, items }),
       );
     });
+  } catch (error) {
+    if (action === "journeyRpc" || action === "journeyRead") {
+      const e = error as { code?: string; message?: string; detail?: string; hint?: string };
+      return {
+        data: null,
+        error: { code: e.code, message: e.message, details: e.detail, hint: e.hint },
+      };
+    }
+    throw error;
   } finally {
     await db.end();
   }
