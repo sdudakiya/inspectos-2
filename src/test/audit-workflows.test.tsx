@@ -769,8 +769,8 @@ it("15 marks partial lane counts", async () => {
   await waitFor(() => expect(screen.getByText("0 loaded")).toBeVisible());
   expect(screen.queryByText(/No vehicles/)).toBeNull();
 });
-it("16 provides a native keyboard toggle tied to the lane", async () => {
-  board();
+it("16 provides a native keyboard toggle for lanes with more orders to load", async () => {
+  board(false, true);
   const button = screen.getByRole("button", { name: "Appointments" });
   expect(button.tagName).toBe("BUTTON");
   const keyboard =

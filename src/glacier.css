@@ -144,23 +144,6 @@ html:not(.dark) :is(.page, .driver-portal) .glass:not(.border-dashed) {
 .service-board > div:last-child {
   padding-inline: var(--board-gutter);
 }
-.stage-rail {
-  border-bottom: 1px solid var(--border);
-}
-.stage-rail [aria-pressed="true"] {
-  background: color-mix(in srgb, var(--primary) 7%, var(--card));
-  color: var(--foreground);
-  border-color: var(--coral);
-}
-.service-board section > header h2 {
-  text-transform: none;
-  letter-spacing: -0.03em;
-}
-.vehicle-lane {
-  min-width: 0;
-  padding: 20px 8px 12px 0;
-}
-.vehicle-card,
 .arrival {
   border-radius: 25px;
   position: relative;
@@ -169,97 +152,15 @@ html:not(.dark) :is(.page, .driver-portal) .glass:not(.border-dashed) {
   border: 0;
   box-shadow: 0 14px 22px -14px #3b506c45;
 }
-html:not(.dark) .vehicle-card:nth-child(3n + 2),
 html:not(.dark) .arrival {
   background: var(--accent);
 }
-html:not(.dark) .vehicle-card:nth-child(3n + 3) {
-  background: color-mix(in srgb, var(--success) 10%, var(--card));
-}
-.card-link {
-  position: relative;
-}
-.card-link:after {
-  content: "";
-  position: absolute;
-  top: -47px;
-  right: -24px;
-  width: 46%;
-  height: 204px;
-  background: url("./assets/clarit-overhead.webp") center/contain no-repeat;
-  pointer-events: none;
-}
-.card-link > div:first-child {
-  width: 57%;
-  flex-direction: column;
-  align-items: start;
-  gap: 6px;
-}
-.car-name {
-  margin-top: 26px;
-  width: 60%;
-}
-.car-name h3 {
-  letter-spacing: -0.05em;
-  line-height: 1.08;
-  font-size: clamp(1.4rem, 5vw, 1.8rem);
-}
-.car-name svg {
-  display: none;
-}
-.card-link > .mt-1\.5 {
-  margin-top: 22px;
-}
-.vehicle-card .plate,
 .owner-car .plate {
   background: #ffffffa6;
   color: #172635;
   border: 0;
   border-radius: 6px;
   padding: 5px 8px;
-}
-.vehicle-card > div:last-child {
-  border-color: color-mix(in srgb, var(--foreground) 12%, transparent);
-}
-.vehicle-card > div:last-child button {
-  background: var(--card);
-  color: var(--foreground);
-}
-@media (max-width: 639px) {
-  .vehicle-lane:not(.hidden):has(> article:nth-child(2)) {
-    display: flex;
-    overflow: auto;
-    scroll-snap-type: x mandatory;
-    scrollbar-width: thin;
-    gap: 24px;
-    padding-right: 16px;
-  }
-  .vehicle-lane > article {
-    flex: 0 0 91%;
-    scroll-snap-align: start;
-  }
-}
-@media (max-width: 365px) {
-  .card-link:after {
-    height: 176px;
-    right: -20px;
-  }
-  .vehicle-card {
-    padding: 16px;
-  }
-}
-@media (min-width: 640px) {
-  .vehicle-lane .vehicle-card:only-child .card-link:after {
-    width: 35%;
-    height: 235px;
-    right: -14px;
-  }
-  .vehicle-lane .vehicle-card:only-child .card-link {
-    padding-right: 32%;
-  }
-  .vehicle-lane .vehicle-card:only-child .car-name {
-    width: 100%;
-  }
 }
 .order-cover,
 .portal-cover,
@@ -693,15 +594,6 @@ html:not(.dark) .vehicle-card:nth-child(3n + 3) {
 .workshop > header > .ml-auto button {
   display: grid;
   place-items: center;
-}
-.workshop .vehicle-card .car-name {
-  min-height: 58px;
-}
-.workshop .vehicle-card .card-link > .mt-1\.5 {
-  margin-top: 24px;
-}
-.workshop .vehicle-card .card-link > div:first-child {
-  min-height: 44px;
 }
 .reports-page button,
 .history-page button,

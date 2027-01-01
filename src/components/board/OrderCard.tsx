@@ -42,56 +42,68 @@ export function OrderCard({
 
   const destination = { to: "/ro/$orderId", params: { orderId: order.id } } as const;
   const summary = {
-    className: "card-link block flex-1",
+    className:
+      "block min-w-0 flex-1 space-y-2 rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring",
     children: (
       <>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-mono text-xs font-semibold text-muted-foreground">
             RO #{order.ro_number}
           </span>
-          <span
-            className={cn(
-              "inline-flex items-center gap-1 text-xs font-semibold",
-              eta?.tone === "late"
-                ? "text-destructive"
-                : eta?.tone === "soon"
-                  ? "text-warning"
-                  : "text-muted-foreground",
-            )}
-          >
-            {order.is_collected ? (
-              "Vehicle collected"
-            ) : (
-              <>
-                <Clock3 size={14} />
-                {formatDuration(inStatus)}
-                {eta && " · " + eta.label}
-              </>
-            )}
-          </span>
-        </div>
-        <div className="car-name flex items-center justify-between gap-3">
-          <h3 className="text-xl font-bold">{vehicleLabel(order) || "Vehicle details pending"}</h3>
-          <ChevronRight size={20} className="shrink-0 text-primary" />
-        </div>
-        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm">
-          {order.license_plate && <span className="plate">{order.license_plate}</span>}
-          {customerLabel(order)}
-          {order.whatsapp_opt_in && (
-            <MessageCircle size={15} className="text-success" aria-label="WhatsApp opted in" />
+          {order.is_collected && (
+            <span className="text-xs text-muted-foreground">Vehicle collected</span>
           )}
         </div>
-        {order.concern && (
-          <p className="mt-3 line-clamp-2 text-sm text-muted-foreground">{order.concern}</p>
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="min-w-0 break-words text-base font-semibold">
+            {vehicleLabel(order) || "Vehicle details pending"}
+          </h3>
+          <ChevronRight size={16} className="shrink-0 text-muted-foreground" />
+        </div>
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          {order.license_plate && (
+            <span className="max-w-full break-all rounded border border-border bg-muted px-2 py-0.5 font-mono text-xs font-medium">
+              {order.license_plate}
+            </span>
+          )}
+          <span className="min-w-0 break-words">{customerLabel(order)}</span>
+          {order.whatsapp_opt_in && (
+            <MessageCircle
+              size={16}
+              className="text-muted-foreground"
+              aria-label="WhatsApp opted in"
+            />
+          )}
+        </div>
+        {eta && (
+          <p
+            className={cn(
+              "flex items-center gap-2 text-sm font-medium tabular-nums",
+              eta.tone === "late"
+                ? "text-destructive"
+                : eta.tone === "soon"
+                  ? "text-warning"
+                  : "text-foreground",
+            )}
+          >
+            <Clock3 size={16} className="shrink-0" />
+            Pickup {eta.label}
+          </p>
         )}
-        <footer className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold text-muted-foreground">
+        {order.concern && (
+          <p className="line-clamp-2 text-sm text-muted-foreground">{order.concern}</p>
+        )}
+        <footer className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
           {bay && (
             <span className="inline-flex items-center gap-1">
-              <Warehouse size={14} />
+              <Warehouse size={16} />
               {bay.name}
             </span>
           )}
           {WAIT_LABEL[order.wait_type ?? "dropoff"]}
+          {!order.is_collected && (
+            <span className="tabular-nums">{formatDuration(inStatus)} in stage</span>
+          )}
         </footer>
       </>
     ),
@@ -100,7 +112,7 @@ export function OrderCard({
   return (
     <article
       className={cn(
-        "vehicle-card ticket flex flex-col gap-3",
+        "flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-card p-4",
         eta?.tone === "late" && "ring-1 ring-destructive/45",
       )}
     >
@@ -109,13 +121,13 @@ export function OrderCard({
         <Link
           {...destination}
           search={{ tab: nextAction.tab }}
-          className="inline-flex items-center min-h-11 rounded-md px-2 py-1 text-sm font-medium text-primary hover:underline"
+          className="inline-flex items-center min-h-11 self-start rounded-md px-1 py-1 underline-offset-4 text-sm font-medium text-primary hover:underline"
         >
           {nextAction.label}
         </Link>
       )}
 
-      <div className="flex min-h-11 items-center justify-between gap-2 border-t pt-2 text-[13px] font-semibold">
+      <div className="flex min-h-11 items-center justify-between gap-2 border-t pt-2 text-xs font-medium">
         <span className={dviStatus === "approved" ? "text-success" : "text-foreground"}>
           {DVI_LABEL[dviStatus] ?? DVI_LABEL.not_started}
         </span>

@@ -795,7 +795,7 @@ html[data-theme="stealth-titanium"] {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
-:where(.touch-tabs, .stage-rail, .settings-nav) :focus-visible {
+:where(.touch-tabs, .settings-nav) :focus-visible {
   outline-offset: -3px;
 }
 :where(.console > aside, .decision-summary) :focus-visible {

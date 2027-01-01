@@ -1,7 +1,7 @@
 import { page } from "vitest/browser";
 import { expect, it, vi, afterEach } from "vitest";
 import axe from "axe-core";
-import { render, cleanup } from "@testing-library/react/pure";
+import { render, cleanup, fireEvent, within } from "@testing-library/react/pure";
 import type { ComponentType, ReactNode } from "react";
 import { Route as Board } from "@/routes/_authenticated/board";
 import { Route as Schedule } from "@/routes/_authenticated/schedule";
@@ -44,25 +44,107 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children: ReactNode }) => <span>{children}</span>,
   useNavigate: () => vi.fn(),
 }));
+const boardData = vi.hoisted(() => ({ populated: false }));
 vi.mock("@tanstack/react-query", () => ({
   queryOptions: (o: unknown) => o,
   useQueryClient: () => ({}),
-  useInfiniteQuery: () => ({ data: { pages: [{ items: [], total: 0 }] }, isSuccess: true }),
+  useInfiniteQuery: () => ({
+    data: {
+      pages: [
+        {
+          items: boardData.populated
+            ? [
+                {
+                  id: "repair-order",
+                  current_status_id: "quality",
+                  ro_number: "1042",
+                  vehicle_year: 2023,
+                  vehicle_make: "Toyota",
+                  vehicle_model: "Corolla",
+                  license_plate: "QA-1042",
+                  customer_first_name: "Sample",
+                  customer_last_name: "Driver",
+                  eta_due_at: "2020-01-01T00:00:00Z",
+                },
+              ]
+            : [],
+          total: boardData.populated ? 1 : 0,
+        },
+      ],
+    },
+    isSuccess: true,
+  }),
   useQuery: ({ queryKey: [name, kind] }: { queryKey: string[] }) => ({
     isSuccess: true,
     data:
-      name === "customer-auto-match"
-        ? null
-        : kind === "queue"
-          ? { items: [], counts: {} }
-          : kind === "stock"
-            ? { items: [], total: 0 }
-            : [],
+      name === "statuses" && boardData.populated
+        ? [
+            { id: "appointments", status_code: "APPT", step_order: 1, label: "Appointment Booked" },
+            {
+              id: "intake",
+              status_code: "CHECKED_IN",
+              step_order: 2,
+              label: "Checked In / Intake",
+            },
+            {
+              id: "quality",
+              status_code: "QUALITY_CONTROL",
+              step_order: 6,
+              label: "Quality Control / Road Test",
+            },
+          ]
+        : name === "customer-auto-match"
+          ? null
+          : kind === "queue"
+            ? { items: [], counts: {} }
+            : kind === "stock"
+              ? { items: [], total: 0 }
+              : [],
   }),
   useMutation: vi.fn(),
 }));
 
 afterEach(cleanup);
+it("keeps empty stages compact and lets users select every stage on phone and desktop", async () => {
+  boardData.populated = true;
+  try {
+    const Screen = Board.options.component as ComponentType;
+    const { container } = render(
+      <div className="workshop">
+        <main>
+          <Screen />
+        </main>
+      </div>,
+    );
+    const main = container.querySelector("main")!;
+    const board = within(main);
+    const stage = board.getByLabelText("Stage");
+    const appointmentHeader = board.getByRole("heading", { name: "Appointment Booked" });
+    expect(appointmentHeader.closest("section")?.querySelector("header")?.textContent).toContain(
+      "+ Book",
+    );
+    expect(main.querySelector("#lane-appointments")).toBeNull();
+    expect(main.querySelector("#lane-intake")).toBeNull();
+    const card = board.getByRole("heading", { name: "2023 Toyota Corolla" }).closest("article")!;
+    expect(within(card).getByText("QA-1042")).toBeVisible();
+    expect(within(card).getByText(/Pickup .* late/)).toBeVisible();
+    for (const width of [320, 390, 768, 1440]) {
+      await page.viewport(width, 900);
+      expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth + 1);
+      expect(
+        board.getByRole("heading", { name: "2023 Toyota Corolla" }).getBoundingClientRect().top,
+      ).toBeLessThan(650);
+      expect(board.getByLabelText("Wait type")).toBeVisible();
+      fireEvent.change(stage, { target: { value: "intake" } });
+      expect(board.getByText("No vehicles in this stage")).toBeVisible();
+      fireEvent.change(stage, { target: { value: "quality" } });
+      expect(board.getByRole("heading", { name: "2023 Toyota Corolla" })).toBeVisible();
+      fireEvent.change(stage, { target: { value: "" } });
+    }
+  } finally {
+    boardData.populated = false;
+  }
+});
 for (const [name, route] of Object.entries({
   Board,
   Schedule,

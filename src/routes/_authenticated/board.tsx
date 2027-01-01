@@ -277,8 +277,8 @@ function Board() {
             </nav>
           </div>
 
-          <div className="flex gap-2">
-            <div className="relative min-w-0 flex-1">
+          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+            <div className="relative col-span-full min-w-0 lg:col-span-1">
               <Search className="absolute left-3 top-4 size-4 text-muted-foreground" />
               <Input
                 className="pl-9"
@@ -288,18 +288,35 @@ function Board() {
                 onChange={(e) => setSearchInput(e.currentTarget.value)}
               />
             </div>
-            <select
-              aria-label="Wait type"
-              value={wait}
-              onChange={(e) => setWait(e.target.value as typeof wait)}
-              className="max-w-28 rounded-md border border-input bg-card px-2 text-sm capitalize"
-            >
-              {WAITS.map((w) => (
-                <option key={w} value={w}>
-                  {w === "dropoff" ? "Drop-off" : w}
-                </option>
-              ))}
-            </select>
+            <label className="grid min-w-0 gap-1 text-xs font-medium text-muted-foreground">
+              Stage
+              <select
+                value={selected?.id ?? ""}
+                onChange={(e) => setStage(e.target.value)}
+                className="h-12 w-full min-w-0 rounded-md border border-input bg-card px-2 text-sm text-foreground"
+              >
+                <option value="">All stages</option>
+                {statuses.map((status) => (
+                  <option key={status.id} value={status.id}>
+                    {status.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="grid min-w-0 gap-1 text-xs font-medium text-muted-foreground">
+              Wait type
+              <select
+                value={wait}
+                onChange={(e) => setWait(e.target.value as typeof wait)}
+                className="h-12 w-full min-w-0 rounded-md border border-input bg-card px-2 text-sm capitalize text-foreground"
+              >
+                {WAITS.map((w) => (
+                  <option key={w} value={w}>
+                    {w === "all" ? "All wait types" : w === "dropoff" ? "Drop-off" : w}
+                  </option>
+                ))}
+              </select>
+            </label>
             <Button
               variant={dueFirst ? "default" : "outline"}
               size="icon"
@@ -310,32 +327,6 @@ function Board() {
             >
               <ArrowDownWideNarrow />
             </Button>
-          </div>
-          <div className="rail stage-rail gap-4" role="group" aria-label="Filter by stage">
-            {[{ id: "", label: "All" }, ...statuses].map((s) => (
-              <button
-                key={s.id}
-                aria-label={`Filter by stage, ${s.label}`}
-                aria-pressed={(selected?.id ?? "") === s.id}
-                onClick={(event) => {
-                  setStage(s.id);
-                  const target = event.currentTarget;
-                  const rail = target.parentElement!;
-                  rail.scrollBy({
-                    left:
-                      target.getBoundingClientRect().left -
-                      rail.getBoundingClientRect().left -
-                      (rail.clientWidth - target.offsetWidth) / 2,
-                    behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
-                      ? "instant"
-                      : "smooth",
-                  });
-                }}
-                className="min-h-11 max-w-[85vw] whitespace-nowrap rounded-t-md border-b-2 border-transparent px-2 text-sm font-semibold text-muted-foreground aria-pressed:border-primary aria-pressed:text-primary"
-              >
-                <span className="block truncate">{s.label}</span>
-              </button>
-            ))}
           </div>
           {dueFirst && (
             <p role="status" className="text-sm font-semibold text-primary">
@@ -411,7 +402,7 @@ function Board() {
           </p>
         )}
         {!loadingBoard && (!loadError || statuses.length > 0) && (
-          <div key={stage} className="scene-in space-y-4 pb-12">
+          <div key={stage} className="space-y-2 pb-8">
             {!statuses.length && (
               <p>No stages available. Ask a manager to check the pipeline in Settings.</p>
             )}
@@ -420,27 +411,36 @@ function Board() {
               const list = byStatus.get(s.id) ?? [];
               const apptList = isApptColumn ? filteredAppointments : [];
               const columnTotal = list.length + apptList.length;
+              const isEmpty =
+                columnTotal === 0 &&
+                !ordersResult.hasNextPage &&
+                !ordersResult.isError &&
+                !(isApptColumn && appointmentsUnknown);
               const isCollapsed = !!collapsedSwimlanes[s.id];
 
               return (
                 <section key={s.id} className="flex w-full flex-col">
                   {/* Column Header */}
-                  <header className="flex items-center gap-2.5 px-1 py-2 select-none">
+                  <header className="flex min-h-12 items-center gap-2 border-b border-border/60 px-1">
                     <span
-                      className="h-3 w-3 shrink-0 rounded-full shadow-sm"
+                      className="size-2 shrink-0 rounded-full"
                       style={{ backgroundColor: s.color_hex || "var(--primary)" }}
                     />
-                    <h2 className="flex-1 text-lg font-bold text-foreground">
-                      <button
-                        type="button"
-                        className="flex min-h-11 w-full items-center justify-between"
-                        aria-expanded={!isCollapsed}
-                        aria-controls={"lane-" + s.id}
-                        onClick={() => toggleSwimlane(s.id)}
-                      >
-                        {s.label}
-                        <ChevronDown className="lane-arrow" />
-                      </button>
+                    <h2 className="min-w-0 flex-1 text-sm font-semibold text-foreground">
+                      {isEmpty ? (
+                        s.label
+                      ) : (
+                        <button
+                          type="button"
+                          className="flex min-h-11 w-full items-center justify-between"
+                          aria-expanded={!isCollapsed}
+                          aria-controls={"lane-" + s.id}
+                          onClick={() => toggleSwimlane(s.id)}
+                        >
+                          {s.label}
+                          <ChevronDown className="lane-arrow size-4 shrink-0" />
+                        </button>
+                      )}
                     </h2>
 
                     {isApptColumn && can("ro.create") && (
@@ -453,7 +453,7 @@ function Board() {
                       </Link>
                     )}
 
-                    <span className="rounded-full bg-accent px-2 py-0.5 font-mono text-xs font-semibold text-muted-foreground">
+                    <span className="shrink-0 px-2 text-xs tabular-nums text-muted-foreground">
                       {columnTotal}
                       {ordersResult.hasNextPage || (isApptColumn && appointmentsUnknown)
                         ? " loaded"
@@ -462,76 +462,80 @@ function Board() {
                   </header>
 
                   {/* Orders and appointments in this stage */}
-                  <div
-                    id={"lane-" + s.id}
-                    className={cn(
-                      "vehicle-lane grid gap-4 sm:grid-cols-2 [&:has(>:only-child)]:grid-cols-1",
-                      isCollapsed && "hidden",
-                    )}
-                  >
-                    {/* Render active booked/arrived appointments in the appointment column */}
-                    {apptList.map((a) => (
-                      <AppointmentCard
-                        key={`appt-${a.id}`}
-                        appointment={a}
-                        bayName={a.bay_id ? bayById.get(a.bay_id)?.name : undefined}
-                        onCheckIn={handleCheckInAppointment}
-                        canCheckIn={can("ro.create")}
-                      />
-                    ))}
-
-                    {/* Render repair orders */}
-                    {list.map((o) => (
-                      <OrderCard
-                        key={o.id}
-                        order={o}
-                        bay={o.bay_id ? bayById.get(o.bay_id) : undefined}
-                        onMove={setMoving}
-                        canMove={can("ro.transition")}
-                        nextAction={
-                          me?.role === "quality_analyst"
-                            ? { label: "Open QC", tab: "work" }
-                            : me?.role === "parts_specialist"
-                              ? { label: "Open parts", tab: "parts" }
-                              : can("repair.perform") && !can("dvi.edit")
-                                ? {
-                                    label:
-                                      o.qc_status === "failed" ? "View rework" : "Open repair work",
-                                    tab: "work",
-                                  }
-                                : s.status_code === "QUALITY_CONTROL"
-                                  ? { label: "Open QC", tab: "work" }
-                                  : s.status_code === "WAITING_PARTS"
-                                    ? { label: "Open parts", tab: "parts" }
-                                    : o.dvi_status === "sent"
-                                      ? { label: "Awaiting customer approval", tab: "inspection" }
-                                      : s.status_code === "DVI_INSPECTION"
-                                        ? { label: "Open advisor inspection", tab: "inspection" }
-                                        : undefined
-                        }
-                      />
-                    ))}
-
-                    {isApptColumn &&
-                      appointmentsUnknown &&
-                      (appointmentsResult.isError ? (
-                        <p role="status">Appointments unavailable. Retry above.</p>
-                      ) : (
-                        <LoadingRows label="Loading appointments" count={1} variant="appointment" />
-                      ))}
-                    {!columnTotal && loadMore(false)}
-                    {!columnTotal &&
-                      !ordersResult.hasNextPage &&
-                      !ordersResult.isError &&
-                      !(isApptColumn && appointmentsUnknown) && (
-                        <div className="rounded-xl border border-dashed border-border/40 p-6 text-center text-sm text-muted-foreground">
-                          No vehicles in {s.label}.{" "}
-                          {search || wait !== "all"
-                            ? "Clear the filters to see more vehicles."
-                            : "Check another stage or return after the next update."}
-                        </div>
+                  {!isEmpty && (
+                    <div
+                      id={"lane-" + s.id}
+                      className={cn(
+                        "grid min-w-0 gap-3 py-3 sm:grid-cols-2 [&:has(>:only-child)]:grid-cols-1",
+                        isCollapsed && "hidden",
                       )}
-                  </div>
+                    >
+                      {/* Render active booked/arrived appointments in the appointment column */}
+                      {apptList.map((a) => (
+                        <AppointmentCard
+                          key={`appt-${a.id}`}
+                          appointment={a}
+                          bayName={a.bay_id ? bayById.get(a.bay_id)?.name : undefined}
+                          onCheckIn={handleCheckInAppointment}
+                          canCheckIn={can("ro.create")}
+                        />
+                      ))}
+
+                      {/* Render repair orders */}
+                      {list.map((o) => (
+                        <OrderCard
+                          key={o.id}
+                          order={o}
+                          bay={o.bay_id ? bayById.get(o.bay_id) : undefined}
+                          onMove={setMoving}
+                          canMove={can("ro.transition")}
+                          nextAction={
+                            me?.role === "quality_analyst"
+                              ? { label: "Open QC", tab: "work" }
+                              : me?.role === "parts_specialist"
+                                ? { label: "Open parts", tab: "parts" }
+                                : can("repair.perform") && !can("dvi.edit")
+                                  ? {
+                                      label:
+                                        o.qc_status === "failed"
+                                          ? "View rework"
+                                          : "Open repair work",
+                                      tab: "work",
+                                    }
+                                  : s.status_code === "QUALITY_CONTROL"
+                                    ? { label: "Open QC", tab: "work" }
+                                    : s.status_code === "WAITING_PARTS"
+                                      ? { label: "Open parts", tab: "parts" }
+                                      : o.dvi_status === "sent"
+                                        ? { label: "Awaiting customer approval", tab: "inspection" }
+                                        : s.status_code === "DVI_INSPECTION"
+                                          ? { label: "Open advisor inspection", tab: "inspection" }
+                                          : undefined
+                          }
+                        />
+                      ))}
+
+                      {isApptColumn &&
+                        appointmentsUnknown &&
+                        (appointmentsResult.isError ? (
+                          <p role="status">Appointments unavailable. Retry above.</p>
+                        ) : (
+                          <LoadingRows
+                            label="Loading appointments"
+                            count={1}
+                            variant="appointment"
+                          />
+                        ))}
+                      {!columnTotal && loadMore(false)}
+                    </div>
+                  )}
+                  {isEmpty && selected && (
+                    <p className="px-1 py-3 text-sm text-muted-foreground">
+                      {search || wait !== "all"
+                        ? "No vehicles match these filters"
+                        : "No vehicles in this stage"}
+                    </p>
+                  )}
                 </section>
               );
             })}

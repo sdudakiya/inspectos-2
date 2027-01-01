@@ -206,7 +206,6 @@
   .access-page,
   .console-body main,
   .conversation > div:last-child,
-  .vehicle-lane:not(.hidden),
   .schedule-page .ticket,
   .bays-page .ticket,
   .history-page .ticket,
@@ -222,8 +221,7 @@
   .driver-portal main > div:not([hidden]) {
     animation: panel-in 0.14s var(--settle) backwards;
   }
-  .reports-page .ticket,
-  .vehicle-lane > .vehicle-card {
+  .reports-page .ticket {
     animation: scene-in 0.16s var(--settle) backwards;
   }
   .order-cover:before,
@@ -280,14 +278,7 @@
       scale 0.14s var(--settle),
       opacity 0.14s;
   }
-  .card-link:after {
-    transition: translate 0.3s var(--settle);
-  }
-  .card-link:active:after {
-    translate: 0 -7px;
-  }
-  .touch-tabs,
-  .stage-rail {
+  .touch-tabs {
     scroll-behavior: smooth;
   }
   @media (max-width: 639px) {
@@ -300,12 +291,10 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .stage-rail [aria-pressed="true"],
   .order-tabs [aria-selected="true"] {
     position: relative;
     border-bottom-color: transparent;
   }
-  .stage-rail [aria-pressed="true"]::after,
   .order-tabs [aria-selected="true"]::after {
     content: "";
     position: absolute;
@@ -314,25 +303,6 @@
     background: var(--coral);
     border-radius: 4px;
     animation: grow-line 0.26s var(--settle);
-  }
-  @supports (animation-timeline: view(inline)) {
-    @media (max-width: 639px) {
-      .vehicle-lane:has(> article:nth-child(2)) .vehicle-card {
-        animation: lane-entry linear both;
-        animation-timeline: view(inline);
-        animation-range: entry 0% entry 95%;
-      }
-    }
-  }
-}
-@keyframes lane-entry {
-  from {
-    scale: 0.95;
-    opacity: 0.68;
-  }
-  to {
-    scale: 1;
-    opacity: 1;
   }
 }
 
