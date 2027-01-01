@@ -26,6 +26,7 @@ import { Route as AuthenticatedScheduleRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedWorkRouteImport } from './routes/_authenticated/work'
 import { Route as AdminSplatRouteImport } from './routes/admin.$'
+import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as InviteInviteIdRouteImport } from './routes/invite.$inviteId'
 import { Route as PortalTokenRouteImport } from './routes/portal.$token'
 import { Route as AuthenticatedRoOrderIdRouteImport } from './routes/_authenticated/ro.$orderId'
@@ -114,6 +115,11 @@ const AdminSplatRoute = AdminSplatRouteImport.update({
   path: '/$',
   getParentRoute: () => AdminRoute,
 } as any)
+const ApiHealthRoute = ApiHealthRouteImport.update({
+  id: '/api/health',
+  path: '/api/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const InviteInviteIdRoute = InviteInviteIdRouteImport.update({
   id: '/invite/$inviteId',
   path: '/invite/$inviteId',
@@ -147,6 +153,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AuthenticatedSettingsRoute
   '/work': typeof AuthenticatedWorkRoute
   '/admin/$': typeof AdminSplatRoute
+  '/api/health': typeof ApiHealthRoute
   '/invite/$inviteId': typeof InviteInviteIdRoute
   '/portal/$token': typeof PortalTokenRoute
   '/ro/$orderId': typeof AuthenticatedRoOrderIdRoute
@@ -168,6 +175,7 @@ export interface FileRoutesByTo {
   '/settings': typeof AuthenticatedSettingsRoute
   '/work': typeof AuthenticatedWorkRoute
   '/admin/$': typeof AdminSplatRoute
+  '/api/health': typeof ApiHealthRoute
   '/invite/$inviteId': typeof InviteInviteIdRoute
   '/portal/$token': typeof PortalTokenRoute
   '/ro/$orderId': typeof AuthenticatedRoOrderIdRoute
@@ -191,6 +199,7 @@ export interface FileRoutesById {
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/work': typeof AuthenticatedWorkRoute
   '/admin/$': typeof AdminSplatRoute
+  '/api/health': typeof ApiHealthRoute
   '/invite/$inviteId': typeof InviteInviteIdRoute
   '/portal/$token': typeof PortalTokenRoute
   '/_authenticated/ro/$orderId': typeof AuthenticatedRoOrderIdRoute
@@ -214,6 +223,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/work'
     | '/admin/$'
+    | '/api/health'
     | '/invite/$inviteId'
     | '/portal/$token'
     | '/ro/$orderId'
@@ -235,6 +245,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/work'
     | '/admin/$'
+    | '/api/health'
     | '/invite/$inviteId'
     | '/portal/$token'
     | '/ro/$orderId'
@@ -257,6 +268,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings'
     | '/_authenticated/work'
     | '/admin/$'
+    | '/api/health'
     | '/invite/$inviteId'
     | '/portal/$token'
     | '/_authenticated/ro/$orderId'
@@ -271,6 +283,7 @@ export interface RootRouteChildren {
   OfflineRecoveryRoute: typeof OfflineRecoveryRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   WorkspacesRoute: typeof WorkspacesRoute
+  ApiHealthRoute: typeof ApiHealthRoute
   InviteInviteIdRoute: typeof InviteInviteIdRoute
   PortalTokenRoute: typeof PortalTokenRoute
 }
@@ -396,6 +409,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSplatRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/api/health': {
+      id: '/api/health'
+      path: '/api/health'
+      fullPath: '/api/health'
+      preLoaderRoute: typeof ApiHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/invite/$inviteId': {
       id: '/invite/$inviteId'
       path: '/invite/$inviteId'
@@ -466,6 +486,7 @@ const rootRouteChildren: RootRouteChildren = {
   OfflineRecoveryRoute: OfflineRecoveryRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   WorkspacesRoute: WorkspacesRoute,
+  ApiHealthRoute: ApiHealthRoute,
   InviteInviteIdRoute: InviteInviteIdRoute,
   PortalTokenRoute: PortalTokenRoute,
 }
