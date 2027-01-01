@@ -2,8 +2,9 @@ import { privatePageHead } from "@/lib/page-head";
 import { ArrowDownWideNarrow } from "lucide-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useDebounced } from "@/hooks/use-debounced";
+import { transitionFields, useOrderTransition } from "@/hooks/use-order-transition";
 import { Calendar, ClipboardCheck, Plus, RefreshCw, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -166,7 +167,9 @@ function Board() {
     statusesResult.isError ||
     ordersResult.isError ||
     baysResult.isError;
-  const [moving, setMoving] = useState<BoardOrder | null>(null);
+  const [moving, setMoving] = useState<{ order: BoardOrder; stageId: string } | null>(null);
+  const moveTrigger = useRef<HTMLButtonElement>(null);
+  const { busy: movingDirectly, submit: moveDirectly } = useOrderTransition();
   const [adding, setAdding] = useState(false);
   const [quickAddInitial, setQuickAddInitial] = useState<QuickAddInitialData | null>(null);
 
@@ -204,6 +207,33 @@ function Board() {
   };
 
   const statusById = useMemo(() => new Map(statuses.map((s) => [s.id, s])), [statuses]);
+  function selectOrderStage(order: BoardOrder, target: Status, trigger: HTMLButtonElement) {
+    const current = statusById.get(order.current_status_id ?? "");
+    if (!order.id || !current || movingDirectly || !can("ro.transition")) return;
+    const fields = transitionFields(order, target);
+    const dviBlocked =
+      current.status_code === "DVI_INSPECTION" &&
+      target.step_order > current.step_order &&
+      order.dvi_status !== "sent" &&
+      order.dvi_status !== "approved";
+    if (
+      fields.askEta ||
+      fields.startsLabor ||
+      fields.needsQc ||
+      fields.failedCheck ||
+      (fields.needsVendor && !order.parts_vendor_id) ||
+      dviBlocked
+    ) {
+      moveTrigger.current = trigger;
+      setMoving({ order, stageId: target.id });
+      return;
+    }
+    void moveDirectly(order, target, {
+      p_order: order.id,
+      p_status: target.id,
+      p_expected_version: order.row_version ?? undefined,
+    });
+  }
   const selected = statusById.get(stage);
   const visibleOrders = useMemo(() => {
     const matching = orders.filter((order) => !selected || order.current_status_id === selected.id);
@@ -450,8 +480,9 @@ function Board() {
                   key={o.id}
                   order={o}
                   bay={o.bay_id ? bayById.get(o.bay_id) : undefined}
-                  onMove={setMoving}
-                  canMove={can("ro.transition")}
+                  onSelectStage={(target, trigger) => selectOrderStage(o, target, trigger)}
+                  canMove={can("ro.transition") && !o.is_archived && !movingDirectly}
+                  canReopen={can("ro.reopen")}
                   stages={statuses}
                   transitions={o.id ? history.data?.[o.id] : undefined}
                   nextAction={
@@ -546,7 +577,17 @@ function Board() {
       </div>
 
       {/* Floating Dialogs */}
-      <TransitionDialog order={moving} onClose={() => setMoving(null)} />
+      <TransitionDialog
+        order={moving?.order ?? null}
+        targetStatusId={moving?.stageId}
+        onClose={() => setMoving(null)}
+        onCloseAutoFocus={(event) => {
+          const trigger = moveTrigger.current;
+          if (!trigger?.isConnected) return;
+          event.preventDefault();
+          (trigger.disabled ? trigger.closest("ol") : trigger)?.focus();
+        }}
+      />
       <QuickAddDialog
         open={adding}
         onClose={() => {

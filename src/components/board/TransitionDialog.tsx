@@ -1,8 +1,6 @@
 import { useRuntime } from "@/lib/admin";
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { useQuery } from "@tanstack/react-query";
 import {
   Dialog,
   DialogContent,
@@ -24,7 +22,6 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth-context";
-import { parseAppError } from "@/lib/errors";
 import {
   statusesQuery,
   vendorsQuery,
@@ -35,41 +32,33 @@ import {
   customerLabel,
   type BoardOrder,
 } from "@/lib/shop-data";
-import { transitionOrder } from "@/api/shop.functions";
-import { queueInspection, type OfflineTransitionArgs } from "@/lib/offline-inspections";
+import { transitionFields, useOrderTransition } from "@/hooks/use-order-transition";
 
 function toLocalDatetimeInput(date: Date) {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
-}
-
-function isTransportFailure(error: unknown) {
-  const value = error as { name?: string; message?: string } | null;
-  return (
-    value?.name === "TypeError" ||
-    /failed to fetch|fetch failed|network request failed|networkerror|load failed/i.test(
-      value?.message ?? "",
-    )
-  );
 }
 
 export function TransitionDialog({
   order,
   onClose,
   targetStatusCode,
+  targetStatusId,
+  onCloseAutoFocus,
 }: {
   order: BoardOrder | null;
   onClose: () => void;
   targetStatusCode?: string;
+  targetStatusId?: string;
+  onCloseAutoFocus?: (event: Event) => void;
 }) {
   const { data: statuses = [] } = useQuery(statusesQuery);
   const { data: vendors = [] } = useQuery(vendorsQuery);
   const { data: bays = [] } = useQuery(baysQuery);
   const { data: staff = [] } = useQuery(staffQuery);
   const { data: board = [] } = useQuery(boardQuery);
-  const { can, me } = useAuth();
+  const { can } = useAuth();
   const baysEnabled = useRuntime().data?.features?.bays !== false;
-  const qc = useQueryClient();
-  const navigate = useNavigate();
+  const { busy, submit: transition } = useOrderTransition();
   const [tech, setTech] = useState("");
   const [bay, setBay] = useState("");
   const [target, setTarget] = useState<string | null>(null);
@@ -77,7 +66,6 @@ export function TransitionDialog({
   const [qc_, setQc] = useState(false);
   const [eta, setEta] = useState("");
   const [notes, setNotes] = useState("");
-  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (!order) return;
@@ -85,21 +73,23 @@ export function TransitionDialog({
     const nextForward = statuses
       .filter((s) => cur && s.step_order > cur.step_order)
       .sort((a, b) => a.step_order - b.step_order)[0];
-    const requested = targetStatusCode
-      ? statuses.find((s) => s.status_code === targetStatusCode)
-      : undefined;
+    const requested = targetStatusId
+      ? statuses.find((s) => s.id === targetStatusId)
+      : targetStatusCode
+        ? statuses.find((s) => s.status_code === targetStatusCode)
+        : undefined;
     const requestedAllowed =
       requested &&
       cur &&
       (requested.step_order <= cur.step_order || requested.id === nextForward?.id);
-    setTarget((requestedAllowed ? requested?.id : nextForward?.id) ?? null);
+    setTarget((requestedAllowed ? requested?.id : targetStatusId ? null : nextForward?.id) ?? null);
     setVendor(order.parts_vendor_id ?? "");
     setQc(false);
     setEta("");
     setNotes("");
     setTech(order.assigned_technician_id ?? "");
     setBay(order.bay_id ?? "");
-  }, [order, statuses, targetStatusCode]);
+  }, [order, statuses, targetStatusCode, targetStatusId]);
 
   const tgt = useMemo(() => statuses.find((s) => s.id === target), [statuses, target]);
   const cur = useMemo(
@@ -113,7 +103,7 @@ export function TransitionDialog({
         .sort((a, b) => a.step_order - b.step_order)[0],
     [cur, statuses],
   );
-  const startsLabor = tgt?.status_code === "IN_LABOR";
+  const { startsLabor, needsVendor, failedCheck, needsQc, askEta } = transitionFields(order, tgt);
   const dviBlocked =
     cur?.status_code === "DVI_INSPECTION" &&
     !!tgt &&
@@ -130,24 +120,20 @@ export function TransitionDialog({
       .filter((o) => o.id !== order?.id && o.bay_id)
       .map((o) => o.bay_id),
   );
-  const needsVendor = !!tgt?.requires_parts_vendor;
-  const failedCheck = order?.qc_status === "failed" && !!tgt?.is_terminal;
-  const needsQc = !!tgt?.requires_qc_signoff && !!tgt?.is_terminal && order?.qc_status !== "passed";
-  const askEta = tgt?.time_select_mode === 2 || tgt?.time_select_mode === 4;
-
   async function submit() {
     if (!order?.id || !tgt || failedCheck) return;
-    setBusy(true);
-    try {
-      const etaTime = eta ? new Date(eta).getTime() : NaN;
-      const etaMinutes =
-        !isNaN(etaTime) && etaTime > Date.now()
-          ? Math.max(1, Math.round((etaTime - Date.now()) / (60 * 1000)))
-          : !isNaN(Number(eta)) && Number(eta) > 0
-            ? Number(eta)
-            : undefined;
+    const etaTime = eta ? new Date(eta).getTime() : NaN;
+    const etaMinutes =
+      !isNaN(etaTime) && etaTime > Date.now()
+        ? Math.max(1, Math.round((etaTime - Date.now()) / (60 * 1000)))
+        : !isNaN(Number(eta)) && Number(eta) > 0
+          ? Number(eta)
+          : undefined;
 
-      const data: OfflineTransitionArgs = {
+    await transition(
+      order,
+      tgt,
+      {
         p_order: order.id,
         p_status: tgt.id,
         p_expected_version: order.row_version ?? undefined,
@@ -158,97 +144,17 @@ export function TransitionDialog({
         p_technician:
           startsLabor && tech && tech !== order.assigned_technician_id ? tech : undefined,
         p_bay: baysEnabled && startsLabor && bay && bay !== order.bay_id ? bay : undefined,
-      };
-      const requestId = crypto.randomUUID();
-      const queueTransition = async () => {
-        if (!me?.userId || !me.shop?.id) throw new Error("Sign in to save this order change.");
-        const durability = await queueInspection({
-          id: "transition:" + requestId,
-          kind: "transition",
-          requestId,
-          shopId: me.shop.id,
-          userId: me.userId,
-          title: `RO #${order.ro_number} → ${tgt.label}`,
-          createdAt: new Date().toISOString(),
-          args: data,
-        });
-        toast.message("Order change saved on this device; status not confirmed", {
-          description:
-            (durability === "persistent"
-              ? "Persistent browser storage is enabled. "
-              : "Browser storage is best effort. ") +
-            "The server will recheck permissions, workflow guards and the order version when the connection returns.",
-        });
-        onClose();
-      };
-      if (!navigator.onLine) {
-        await queueTransition();
-        return;
-      }
-      let res;
-      try {
-        res = await transitionOrder({
-          data: {
-            requestId,
-            orderId: data.p_order,
-            statusId: data.p_status,
-            expectedVersion: data.p_expected_version,
-            etaMinutes: data.p_eta_minutes,
-            partsVendorId: data.p_parts_vendor,
-            qcSignoff: data.p_qc_signoff,
-            notes: data.p_notes,
-            technicianId: data.p_technician,
-            bayId: data.p_bay,
-          },
-        });
-      } catch (error) {
-        if (!navigator.onLine || isTransportFailure(error)) {
-          await queueTransition();
-          return;
-        }
-        throw error;
-      }
-      if (!res.ok) {
-        if (isTransportFailure(res.error)) {
-          await queueTransition();
-          return;
-        }
-        const e = parseAppError(res.error);
-        toast.error(e.retryAfterSeconds ? `${e.message} (${e.retryAfterSeconds}s)` : e.message);
-        if (e.code === "STALE_VERSION") {
-          await Promise.all([
-            qc.invalidateQueries({ queryKey: ["board"] }),
-            qc.invalidateQueries({ queryKey: ["order", order.id] }),
-          ]);
-          onClose();
-          toast.message("Order changed. Review the refreshed order and reopen Move.");
-        }
-        return;
-      }
-      toast.success(`RO #${order.ro_number} → ${tgt.label}`, {
-        description: can("messages.send")
-          ? "Open the order’s Messages tab to share a WhatsApp update."
-          : undefined,
-      });
-      qc.invalidateQueries({ queryKey: ["board"] });
-      qc.invalidateQueries({ queryKey: ["order", order.id] });
-      if (tgt.status_code === "DVI_INSPECTION") {
-        // Jump straight into the inspection screen; it opens on the Inspection tab.
-        onClose();
-        navigate({ to: "/ro/$orderId", params: { orderId: order.id } });
-        return;
-      }
-      onClose();
-    } catch (error) {
-      toast.error(parseAppError(error).message);
-    } finally {
-      setBusy(false);
-    }
+      },
+      onClose,
+    );
   }
 
   return (
     <Dialog open={!!order} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="flex max-h-[85dvh] w-[calc(100%-2rem)] max-w-lg flex-col gap-0 overflow-hidden p-0">
+      <DialogContent
+        onCloseAutoFocus={onCloseAutoFocus}
+        className="flex max-h-[85dvh] w-[calc(100%-2rem)] max-w-lg flex-col gap-0 overflow-hidden p-0"
+      >
         <DialogHeader className="shrink-0 border-b px-5 py-4 pr-12">
           <DialogTitle className="text-xl font-bold">
             Move RO #{order?.ro_number}{" "}
@@ -256,48 +162,52 @@ export function TransitionDialog({
           </DialogTitle>
         </DialogHeader>
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4">
-          <div className="grid grid-cols-1 gap-1.5">
-            {statuses.map((s) => {
-              const current = s.id === order?.current_status_id;
-              const skippedForwardStage =
-                !!cur && s.step_order > cur.step_order && s.id !== nextForward?.id;
-              return (
-                <Button
-                  variant="ghost"
-                  key={s.id}
-                  disabled={current || skippedForwardStage}
-                  onClick={() => {
-                    setQc(false);
-                    setTarget(s.id);
-                  }}
-                  className={cn(
-                    "h-auto w-full items-center justify-start gap-3 whitespace-normal rounded-md border px-3 py-2 text-left text-sm transition-colors",
-                    target === s.id ? "border-primary bg-primary/10" : "hover:bg-accent",
-                    current && "cursor-default opacity-50",
-                    skippedForwardStage && "cursor-not-allowed opacity-50",
-                  )}
-                >
-                  <span
-                    className="h-2.5 w-2.5 rounded-full"
-                    style={{ backgroundColor: s.color_hex }}
-                  />
-                  <span className="flex-1">{s.label}</span>
-                  {current && <span className="label-caps">Current</span>}
-                  {skippedForwardStage && (
-                    <span className="text-[10px] text-muted-foreground">
-                      complete prior stage first
-                    </span>
-                  )}
-                  {s.requires_parts_vendor && (
-                    <span className="text-[10px] text-muted-foreground">vendor</span>
-                  )}
-                  {s.requires_qc_signoff && s.is_terminal && (
-                    <span className="text-[10px] text-muted-foreground">QC</span>
-                  )}
-                </Button>
-              );
-            })}
-          </div>
+          {targetStatusId ? (
+            <p className="text-sm font-semibold">Stage: {tgt?.label ?? "Unavailable"}</p>
+          ) : (
+            <div className="grid grid-cols-1 gap-1.5">
+              {statuses.map((s) => {
+                const current = s.id === order?.current_status_id;
+                const skippedForwardStage =
+                  !!cur && s.step_order > cur.step_order && s.id !== nextForward?.id;
+                return (
+                  <Button
+                    variant="ghost"
+                    key={s.id}
+                    disabled={current || skippedForwardStage}
+                    onClick={() => {
+                      setQc(false);
+                      setTarget(s.id);
+                    }}
+                    className={cn(
+                      "h-auto w-full items-center justify-start gap-3 whitespace-normal rounded-md border px-3 py-2 text-left text-sm transition-colors",
+                      target === s.id ? "border-primary bg-primary/10" : "hover:bg-accent",
+                      current && "cursor-default opacity-50",
+                      skippedForwardStage && "cursor-not-allowed opacity-50",
+                    )}
+                  >
+                    <span
+                      className="h-2.5 w-2.5 rounded-full"
+                      style={{ backgroundColor: s.color_hex }}
+                    />
+                    <span className="flex-1">{s.label}</span>
+                    {current && <span className="label-caps">Current</span>}
+                    {skippedForwardStage && (
+                      <span className="text-[10px] text-muted-foreground">
+                        complete prior stage first
+                      </span>
+                    )}
+                    {s.requires_parts_vendor && (
+                      <span className="text-[10px] text-muted-foreground">vendor</span>
+                    )}
+                    {s.requires_qc_signoff && s.is_terminal && (
+                      <span className="text-[10px] text-muted-foreground">QC</span>
+                    )}
+                  </Button>
+                );
+              })}
+            </div>
+          )}
 
           {needsVendor && (
             <div>
@@ -393,7 +303,7 @@ export function TransitionDialog({
               Quality control passed (road test complete)
             </label>
           )}
-          {askEta && (
+          {askEta && tgt && (
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-1">
                 <Label htmlFor="eta">Promised pickup</Label>

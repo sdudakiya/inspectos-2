@@ -1,7 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, ChevronRight, Clock3, MessageCircle, Warehouse } from "lucide-react";
+import { ChevronRight, Clock3, MessageCircle, Warehouse } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
 import { StageStrip } from "@/components/board/StageStrip";
 import { etaState, formatDuration, formatPickupTime, useNow } from "@/lib/time";
 import {
@@ -29,16 +28,18 @@ const DVI_LABEL: Record<string, string> = {
 export function OrderCard({
   order,
   bay,
-  onMove,
+  onSelectStage,
   canMove,
+  canReopen,
   nextAction,
   stages,
   transitions,
 }: {
   order: BoardOrder;
   bay?: Bay | undefined;
-  onMove: (o: BoardOrder) => void;
+  onSelectStage: (stage: Status, trigger: HTMLButtonElement) => void;
   canMove: boolean;
+  canReopen: boolean;
   nextAction?: { label: string; tab: "inspection" | "parts" | "work" };
   stages: Status[];
   transitions?: { from: string; to: string }[];
@@ -143,6 +144,9 @@ export function OrderCard({
             stages={stages}
             activeId={order.current_status_id}
             transitions={transitions}
+            onSelect={onSelectStage}
+            canMove={canMove}
+            canReopen={canReopen}
           />
         </div>
       </div>
@@ -165,17 +169,6 @@ export function OrderCard({
           >
             {nextAction.label}
           </Link>
-        )}
-        {canMove && (
-          <Button
-            size="sm"
-            variant="outline"
-            className="ml-auto min-h-11 shrink-0 rounded-lg shadow-none"
-            onClick={() => onMove(order)}
-            aria-label={`Move RO ${order.ro_number}`}
-          >
-            Move <ArrowRight strokeWidth={1.5} aria-hidden />
-          </Button>
         )}
       </div>
     </article>

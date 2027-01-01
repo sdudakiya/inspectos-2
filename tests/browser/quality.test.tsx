@@ -1,7 +1,8 @@
 import { page } from "vitest/browser";
 import { expect, it, vi, afterEach } from "vitest";
 import axe from "axe-core";
-import { render, cleanup, fireEvent, within } from "@testing-library/react/pure";
+import { render, cleanup, fireEvent, waitFor, within } from "@testing-library/react/pure";
+import { transitionOrder } from "@/api/shop.functions";
 import type { AnchorHTMLAttributes, ComponentType, ReactNode } from "react";
 import { Route as Board } from "@/routes/_authenticated/board";
 import { Route as Workshop } from "@/routes/_authenticated/route";
@@ -78,7 +79,7 @@ vi.mock("@tanstack/react-router", () => ({
 const boardData = vi.hoisted(() => ({ populated: false, now: Date.now() }));
 vi.mock("@tanstack/react-query", () => ({
   queryOptions: (o: unknown) => o,
-  useQueryClient: () => ({}),
+  useQueryClient: () => ({ invalidateQueries: vi.fn() }),
   useInfiniteQuery: () => ({
     data: {
       pages: [
@@ -169,6 +170,8 @@ vi.mock("@tanstack/react-query", () => ({
               status_code: "VEHICLE_READY",
               step_order: 7,
               label: "Vehicle Ready",
+              is_terminal: true,
+              requires_qc_signoff: true,
               color_hex: "#00694e",
             },
           ]
@@ -233,7 +236,10 @@ it("shows pickup exceptions and per-order stage progress on phone and desktop", 
     expect(within(progress).getByText("Digital Inspection (DVI), Skipped")).toBeInTheDocument();
     expect(within(progress).getByText("Vehicle Ready, Inactive")).toBeInTheDocument();
     expect(progress.querySelector("[aria-current=step]")).toHaveTextContent("Current stage");
-    expect(progress.querySelectorAll(".board-stage-arrow")).toHaveLength(4);
+    expect(progress.querySelectorAll(".board-stage-arrow")).toHaveLength(5);
+    const intake = within(progress).getByRole("button", { name: /Checked In/ });
+    expect(intake).toBeEnabled();
+    expect(within(progress).getByRole("button", { name: /Quality Control/ })).toBeDisabled();
     expect(board.getByText("3 active")).toBeVisible();
     expect(pickupSort).toHaveAttribute("aria-pressed", "true");
     expect(main.querySelector("article")).toBe(card);
@@ -245,19 +251,22 @@ it("shows pickup exceptions and per-order stage progress on phone and desktop", 
     for (const width of [320, 393, 768, 1440]) {
       await page.viewport(width, 900);
       expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth + 1);
-      expect(progress.scrollWidth).toBeLessThanOrEqual(progress.clientWidth + 1);
       expect(checkIn).toBeVisible();
       expect(checkIn.offsetHeight).toBeGreaterThanOrEqual(44);
       const visibleCard = board
         .getByRole("heading", { name: "2023 Toyota Corolla" })
         .closest("article")!;
-      const move = within(visibleCard).getByRole("button", { name: "Move RO 1042" });
+      const visibleProgress = within(visibleCard).getByRole("list", { name: "Stage progress" });
+      const arrows = Array.from(visibleProgress.querySelectorAll("button"));
+      expect(new Set(arrows.map((arrow) => arrow.getBoundingClientRect().top)).size).toBe(1);
+      if (width === 320)
+        expect(visibleProgress.scrollWidth).toBeGreaterThan(visibleProgress.clientWidth);
+      expect(within(visibleCard).queryByRole("button", { name: "Move RO 1042" })).toBeNull();
       const openQc = within(visibleCard).getByText("Open QC");
       expect(getComputedStyle(visibleCard).paddingTop).toBe(width < 640 ? "12px" : "16px");
       expect(getComputedStyle(visibleCard).boxShadow).toBe("none");
-      expect(move.offsetHeight).toBeGreaterThanOrEqual(44);
+      expect(arrows[0]!.offsetHeight).toBeGreaterThanOrEqual(44);
       expect(openQc.offsetHeight).toBeGreaterThanOrEqual(44);
-      expect(move.getBoundingClientRect().top).toBeCloseTo(openQc.getBoundingClientRect().top);
       expect(visibleCard.getBoundingClientRect().top).toBeLessThan(650);
       expect(board.getByLabelText("Wait type")).toBeVisible();
       fireEvent.change(stage, { target: { value: "intake" } });
@@ -268,6 +277,24 @@ it("shows pickup exceptions and per-order stage progress on phone and desktop", 
       expect(board.getByRole("heading", { name: "2023 Toyota Corolla" })).toBeVisible();
       fireEvent.change(stage, { target: { value: "" } });
     }
+    const latestCard = board
+      .getByRole("heading", { name: "2023 Toyota Corolla" })
+      .closest("article")!;
+    const latestProgress = within(latestCard).getByRole("list", { name: "Stage progress" });
+    vi.mocked(transitionOrder).mockClear();
+    fireEvent.click(within(latestProgress).getByRole("button", { name: /Vehicle Ready/ }));
+    const dialog = await within(document.body).findByRole("dialog");
+    expect(within(dialog).getByRole("button", { name: "Move to Vehicle Ready" })).toBeDisabled();
+    expect(within(dialog).getByText(/Quality control passed/)).toBeVisible();
+    expect(transitionOrder).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    vi.mocked(transitionOrder).mockResolvedValueOnce({ ok: true });
+    fireEvent.click(await within(latestProgress).findByRole("button", { name: /Checked In/ }));
+    await waitFor(() =>
+      expect(transitionOrder).toHaveBeenCalledWith({
+        data: expect.objectContaining({ orderId: "repair-order", statusId: "intake" }),
+      }),
+    );
   } finally {
     boardData.populated = false;
   }
