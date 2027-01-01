@@ -31,28 +31,15 @@ export const Route = createFileRoute("/offline-recovery")({
 
 function OfflineRecovery() {
   const { session } = useAuth();
-  const { offline, returnTo: requestedReturnTo } = Route.useSearch();
+  const { returnTo: requestedReturnTo } = Route.useSearch();
   const returnTo = requestedReturnTo ?? "/";
   const userId = session?.user.id;
   return (
-    <RecoveryView
-      key={JSON.stringify([userId, returnTo])}
-      userId={userId}
-      returnTo={returnTo}
-      offline={offline}
-    />
+    <RecoveryView key={JSON.stringify([userId, returnTo])} userId={userId} returnTo={returnTo} />
   );
 }
 
-function RecoveryView({
-  userId,
-  returnTo,
-  offline,
-}: {
-  userId?: string;
-  returnTo: string;
-  offline?: boolean;
-}) {
+function RecoveryView({ userId, returnTo }: { userId?: string; returnTo: string }) {
   const [online, setOnline] = useState(false);
   const [jobs, setJobs] = useState<OfflineJob[]>([]);
   const [readError, setReadError] = useState(false);
@@ -116,15 +103,13 @@ function RecoveryView({
       <Brand />
       <section aria-labelledby="offline-title" className="ticket space-y-4">
         <p className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-          {online && !offline ? "Connection restored" : "Offline mode"}
+          {online ? "Network available" : "Offline mode"}
         </p>
         <h1 id="offline-title" className="text-3xl font-bold tracking-tight">
-          {online && !offline
-            ? "Your workshop is ready to reopen"
-            : "Your app is available offline"}
+          {online ? "Retry your workshop page" : "Your app is available offline"}
         </h1>
         <p className="text-sm text-muted-foreground">
-          {online && !offline
+          {online
             ? "Reconnect the original page to verify your shop access and sync saved work."
             : "The app could not reach the workshop service. Locally saved work stays on this device until the same account reconnects and the server verifies it."}
         </p>
@@ -191,7 +176,8 @@ function RecoveryView({
         <Button
           disabled={!online}
           onClick={() => {
-            window.location.assign(returnTo);
+            const target = new URL(returnTo, window.location.origin);
+            window.location.assign(target.origin === window.location.origin ? target.href : "/");
           }}
         >
           {online ? "Retry workshop page" : "Waiting for connection"}

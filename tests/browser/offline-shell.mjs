@@ -156,6 +156,14 @@ try {
   await page.getByText("RO-TEST-1").waitFor();
   assert.equal(new URL(page.url()).pathname, "/offline-recovery");
   assert.equal(new URL(page.url()).searchParams.get("returnTo"), workshopPath);
+  assert(await page.getByRole("button", { name: "Waiting for connection" }).isDisabled());
+  await context.setOffline(false);
+  await page.getByRole("heading", { name: "Retry your workshop page" }).waitFor();
+  const retried = page.waitForRequest(
+    (request) => request.isNavigationRequest() && request.url() === origin + workshopPath,
+  );
+  await page.getByRole("button", { name: "Retry workshop page" }).click();
+  await retried;
   assert.deepEqual(pageErrors, []);
   process.stdout.write(
     "PASS: installed app restores a user/shop-scoped offline board snapshot and preserves the retry path\n",
