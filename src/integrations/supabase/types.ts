@@ -1239,18 +1239,11 @@ export type Database = {
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "repair_orders_current_status_id_fkey";
-            columns: ["current_status_id"];
-            isOneToOne: false;
-            referencedRelation: "status_pipelines";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "repair_orders_customer_id_fkey";
-            columns: ["customer_id"];
+            foreignKeyName: "repair_orders_shop_customer_fkey";
+            columns: ["customer_id", "shop_id"];
             isOneToOne: false;
             referencedRelation: "customers";
-            referencedColumns: ["id"];
+            referencedColumns: ["id", "shop_id"];
           },
           {
             foreignKeyName: "repair_orders_parts_vendor_id_fkey";
@@ -1274,11 +1267,18 @@ export type Database = {
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "repair_orders_vehicle_id_fkey";
-            columns: ["vehicle_id"];
+            foreignKeyName: "repair_orders_shop_status_fkey";
+            columns: ["current_status_id", "shop_id"];
+            isOneToOne: false;
+            referencedRelation: "status_pipelines";
+            referencedColumns: ["id", "shop_id"];
+          },
+          {
+            foreignKeyName: "repair_orders_shop_vehicle_fkey";
+            columns: ["vehicle_id", "shop_id"];
             isOneToOne: false;
             referencedRelation: "vehicles";
-            referencedColumns: ["id"];
+            referencedColumns: ["id", "shop_id"];
           },
         ];
       };
@@ -1844,11 +1844,11 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "vehicles_customer_id_fkey";
-            columns: ["customer_id"];
+            foreignKeyName: "vehicles_shop_customer_fkey";
+            columns: ["customer_id", "shop_id"];
             isOneToOne: false;
             referencedRelation: "customers";
-            referencedColumns: ["id"];
+            referencedColumns: ["id", "shop_id"];
           },
           {
             foreignKeyName: "vehicles_shop_id_fkey";

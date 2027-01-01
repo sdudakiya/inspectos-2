@@ -1,12 +1,20 @@
--- Preserve current delete behavior while requiring core parents to belong to
--- the same shop as their children. Existing single-column foreign keys stay
--- in place for compatibility with their original delete actions.
+-- Require core parents to belong to the same shop as their children. Replace
+-- the single-column references to avoid ambiguous client relationship embeds.
 CREATE UNIQUE INDEX IF NOT EXISTS uq_customers_id_shop
   ON public.customers (id, shop_id);
 CREATE UNIQUE INDEX IF NOT EXISTS uq_vehicles_id_shop
   ON public.vehicles (id, shop_id);
 CREATE UNIQUE INDEX IF NOT EXISTS uq_status_pipelines_id_shop
   ON public.status_pipelines (id, shop_id);
+
+ALTER TABLE public.vehicles
+  DROP CONSTRAINT vehicles_customer_id_fkey;
+ALTER TABLE public.repair_orders
+  DROP CONSTRAINT repair_orders_customer_id_fkey;
+ALTER TABLE public.repair_orders
+  DROP CONSTRAINT repair_orders_vehicle_id_fkey;
+ALTER TABLE public.repair_orders
+  DROP CONSTRAINT repair_orders_current_status_id_fkey;
 
 ALTER TABLE public.vehicles
   ADD CONSTRAINT vehicles_shop_customer_fkey
