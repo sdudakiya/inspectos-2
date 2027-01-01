@@ -156,9 +156,14 @@ try {
   });
   const [{ appointment_action_request: appointmentActionRequest }] =
     await db`SELECT gen_random_uuid() AS appointment_action_request`;
-  let signalOrderLocked, allowShopAttempt, signalShopLocked, releaseOrderHolder;
-  const orderLocked = new Promise((resolve) => {
+  let signalOrderLocked,
+    signalOrderLockFailed,
+    allowShopAttempt,
+    signalShopLocked,
+    releaseOrderHolder;
+  const orderLocked = new Promise((resolve, reject) => {
     signalOrderLocked = resolve;
+    signalOrderLockFailed = reject;
   });
   const shopAttempt = new Promise((resolve) => {
     allowShopAttempt = resolve;
@@ -170,7 +175,9 @@ try {
     releaseOrderHolder = resolve;
   });
   const holdOrder = writer.begin(async (tx) => {
-    await auth(tx);
+    // The application role intentionally cannot lock repair_orders directly. Use the local
+    // disposable database's privileged role for this test-only lock holder.
+    await tx.unsafe("SET LOCAL ROLE service_role");
     await tx.unsafe("SET LOCAL application_name='appointment_lock_order_holder'");
     await tx`SELECT id FROM repair_orders WHERE id=${fixture.order} FOR UPDATE`;
     signalOrderLocked();
@@ -180,7 +187,7 @@ try {
     signalShopLocked();
     await releaseOrder;
   });
-  holdOrder.catch(() => {});
+  holdOrder.catch(signalOrderLockFailed);
   await orderLocked;
   const appointmentAction = publisher.begin(async (tx) => {
     await auth(tx);
