@@ -351,6 +351,13 @@
       "when": 1798757776736,
       "tag": "0050_appointment_action_lock_order",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1798765359000,
+      "tag": "0051_shop_scoped_core_foreign_keys",
+      "breakpoints": true
     }
   ]
 }

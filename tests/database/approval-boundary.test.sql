@@ -20,6 +20,7 @@ SET ROLE authenticated;
 SELECT current_shop_id() AS shop_id \gset a_
 UPDATE shops SET country_code='US',currency_code='USD',locale='en-US',distance_unit='mi' WHERE id=:'a_shop_id';
 SELECT quick_add_order('{"customer":{"firstName":"Test","lastName":"Customer","phoneMobile":"+14155552671"},"vehicle":{"year":2021,"make":"Toyota","model":"Camry"}}') AS order_id \gset a_
+SELECT shop_id, customer_id, vehicle_id, current_status_id FROM repair_orders WHERE id=:'a_order_id' \gset a_ro_
 SELECT dvi_start(:'a_order_id', NULL) AS dvi_id \gset a_
 SELECT save_dvi_item(:'a_dvi_id','Brakes','Front brakes','red','',100) AS item_id \gset a_
 SELECT save_dvi_item(:'a_dvi_id','Tires','Rear tire','yellow','',50) AS item_id \gset b_
@@ -40,8 +41,20 @@ SELECT pg_temp.reject(format('DELETE FROM storage.objects WHERE name=%L', :'a_sh
 RESET ROLE;
 SET request.jwt.claim.sub = '20000000-0000-4000-8000-000000000002';
 SET ROLE authenticated;
+SELECT current_shop_id() AS shop_id \gset b_
 SELECT pg_temp.assert_true((SELECT count(*)=0 FROM repair_orders WHERE id=:'a_order_id'), 'cross-shop order isolation');
 SELECT pg_temp.assert_true((SELECT count(*)=0 FROM dvi_media WHERE dvi_item_id=:'a_item_id'), 'cross-shop photo isolation');
+RESET ROLE;
+SET ROLE service_role;
+INSERT INTO customers(shop_id,first_name,last_name,phone_mobile)
+VALUES(:'b_shop_id','Constraint','Fixture','+15550000021') RETURNING id AS customer_id \gset b_
+INSERT INTO vehicles(shop_id,customer_id,year,make,model)
+VALUES(:'b_shop_id',:'b_customer_id',2020,'Constraint','Fixture') RETURNING id AS vehicle_id \gset b_
+SELECT id AS status_id FROM status_pipelines WHERE shop_id=:'b_shop_id' ORDER BY step_order LIMIT 1 \gset b_
+SELECT pg_temp.reject(format('INSERT INTO vehicles(shop_id,customer_id,year,make,model) VALUES (%L,%L,2020,''Constraint'',''Foreign Customer'')', :'b_shop_id', :'a_ro_customer_id'), '23503', 'vehicle cannot reference a customer from another shop');
+SELECT pg_temp.reject(format('INSERT INTO repair_orders(shop_id,customer_id,vehicle_id,ro_number,current_status_id) VALUES (%L,%L,%L,''CROSS-SHOP-CUSTOMER'',%L)', :'b_shop_id', :'a_ro_customer_id', :'b_vehicle_id', :'b_status_id'), '23503', 'repair order cannot reference a customer from another shop');
+SELECT pg_temp.reject(format('INSERT INTO repair_orders(shop_id,customer_id,vehicle_id,ro_number,current_status_id) VALUES (%L,%L,%L,''CROSS-SHOP-VEHICLE'',%L)', :'b_shop_id', :'b_customer_id', :'a_ro_vehicle_id', :'b_status_id'), '23503', 'repair order cannot reference a vehicle from another shop');
+SELECT pg_temp.reject(format('INSERT INTO repair_orders(shop_id,customer_id,vehicle_id,ro_number,current_status_id) VALUES (%L,%L,%L,''CROSS-SHOP-STATUS'',%L)', :'b_shop_id', :'b_customer_id', :'b_vehicle_id', :'a_ro_current_status_id'), '23503', 'repair order cannot reference a status from another shop');
 RESET ROLE;
 SET ROLE anon;
 SELECT pg_temp.reject(format('SELECT portal_get(%L)', :'a_token'), '42501', 'anonymous cannot bypass portal server');
