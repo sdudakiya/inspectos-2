@@ -92,10 +92,11 @@ export async function readOfflineBoardSnapshot(
   now = Date.now(),
 ): Promise<OfflineBoardSnapshot | null> {
   const db = await database();
+  const key = snapshotKey(userId, shopId);
   try {
     const stored = await new Promise<unknown>((resolve, reject) => {
       const tx = db.transaction(storeName, "readonly");
-      const request = tx.objectStore(storeName).get(snapshotKey(userId, shopId));
+      const request = tx.objectStore(storeName).get(key);
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
       tx.onerror = () => reject(tx.error);
@@ -109,8 +110,18 @@ export async function readOfflineBoardSnapshot(
       !Number.isFinite(stored.fetchedAt) ||
       stored.fetchedAt > now + 60_000 ||
       now - stored.fetchedAt > maxAgeMs
-    )
+    ) {
+      if (stored !== undefined) {
+        await new Promise<void>((resolve, reject) => {
+          const tx = db.transaction(storeName, "readwrite");
+          tx.objectStore(storeName).delete(key);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+          tx.onabort = () => reject(tx.error);
+        });
+      }
       return null;
+    }
     const { key: _key, ...value } = stored;
     return value;
   } finally {

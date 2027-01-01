@@ -24,6 +24,10 @@ function installIndexedDb() {
             rows.set(value.key, value);
             queueMicrotask(() => tx.oncomplete());
           },
+          delete: (key: string) => {
+            rows.delete(key);
+            queueMicrotask(() => tx.oncomplete());
+          },
           get: (key: string) => {
             const request = {
               result: rows.get(key),
@@ -97,14 +101,16 @@ it("restores a recent board snapshot only for the same user and shop", async () 
   ).resolves.toBeNull();
 });
 
-it("rejects expired or future board snapshots", async () => {
-  installIndexedDb();
+it("rejects and deletes expired or future board snapshots", async () => {
+  const rows = installIndexedDb();
   const data = snapshot();
   await saveOfflineBoardSnapshot(data);
 
   await expect(
     readOfflineBoardSnapshot("user-a", "shop-a", data.fetchedAt + 86_400_001),
   ).resolves.toBeNull();
+  expect(rows.has(JSON.stringify([data.userId, data.shopId]))).toBe(false);
+  await saveOfflineBoardSnapshot(data);
   await expect(
     readOfflineBoardSnapshot("user-a", "shop-a", data.fetchedAt - 60_001),
   ).resolves.toBeNull();
@@ -121,4 +127,5 @@ it("rejects a corrupted stored snapshot instead of exposing it to the recovery v
   await expect(
     readOfflineBoardSnapshot(data.userId, data.shopId, data.fetchedAt),
   ).resolves.toBeNull();
+  expect(rows.has(JSON.stringify([data.userId, data.shopId]))).toBe(false);
 });
