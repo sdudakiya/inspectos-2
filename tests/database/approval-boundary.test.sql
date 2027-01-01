@@ -58,7 +58,7 @@ SELECT pg_temp.reject(format('INSERT INTO repair_orders(shop_id,customer_id,vehi
 RESET ROLE;
 SELECT pg_temp.reject(format('INSERT INTO appointments(shop_id,repair_order_id,title,phone,kind,starts_at,ends_at) VALUES (%L,%L,''Cross-shop appointment'',''+15550000022'',''service'',now(),now()+interval ''1 hour'')', :'b_shop_id', :'a_order_id'), '23503', 'appointment cannot reference another shop repair order');
 SELECT id AS template_id FROM dvi_templates WHERE shop_id=:'b_shop_id' ORDER BY id LIMIT 1 \gset b_
-SELECT pg_temp.reject(format('INSERT INTO dvi_inspections(shop_id,repair_order_id,template_id) VALUES (%L,%L,%L)', :'b_shop_id', :'a_order_id', :'b_template_id'), '23503', 'inspection cannot reference another shop repair order');
+SELECT pg_temp.reject(format('INSERT INTO dvi_inspections(shop_id,repair_order_id,template_id,version) VALUES (%L,%L,%L,999)', :'b_shop_id', :'a_order_id', :'b_template_id'), '23503', 'inspection cannot reference another shop repair order');
 SELECT pg_temp.reject(format('INSERT INTO dvi_items(shop_id,dvi_id,category,title,condition) VALUES (%L,%L,''Constraint'',''Cross-shop inspection item'',''green'')', :'b_shop_id', :'a_dvi_id'), '23503', 'inspection item cannot reference another shop inspection');
 SELECT pg_temp.reject(format('INSERT INTO messages(shop_id,customer_id,template_key,body) VALUES (%L,%L,''constraint_test'',''Cross-shop customer'')', :'b_shop_id', :'a_ro_customer_id'), '23503', 'message cannot reference another shop customer');
 SELECT pg_temp.reject(format('INSERT INTO part_requests(shop_id,repair_order_id,title,quantity) VALUES (%L,%L,''Cross-shop part'',''1'')', :'b_shop_id', :'a_order_id'), '23503', 'part request cannot reference another shop repair order');
