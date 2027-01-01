@@ -109,3 +109,16 @@ it("rejects expired or future board snapshots", async () => {
     readOfflineBoardSnapshot("user-a", "shop-a", data.fetchedAt - 60_001),
   ).resolves.toBeNull();
 });
+
+it("rejects a corrupted stored snapshot instead of exposing it to the recovery view", async () => {
+  const rows = installIndexedDb();
+  const data = snapshot();
+  rows.set(JSON.stringify([data.userId, data.shopId]), {
+    ...data,
+    orders: [{ id: "order-a", customerName: { unexpected: true } }],
+  } as unknown as OfflineBoardSnapshot);
+
+  await expect(
+    readOfflineBoardSnapshot(data.userId, data.shopId, data.fetchedAt),
+  ).resolves.toBeNull();
+});
