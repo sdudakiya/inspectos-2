@@ -43,7 +43,7 @@ export function OrderCard({
   const destination = { to: "/ro/$orderId", params: { orderId: order.id } } as const;
   const summary = {
     className:
-      "block min-w-0 flex-1 space-y-2 rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring",
+      "block min-w-0 flex-1 space-y-1 rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:space-y-2",
     children: (
       <>
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -110,32 +110,33 @@ export function OrderCard({
   };
 
   return (
-    <article
-      className={cn(
-        "flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-card p-4",
-        eta?.tone === "late" && "ring-1 ring-destructive/45",
-      )}
-    >
+    <article className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-card p-3 sm:p-4">
       <Link {...destination} {...summary} />
-      {nextAction && (
-        <Link
-          {...destination}
-          search={{ tab: nextAction.tab }}
-          className="inline-flex items-center min-h-11 self-start rounded-md px-1 py-1 underline-offset-4 text-sm font-medium text-primary hover:underline"
-        >
-          {nextAction.label}
-        </Link>
-      )}
 
-      <div className="flex min-h-11 items-center justify-between gap-2 border-t pt-2 text-xs font-medium">
-        <span className={dviStatus === "approved" ? "text-success" : "text-foreground"}>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t pt-2 text-xs font-medium">
+        <span
+          className={cn(
+            "min-w-0",
+            nextAction ? "basis-full" : "flex-1",
+            dviStatus === "approved" ? "text-success" : "text-foreground",
+          )}
+        >
           {DVI_LABEL[dviStatus] ?? DVI_LABEL.not_started}
         </span>
+        {nextAction && (
+          <Link
+            {...destination}
+            search={{ tab: nextAction.tab }}
+            className="inline-flex min-h-11 min-w-0 flex-1 items-center rounded-md py-1 text-sm font-medium text-primary underline-offset-4 hover:underline"
+          >
+            {nextAction.label}
+          </Link>
+        )}
         {canMove && (
           <Button
             size="sm"
             variant="secondary"
-            className="shrink-0"
+            className="ml-auto shrink-0"
             onClick={() => onMove(order)}
             aria-label={`Move RO ${order.ro_number}`}
           >

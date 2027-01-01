@@ -41,7 +41,9 @@ const auth = vi.hoisted(() => ({
 vi.mock("@/lib/auth-context", () => ({ useAuth: () => auth }));
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: unknown) => ({ options, useSearch: () => ({}) }),
-  Link: ({ children }: { children: ReactNode }) => <span>{children}</span>,
+  Link: ({ children, className }: { children: ReactNode; className?: string }) => (
+    <span className={className}>{children}</span>
+  ),
   useNavigate: () => vi.fn(),
 }));
 const boardData = vi.hoisted(() => ({ populated: false }));
@@ -54,6 +56,15 @@ vi.mock("@tanstack/react-query", () => ({
         {
           items: boardData.populated
             ? [
+                {
+                  id: "later-repair-order",
+                  current_status_id: "quality",
+                  ro_number: "1043",
+                  vehicle_year: 2024,
+                  vehicle_make: "Honda",
+                  vehicle_model: "Civic",
+                  eta_due_at: "2020-01-02T00:00:00Z",
+                },
                 {
                   id: "repair-order",
                   current_status_id: "quality",
@@ -68,7 +79,7 @@ vi.mock("@tanstack/react-query", () => ({
                 },
               ]
             : [],
-          total: boardData.populated ? 1 : 0,
+          total: boardData.populated ? 2 : 0,
         },
       ],
     },
@@ -119,6 +130,7 @@ it("keeps empty stages compact and lets users select every stage on phone and de
     const main = container.querySelector("main")!;
     const board = within(main);
     const stage = board.getByLabelText("Stage");
+    const pickupSort = board.getByRole("button", { name: "Pickup first" });
     const appointmentHeader = board.getByRole("heading", { name: "Appointment Booked" });
     expect(appointmentHeader.closest("section")?.querySelector("header")?.textContent).toContain(
       "+ Book",
@@ -128,16 +140,31 @@ it("keeps empty stages compact and lets users select every stage on phone and de
     const card = board.getByRole("heading", { name: "2023 Toyota Corolla" }).closest("article")!;
     expect(within(card).getByText("QA-1042")).toBeVisible();
     expect(within(card).getByText(/Pickup .* late/)).toBeVisible();
-    for (const width of [320, 390, 768, 1440]) {
+    expect(board.getByText("2 active")).toBeVisible();
+    expect(main.querySelector("article")).not.toBe(card);
+    fireEvent.click(pickupSort);
+    expect(pickupSort).toHaveAttribute("aria-pressed", "true");
+    expect(main.querySelector("article")).toBe(card);
+    for (const width of [320, 393, 768, 1440]) {
       await page.viewport(width, 900);
       expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth + 1);
-      expect(
-        board.getByRole("heading", { name: "2023 Toyota Corolla" }).getBoundingClientRect().top,
-      ).toBeLessThan(650);
+      const visibleCard = board
+        .getByRole("heading", { name: "2023 Toyota Corolla" })
+        .closest("article")!;
+      const move = within(visibleCard).getByRole("button", { name: "Move RO 1042" });
+      const openQc = within(visibleCard).getByText("Open QC");
+      expect(getComputedStyle(visibleCard).paddingTop).toBe(width < 640 ? "12px" : "16px");
+      expect(getComputedStyle(visibleCard).boxShadow).toBe("none");
+      expect(move.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+      expect(openQc.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+      expect(move.getBoundingClientRect().top).toBe(openQc.getBoundingClientRect().top);
+      expect(visibleCard.getBoundingClientRect().top).toBeLessThan(650);
       expect(board.getByLabelText("Wait type")).toBeVisible();
       fireEvent.change(stage, { target: { value: "intake" } });
+      expect(board.getByText("0 matching")).toBeVisible();
       expect(board.getByText("No vehicles in this stage")).toBeVisible();
       fireEvent.change(stage, { target: { value: "quality" } });
+      expect(board.getByText("2 matching")).toBeVisible();
       expect(board.getByRole("heading", { name: "2023 Toyota Corolla" })).toBeVisible();
       fireEvent.change(stage, { target: { value: "" } });
     }

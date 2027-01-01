@@ -34,6 +34,7 @@ import {
   BOARD_PAGE_SIZE,
   statusesQuery,
   type BoardOrder,
+  type Status,
 } from "@/lib/shop-data";
 
 export const Route = createFileRoute("/_authenticated/board")({
@@ -46,6 +47,18 @@ export const Route = createFileRoute("/_authenticated/board")({
 });
 
 const WAITS = ["all", "waiting", "dropoff", "shuttle", "loaner", "tow"] as const;
+const WAIT_OPTIONS: Record<(typeof WAITS)[number], string> = {
+  all: "All types",
+  waiting: "Waiting",
+  dropoff: "Drop-off",
+  shuttle: "Shuttle",
+  loaner: "Loaner",
+  tow: "Tow-in",
+};
+
+function isAppointmentStage(stage: Status) {
+  return stage.status_code === "APPT" || stage.step_order === 1;
+}
 
 function BoardSkeleton() {
   return (
@@ -234,7 +247,20 @@ function Board() {
   }
 
   const selected = statuses.find((s) => s.id === stage);
-  const totalMatching = (ordersResult.data?.pages[0]?.total ?? 0) + filteredAppointments.length;
+  const isFiltered = !!(selected || search || wait !== "all");
+  const includesAppointments = !selected || isAppointmentStage(selected);
+  const appointmentCount = includesAppointments ? filteredAppointments.length : 0;
+  const orderCount = selected
+    ? (byStatus.get(selected.id)?.length ?? 0)
+    : (ordersResult.data?.pages[0]?.total ?? 0);
+  const count = orderCount + appointmentCount;
+  const countLabel = isFiltered ? "matching" : "active";
+  const partialCount =
+    hasNextPage || ordersResult.isError || (includesAppointments && appointmentsUnknown);
+  const countText =
+    !selected && hasNextPage
+      ? `${orders.length + appointmentCount} of ${count} ${countLabel} loaded`
+      : `${count} ${countLabel}${partialCount ? " loaded" : ""}`;
 
   const toggleSwimlane = (statusId: string) => {
     setCollapsedSwimlanes((prev) => ({
@@ -254,22 +280,19 @@ function Board() {
                 <h1 className="text-3xl font-extrabold tracking-tight text-foreground">
                   Service station
                 </h1>
-                <span className="inline-flex items-center rounded-full bg-primary px-2 py-0.5 font-mono text-xs font-semibold text-primary-foreground">
-                  {appointmentsUnknown ? "Appointments unavailable" : totalMatching + " active"}
-                </span>
+                {!loadingBoard && (
+                  <span className="text-xs tabular-nums text-muted-foreground">{countText}</span>
+                )}
               </header>
-              <p className="hidden text-xs text-muted-foreground sm:block">
-                {orders.length} vehicles loaded
-              </p>
             </div>
 
             <nav aria-label="Workshop actions" className="hidden items-center gap-2 sm:flex">
               {canSchedule && (
                 <Link
                   to="/schedule"
-                  className="hidden sm:inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border/60 bg-card/60 px-3 text-xs font-semibold text-foreground hover:bg-card hover:text-primary transition-all active:scale-95"
+                  className="hidden sm:inline-flex min-h-11 items-center gap-2 rounded-lg border border-border/60 bg-card/60 px-3 text-xs font-semibold text-foreground hover:bg-card hover:text-primary transition-colors"
                 >
-                  <Calendar className="h-4 w-4 text-primary" />
+                  <Calendar className="h-4 w-4 text-muted-foreground" />
                   Schedule
                 </Link>
               )}
@@ -308,29 +331,33 @@ function Board() {
               <select
                 value={wait}
                 onChange={(e) => setWait(e.target.value as typeof wait)}
-                className="h-12 w-full min-w-0 rounded-md border border-input bg-card px-2 text-sm capitalize text-foreground"
+                className="h-12 w-full min-w-0 rounded-md border border-input bg-card px-2 text-sm text-foreground"
               >
                 {WAITS.map((w) => (
                   <option key={w} value={w}>
-                    {w === "all" ? "All wait types" : w === "dropoff" ? "Drop-off" : w}
+                    {WAIT_OPTIONS[w]}
                   </option>
                 ))}
               </select>
             </label>
             <Button
-              variant={dueFirst ? "default" : "outline"}
-              size="icon"
-              className="size-12"
+              type="button"
+              variant="outline"
+              className="px-2 text-xs shadow-none aria-pressed:border-foreground aria-pressed:bg-accent sm:px-3 sm:text-sm"
               onClick={() => setDueFirst(!dueFirst)}
-              aria-label="Earliest promised time first in each status"
+              aria-describedby="board-pickup-sort"
               aria-pressed={dueFirst}
             >
-              <ArrowDownWideNarrow />
+              <ArrowDownWideNarrow className="hidden sm:block" aria-hidden />
+              Pickup first
             </Button>
+            <span id="board-pickup-sort" className="sr-only">
+              Sort loaded repair orders within each stage by earliest promised pickup time
+            </span>
           </div>
-          {dueFirst && (
-            <p role="status" className="text-sm font-semibold text-primary">
-              Earliest promise first in each group of loaded orders
+          {dueFirst && hasNextPage && (
+            <p role="status" className="text-xs text-muted-foreground">
+              Pickup sorting applies to loaded orders
             </p>
           )}
         </div>
@@ -407,7 +434,7 @@ function Board() {
               <p>No stages available. Ask a manager to check the pipeline in Settings.</p>
             )}
             {(selected ? [selected] : statuses).map((s) => {
-              const isApptColumn = s.status_code === "APPT" || s.step_order === 1;
+              const isApptColumn = isAppointmentStage(s);
               const list = byStatus.get(s.id) ?? [];
               const apptList = isApptColumn ? filteredAppointments : [];
               const columnTotal = list.length + apptList.length;
@@ -568,7 +595,7 @@ function CheckInButton({ onStart }: { onStart: () => void }) {
     <Button
       type="button"
       onClick={onStart}
-      className="min-h-11 gap-1.5 rounded-lg px-3 text-xs font-semibold shadow-glow-primary"
+      className="min-h-11 gap-2 rounded-lg px-3 text-xs font-semibold shadow-none!"
     >
       <Plus size={16} aria-hidden />
       Check in
