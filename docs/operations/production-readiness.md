@@ -42,6 +42,8 @@ The local migration URL still fails step 2. Hosted SQL-editor inspection, offlin
 
 ## 2. Separate staging and production
 
+The owner confirms no staging environment exists yet. Staging acceptance tests and restore drills remain unavailable until a separate project and host are created.
+
 1. Create a distinct Supabase project and hosting environment for staging; never point staging at production data.
 2. Bind separate environment variables/secrets to each deployment: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`. Keep the service-role key server-only. Add a separate migration URI only to the protected migration job.
 3. Use synthetic customer, vehicle, repair-order, and staff data in staging. Outbound customer communication is staff-reviewed WhatsApp Web; there is no API sender or inbound webhook to configure.
@@ -63,7 +65,7 @@ The local migration URL still fails step 2. Hosted SQL-editor inspection, offlin
 
 ## 5. Privacy, terms, retention, and deletion
 
-These require product-owner decisions and legal review; do not publish invented legal promises. Before implementation, decide:
+The owner says legal/privacy, billing, and reporting decisions are not in scope yet. These items remain open; do not publish invented legal promises. Before implementation, decide:
 
 - Applicable countries/states, legal entity, contact address, and who is controller/processor.
 - Retention periods and deletion rules for customer/vehicle records, repair orders, photos, signatures, consent records, audit events, IP addresses, and user-agent strings.
@@ -84,4 +86,4 @@ Run against staging only, with two synthetic shops and separate users. Keep prod
 - Confirm staff messages open WhatsApp Web and that application history records link openings without claiming send, delivery, or read receipts.
 - Save sanitized evidence (test IDs/results, not tokens or personal data) and rerun after migrations or auth/RLS changes.
 
-No hosted acceptance test has been performed from this local workspace; it needs the staging URL and synthetic test accounts.
+No hosted acceptance test has been performed from this local workspace. The owner confirms no staging project exists yet; these tests need a separate staging URL and synthetic test accounts.
