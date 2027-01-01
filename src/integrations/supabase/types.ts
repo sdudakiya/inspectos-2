@@ -1239,13 +1239,6 @@ export type Database = {
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "repair_orders_shop_customer_fkey";
-            columns: ["customer_id", "shop_id"];
-            isOneToOne: false;
-            referencedRelation: "customers";
-            referencedColumns: ["id", "shop_id"];
-          },
-          {
             foreignKeyName: "repair_orders_parts_vendor_id_fkey";
             columns: ["parts_vendor_id"];
             isOneToOne: false;
@@ -1258,6 +1251,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "profiles";
             referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "repair_orders_shop_customer_fkey";
+            columns: ["customer_id", "shop_id"];
+            isOneToOne: false;
+            referencedRelation: "customers";
+            referencedColumns: ["id", "shop_id"];
           },
           {
             foreignKeyName: "repair_orders_shop_id_fkey";
