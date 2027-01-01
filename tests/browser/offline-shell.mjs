@@ -34,8 +34,36 @@ try {
   });
   const context = await browser.newContext();
   const page = await context.newPage();
+  const userId = "22222222-2222-4222-8222-222222222222";
+  const shopId = "11111111-1111-4111-8111-111111111111";
   const pageErrors = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
+  await page.addInitScript((offlineUserId) => {
+    const encode = (value) =>
+      btoa(JSON.stringify(value)).replaceAll("=", "").replaceAll("+", "-").replaceAll("/", "_");
+    const token = `${encode({ alg: "HS256", typ: "JWT" })}.${encode({ sub: offlineUserId, exp: Math.floor(Date.now() / 1000) + 31_536_000 })}.offline-test`;
+    const session = {
+      access_token: token,
+      token_type: "bearer",
+      expires_in: 31_536_000,
+      expires_at: Math.floor(Date.now() / 1000) + 31_536_000,
+      refresh_token: "offline-browser-test",
+      user: {
+        id: offlineUserId,
+        aud: "authenticated",
+        role: "authenticated",
+        email: "offline-test@example.invalid",
+        app_metadata: { provider: "email", providers: ["email"] },
+        user_metadata: {},
+        created_at: new Date().toISOString(),
+      },
+    };
+    const originalGetItem = Storage.prototype.getItem;
+    Storage.prototype.getItem = function (key) {
+      if (/^sb-.+-auth-token$/.test(key)) return JSON.stringify(session);
+      return originalGetItem.call(this, key);
+    };
+  }, userId);
 
   const shellResponse = await fetch(`${origin}/offline-recovery`);
   const shellHtml = await shellResponse.text();
@@ -81,15 +109,56 @@ try {
   assert(precache.hasShell, "service worker must precache the recovery document");
   assert(precache.assetCount >= 10, "service worker must precache the shell's app assets");
 
+  await page.evaluate(
+    async ({ offlineUserId, offlineShopId }) => {
+      const db = await new Promise((resolve, reject) => {
+        const request = indexedDB.open("claritauto-offline-board", 1);
+        request.onupgradeneeded = () =>
+          request.result.createObjectStore("snapshots", { keyPath: "key" });
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction("snapshots", "readwrite");
+        tx.objectStore("snapshots").put({
+          key: JSON.stringify([offlineUserId, offlineShopId]),
+          userId: offlineUserId,
+          shopId: offlineShopId,
+          shopName: "Offline Test Workshop",
+          fetchedAt: Date.now(),
+          orders: [
+            {
+              id: "33333333-3333-4333-8333-333333333333",
+              roNumber: "RO-TEST-1",
+              customerName: "Offline Test Customer",
+              vehicle: "2024 Test Vehicle",
+              status: "Inspection",
+              updatedAt: null,
+            },
+          ],
+        });
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error);
+      });
+      db.close();
+    },
+    { offlineUserId: userId, offlineShopId: shopId },
+  );
+
   await context.setOffline(true);
-  const workshopPath = "/app/11111111-1111-4111-8111-111111111111/board";
+  const workshopPath = `/app/${shopId}/board`;
   await page.goto(`${origin}${workshopPath}`, { waitUntil: "domcontentloaded" });
   await page.getByRole("heading", { name: "Your app is available offline" }).waitFor();
+  await page
+    .getByRole("heading", { name: "Recent repair orders from Offline Test Workshop" })
+    .waitFor();
+  await page.getByText("RO-TEST-1").waitFor();
   assert.equal(new URL(page.url()).pathname, "/offline-recovery");
   assert.equal(new URL(page.url()).searchParams.get("returnTo"), workshopPath);
   assert.deepEqual(pageErrors, []);
   process.stdout.write(
-    "PASS: installed app opens cached offline recovery and preserves the retry path\n",
+    "PASS: installed app restores a user/shop-scoped offline board snapshot and preserves the retry path\n",
   );
 } finally {
   await browser?.close();

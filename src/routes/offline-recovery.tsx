@@ -3,6 +3,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Brand } from "@/components/Brand";
 import { useAuth } from "@/lib/auth-context";
 import { pendingForUser, type OfflineJob } from "@/lib/offline-inspections";
+import { readOfflineBoardSnapshot, type OfflineBoardSnapshot } from "@/lib/offline-board";
+import { scopeOf } from "@/lib/workspace";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/offline-recovery")({
@@ -34,6 +36,7 @@ function OfflineRecovery() {
   const [online, setOnline] = useState(false);
   const [jobs, setJobs] = useState<OfflineJob[]>([]);
   const [readError, setReadError] = useState(false);
+  const [board, setBoard] = useState<OfflineBoardSnapshot | null>(null);
 
   useEffect(() => {
     const update = () => setOnline(navigator.onLine);
@@ -61,6 +64,33 @@ function OfflineRecovery() {
       active = false;
     };
   }, [session?.user.id]);
+
+  useEffect(() => {
+    let active = true;
+    const userId = session?.user.id;
+    let target: URL | null = null;
+    try {
+      target = new URL(returnTo, window.location.origin);
+    } catch {
+      target = null;
+    }
+    const shopId =
+      target?.origin === window.location.origin ? scopeOf(target.pathname)?.shop : undefined;
+    const supportVisit =
+      target?.origin === window.location.origin ? scopeOf(target.pathname)?.visit : undefined;
+    if (userId && shopId && !supportVisit) {
+      void readOfflineBoardSnapshot(userId, shopId)
+        .then((snapshot) => {
+          if (active) setBoard(snapshot);
+        })
+        .catch(() => {
+          if (active) setBoard(null);
+        });
+    }
+    return () => {
+      active = false;
+    };
+  }, [session?.user.id, returnTo]);
 
   return (
     <main className="mx-auto min-h-stable-screen max-w-xl space-y-6 px-5 pt-[calc(28px+env(safe-area-inset-top))] pb-10">
@@ -107,6 +137,37 @@ function OfflineRecovery() {
           <p className="text-sm text-muted-foreground">
             Reconnect and sign in to review work saved by your account.
           </p>
+        )}
+        {board && (
+          <section aria-labelledby="offline-board-title" className="space-y-3 border-t pt-4">
+            <div>
+              <h2 id="offline-board-title" className="font-semibold">
+                Recent repair orders from {board.shopName}
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                Read-only snapshot saved {new Date(board.fetchedAt).toLocaleString()}. It may be up
+                to 24 hours old.
+              </p>
+            </div>
+            {board.orders.length ? (
+              <ul className="space-y-2">
+                {board.orders.map((order) => (
+                  <li key={order.id} className="rounded-lg border p-3 text-sm">
+                    <div className="flex flex-wrap justify-between gap-2">
+                      <strong>{order.roNumber}</strong>
+                      <span className="text-muted-foreground">{order.status}</span>
+                    </div>
+                    <p>{order.customerName}</p>
+                    <p className="text-muted-foreground">{order.vehicle}</p>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                No repair orders were in this snapshot.
+              </p>
+            )}
+          </section>
         )}
         <Button
           disabled={!online}

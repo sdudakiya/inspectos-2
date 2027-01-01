@@ -2,7 +2,7 @@ import { privatePageHead } from "@/lib/page-head";
 import { ArrowDownWideNarrow } from "lucide-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useDebounced } from "@/hooks/use-debounced";
 import {
   Calendar,
@@ -24,7 +24,9 @@ import { QuickAddDialog } from "@/components/board/QuickAddDialog";
 import { appointmentCheckIn, type QuickAddInitialData } from "@/lib/checkin-validation";
 import { useAuth } from "@/lib/auth-context";
 import { operationsQuery, type Row } from "@/lib/operations";
+import { saveOfflineBoardSnapshot } from "@/lib/offline-board";
 import { cn } from "@/lib/utils";
+import { scope } from "@/lib/workspace";
 import {
   baysQuery,
   approvalInboxQuery,
@@ -89,6 +91,61 @@ function Board() {
     () => ordersResult.data?.pages.flatMap((page) => page.items) ?? [],
     [ordersResult.data],
   );
+  useEffect(() => {
+    const userId = me?.userId;
+    const shop = me?.shop;
+    const fetchedAt = ordersResult.dataUpdatedAt;
+    if (
+      !userId ||
+      !shop ||
+      (scope?.shop && scope.shop !== shop.id) ||
+      scope?.visit ||
+      search ||
+      wait !== "all" ||
+      !ordersResult.data ||
+      !fetchedAt
+    )
+      return;
+
+    const labels = new Map(statuses.map((status) => [status.id, status.label]));
+    const snapshot = {
+      userId,
+      shopId: shop.id,
+      shopName: shop.name,
+      fetchedAt,
+      orders: orders.slice(0, 100).flatMap((order) =>
+        order.id
+          ? [
+              {
+                id: order.id,
+                roNumber: order.ro_number ?? "Repair order",
+                customerName:
+                  [order.customer_first_name, order.customer_last_name].filter(Boolean).join(" ") ||
+                  "Customer",
+                vehicle:
+                  [order.vehicle_year, order.vehicle_make, order.vehicle_model]
+                    .filter(Boolean)
+                    .join(" ") || "Vehicle",
+                status: labels.get(order.current_status_id ?? "") ?? "Status unavailable",
+                updatedAt: order.status_updated_at ?? order.created_at,
+              },
+            ]
+          : [],
+      ),
+    };
+    void saveOfflineBoardSnapshot(snapshot).catch(() => {
+      console.warn("Offline board snapshot could not be saved.");
+    });
+  }, [
+    me?.userId,
+    me?.shop,
+    ordersResult.data,
+    ordersResult.dataUpdatedAt,
+    orders,
+    search,
+    wait,
+    statuses,
+  ]);
   const loadingBoard = statusesResult.isLoading || ordersResult.isLoading;
   const { data: bays = [] } = baysResult;
   const appointmentsUnknown = appointmentsResult.isPending || appointmentsResult.isError;
