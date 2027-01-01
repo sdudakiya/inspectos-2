@@ -2,8 +2,15 @@ import { Link } from "@tanstack/react-router";
 import { ArrowRight, ChevronRight, Clock3, MessageCircle, Warehouse } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { etaState, formatDuration, useNow } from "@/lib/time";
-import { customerLabel, vehicleLabel, type Bay, type BoardOrder } from "@/lib/shop-data";
+import { StageStrip } from "@/components/board/StageStrip";
+import { etaState, formatDuration, formatPickupTime, useNow } from "@/lib/time";
+import {
+  customerLabel,
+  vehicleLabel,
+  type Bay,
+  type BoardOrder,
+  type Status,
+} from "@/lib/shop-data";
 
 const WAIT_LABEL: Record<string, string> = {
   waiting: "Waiting",
@@ -25,12 +32,16 @@ export function OrderCard({
   onMove,
   canMove,
   nextAction,
+  stages,
+  transitions,
 }: {
   order: BoardOrder;
   bay?: Bay | undefined;
   onMove: (o: BoardOrder) => void;
   canMove: boolean;
   nextAction?: { label: string; tab: "inspection" | "parts" | "work" };
+  stages: Status[];
+  transitions?: { from: string; to: string }[];
 }) {
   const now = useNow();
   const inStatus = order.status_updated_at
@@ -43,7 +54,7 @@ export function OrderCard({
   const destination = { to: "/ro/$orderId", params: { orderId: order.id } } as const;
   const summary = {
     className:
-      "block min-w-0 flex-1 space-y-1 rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:space-y-2",
+      "board-dispatch-vehicle block min-w-0 space-y-1 rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring",
     children: (
       <>
         <div className="flex items-center justify-between gap-2">
@@ -77,21 +88,6 @@ export function OrderCard({
             />
           )}
         </div>
-        {eta && (
-          <p
-            className={cn(
-              "board-pickup flex min-h-9 items-center gap-2 bg-muted px-2 py-1 text-sm font-medium tabular-nums",
-              eta.tone === "late"
-                ? "bg-destructive/8 text-destructive"
-                : eta.tone === "soon"
-                  ? "bg-warning/8 text-warning"
-                  : "text-foreground",
-            )}
-          >
-            <Clock3 size={16} className="shrink-0" strokeWidth={1.5} aria-hidden />
-            <span>Pickup {eta.label}</span>
-          </p>
-        )}
         {order.concern && (
           <p className="line-clamp-2 text-sm text-muted-foreground">{order.concern}</p>
         )}
@@ -112,14 +108,50 @@ export function OrderCard({
   };
 
   return (
-    <article className="board-order-card flex min-w-0 flex-col gap-2 border border-border bg-card p-3 sm:p-4">
-      <Link {...destination} {...summary} />
+    <article className="board-order-card min-w-0 border border-border bg-card p-3 sm:p-4">
+      <div className="board-dispatch-row grid min-w-0 items-start gap-x-3 gap-y-2">
+        <Link {...destination} {...summary} />
+        <div className="board-dispatch-pickup min-w-0">
+          {eta && order.eta_due_at && (
+            <div
+              className={cn(
+                "board-pickup flex items-center gap-1 bg-muted px-2 py-1 text-xs font-medium tabular-nums",
+                eta.tone === "late"
+                  ? "bg-destructive/8 text-destructive"
+                  : eta.tone === "soon"
+                    ? "bg-warning/8 text-warning"
+                    : "text-foreground",
+              )}
+            >
+              <Clock3
+                size={14}
+                className="hidden shrink-0 sm:block"
+                strokeWidth={1.5}
+                aria-hidden
+              />
+              <div>
+                <time dateTime={order.eta_due_at} className="block font-semibold">
+                  {formatPickupTime(order.eta_due_at, now)}
+                </time>
+                <p>Pickup {eta.label}</p>
+              </div>
+            </div>
+          )}
+        </div>
+        <div className="board-dispatch-progress min-w-0">
+          <StageStrip
+            stages={stages}
+            activeId={order.current_status_id}
+            transitions={transitions}
+          />
+        </div>
+      </div>
 
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t pt-2 text-xs font-medium">
+      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 border-t pt-1 text-xs font-medium">
         <span
           className={cn(
             "min-w-0",
-            nextAction ? "basis-full" : "flex-1",
+            nextAction ? "basis-full sm:basis-auto sm:flex-1" : "flex-1",
             dviStatus === "approved" ? "text-success" : "text-foreground",
           )}
         >
@@ -129,7 +161,7 @@ export function OrderCard({
           <Link
             {...destination}
             search={{ tab: nextAction.tab }}
-            className="inline-flex min-h-11 min-w-0 flex-1 items-center rounded-md py-1 text-sm font-medium text-primary underline-offset-4 hover:underline"
+            className="inline-flex min-h-11 min-w-0 flex-1 items-center rounded-md py-1 text-sm font-medium text-primary underline-offset-4 hover:underline sm:flex-none"
           >
             {nextAction.label}
           </Link>
@@ -138,7 +170,7 @@ export function OrderCard({
           <Button
             size="sm"
             variant="outline"
-            className="ml-auto shrink-0 rounded-lg shadow-none"
+            className="ml-auto min-h-11 shrink-0 rounded-lg shadow-none"
             onClick={() => onMove(order)}
             aria-label={`Move RO ${order.ro_number}`}
           >

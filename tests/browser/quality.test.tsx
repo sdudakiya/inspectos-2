@@ -151,6 +151,13 @@ vi.mock("@tanstack/react-query", () => ({
               label: "Checked In / Intake",
             },
             {
+              id: "inspection",
+              status_code: "DVI_INSPECTION",
+              step_order: 3,
+              label: "Digital Inspection (DVI)",
+              color_hex: "#0891b2",
+            },
+            {
               id: "quality",
               status_code: "QUALITY_CONTROL",
               step_order: 6,
@@ -165,19 +172,40 @@ vi.mock("@tanstack/react-query", () => ({
               color_hex: "#00694e",
             },
           ]
-        : name === "customer-auto-match"
-          ? null
-          : kind === "queue"
-            ? { items: [], counts: {} }
-            : kind === "stock"
-              ? { items: [], total: 0 }
-              : [],
+        : name === "board" && kind === "stage-history"
+          ? { "repair-order": [{ from: "intake", to: "quality" }] }
+          : name === "board" && kind === "pickup-exceptions" && boardData.populated
+            ? [
+                {
+                  id: "repair-order",
+                  ro_number: "1042",
+                  vehicle_year: 2023,
+                  vehicle_make: "Toyota",
+                  vehicle_model: "Corolla",
+                  eta_due_at: new Date(boardData.now - 24 * 60_000).toISOString(),
+                },
+                {
+                  id: "not-on-loaded-page",
+                  ro_number: "1078",
+                  vehicle_year: 2025,
+                  vehicle_make: "Subaru",
+                  vehicle_model: "Forester",
+                  eta_due_at: new Date(boardData.now + 10 * 60_000).toISOString(),
+                },
+              ]
+            : name === "customer-auto-match"
+              ? null
+              : kind === "queue"
+                ? { items: [], counts: {} }
+                : kind === "stock"
+                  ? { items: [], total: 0 }
+                  : [],
   }),
   useMutation: vi.fn(),
 }));
 
 afterEach(cleanup);
-it("keeps empty stages compact and lets users select every stage on phone and desktop", async () => {
+it("shows pickup exceptions and per-order stage progress on phone and desktop", async () => {
   boardData.populated = true;
   try {
     const Shell = Workshop.options.component as ComponentType;
@@ -192,12 +220,24 @@ it("keeps empty stages compact and lets users select every stage on phone and de
     expect(appointmentHeader.closest("section")?.querySelector("header")?.textContent).toContain(
       "+ Book",
     );
-    expect(main.querySelector("#lane-appointments")).toBeNull();
-    expect(main.querySelector("#lane-intake")).toBeNull();
     const card = board.getByRole("heading", { name: "2023 Toyota Corolla" }).closest("article")!;
+    const exceptions = board.getByRole("region", { name: "Pickup exceptions" });
+    expect(within(exceptions).getByText("2 to review")).toBeVisible();
+    expect(within(exceptions).getByRole("link", { name: /Forester.*1078/ })).toBeVisible();
     expect(within(card).getByText("QA-1042")).toBeVisible();
     expect(within(card).getByText(/Pickup .* late/)).toBeVisible();
+    const progress = within(card).getByRole("list", { name: "Stage progress" });
+    expect(
+      within(progress).getByText("Checked In / Intake, Previously reached"),
+    ).toBeInTheDocument();
+    expect(within(progress).getByText("Digital Inspection (DVI), Skipped")).toBeInTheDocument();
+    expect(within(progress).getByText("Vehicle Ready, Inactive")).toBeInTheDocument();
+    expect(progress.querySelector("[aria-current=step]")).toHaveTextContent("Current stage");
+    expect(progress.querySelectorAll(".board-stage-arrow")).toHaveLength(4);
     expect(board.getByText("3 active")).toBeVisible();
+    expect(pickupSort).toHaveAttribute("aria-pressed", "true");
+    expect(main.querySelector("article")).toBe(card);
+    fireEvent.click(pickupSort);
     expect(main.querySelector("article")).not.toBe(card);
     fireEvent.click(pickupSort);
     expect(pickupSort).toHaveAttribute("aria-pressed", "true");
@@ -205,6 +245,7 @@ it("keeps empty stages compact and lets users select every stage on phone and de
     for (const width of [320, 393, 768, 1440]) {
       await page.viewport(width, 900);
       expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth + 1);
+      expect(progress.scrollWidth).toBeLessThanOrEqual(progress.clientWidth + 1);
       expect(checkIn).toBeVisible();
       expect(checkIn.offsetHeight).toBeGreaterThanOrEqual(44);
       const visibleCard = board
@@ -221,7 +262,7 @@ it("keeps empty stages compact and lets users select every stage on phone and de
       expect(board.getByLabelText("Wait type")).toBeVisible();
       fireEvent.change(stage, { target: { value: "intake" } });
       expect(board.getByText("0 matching")).toBeVisible();
-      expect(board.getByText("No vehicles in this stage")).toBeVisible();
+      expect(board.getByText("No repair orders in this stage")).toBeVisible();
       fireEvent.change(stage, { target: { value: "quality" } });
       expect(board.getByText("2 matching")).toBeVisible();
       expect(board.getByRole("heading", { name: "2023 Toyota Corolla" })).toBeVisible();
@@ -263,6 +304,7 @@ for (const [name, route] of Object.entries({
     }
   });
   it(name + " has no axe accessibility violations in any app theme", async () => {
+    boardData.populated = route === Board;
     const Screen = route.options.component as ComponentType;
     const { container } = render(
       <div className="workshop">
@@ -307,6 +349,7 @@ for (const [name, route] of Object.entries({
         ).toEqual([]);
       }
     } finally {
+      boardData.populated = false;
       root.classList.remove("axe-audit");
       motionOverride.remove();
       if (previousTheme) root.dataset.theme = previousTheme;

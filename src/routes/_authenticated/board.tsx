@@ -4,34 +4,27 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { useDebounced } from "@/hooks/use-debounced";
-import {
-  Calendar,
-  ChevronDown,
-  ClipboardCheck,
-  Filter,
-  Layers,
-  Plus,
-  RefreshCw,
-  Search,
-} from "lucide-react";
+import { Calendar, ClipboardCheck, Plus, RefreshCw, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { LoadingRows, Skeleton } from "@/components/ui/skeleton";
 import { OrderCard } from "@/components/board/OrderCard";
 import { AppointmentCard } from "@/components/board/AppointmentCard";
+import { PickupExceptions } from "@/components/board/PickupExceptions";
 import { TransitionDialog } from "@/components/board/TransitionDialog";
 import { QuickAddDialog } from "@/components/board/QuickAddDialog";
 import { appointmentCheckIn, type QuickAddInitialData } from "@/lib/checkin-validation";
 import { useAuth } from "@/lib/auth-context";
 import { operationsQuery, type Row } from "@/lib/operations";
 import { saveOfflineBoardSnapshot } from "@/lib/offline-board";
-import { cn } from "@/lib/utils";
 import { scope } from "@/lib/workspace";
 import {
   baysQuery,
   approvalInboxQuery,
+  boardStageHistoryQuery,
   fetchBoardPage,
   BOARD_PAGE_SIZE,
+  pickupExceptionsQuery,
   statusesQuery,
   type BoardOrder,
   type Status,
@@ -41,7 +34,7 @@ export const Route = createFileRoute("/_authenticated/board")({
   head: () =>
     privatePageHead(
       "Live board — ClaritAuto",
-      "Every repair order on the floor, by status, updating live.",
+      "Repair order progress and promised pickups, updating live.",
     ),
   component: Board,
 });
@@ -80,11 +73,10 @@ function BoardSkeleton() {
 function Board() {
   const { me, can } = useAuth();
   const [stage, setStage] = useState("");
-  const [dueFirst, setDueFirst] = useState(false);
+  const [dueFirst, setDueFirst] = useState(true);
   const [searchInput, setSearchInput] = useState("");
   const search = useDebounced(searchInput.trim());
   const [wait, setWait] = useState<(typeof WAITS)[number]>("all");
-  const [collapsedSwimlanes, setCollapsedSwimlanes] = useState<Record<string, boolean>>({});
   const inbox = useQuery({ ...approvalInboxQuery, enabled: can("dvi.send") });
   const statusesResult = useQuery(statusesQuery);
   const ordersResult = useInfiniteQuery({
@@ -104,6 +96,13 @@ function Board() {
     () => ordersResult.data?.pages.flatMap((page) => page.items) ?? [],
     [ordersResult.data],
   );
+  const shopId = scope?.shop ?? me?.shop?.id;
+  const orderIds = useMemo(
+    () => orders.flatMap((order) => (order.id ? [order.id] : [])).sort(),
+    [orders],
+  );
+  const history = useQuery(boardStageHistoryQuery(shopId, orderIds));
+  const pickups = useQuery(pickupExceptionsQuery(shopId));
   useEffect(() => {
     const userId = me?.userId;
     const shop = me?.shop;
@@ -171,7 +170,7 @@ function Board() {
   const [adding, setAdding] = useState(false);
   const [quickAddInitial, setQuickAddInitial] = useState<QuickAddInitialData | null>(null);
 
-  // Active appointments for the "Appointment Booked" column:
+  // Active appointments for the "Appointment Booked" section:
   // Keep eligible arrivals on the board until an order is linked.
   const appointments = useMemo(() => {
     const list = appointmentsResult.data ?? [];
@@ -204,22 +203,18 @@ function Board() {
     setAdding(true);
   };
 
-  const byStatus = useMemo(() => {
-    const m = new Map<string, BoardOrder[]>();
-    for (const o of orders) {
-      if (o.current_status_id) {
-        m.set(o.current_status_id, [...(m.get(o.current_status_id) ?? []), o]);
-      }
-    }
+  const statusById = useMemo(() => new Map(statuses.map((s) => [s.id, s])), [statuses]);
+  const selected = statusById.get(stage);
+  const visibleOrders = useMemo(() => {
+    const matching = orders.filter((order) => !selected || order.current_status_id === selected.id);
     if (dueFirst)
-      for (const list of m.values())
-        list.sort(
-          (a, b) =>
-            (a.eta_due_at ? Date.parse(a.eta_due_at) : Infinity) -
-            (b.eta_due_at ? Date.parse(b.eta_due_at) : Infinity),
-        );
-    return m;
-  }, [orders, dueFirst]);
+      matching.sort((a, b) => {
+        const aDue = !a.is_collected && a.eta_due_at ? Date.parse(a.eta_due_at) : Infinity;
+        const bDue = !b.is_collected && b.eta_due_at ? Date.parse(b.eta_due_at) : Infinity;
+        return aDue - bDue;
+      });
+    return matching;
+  }, [orders, selected, dueFirst]);
   const bayById = useMemo(() => new Map(bays.map((b) => [b.id, b])), [bays]);
 
   function startCheckIn() {
@@ -230,29 +225,10 @@ function Board() {
   const canCheckIn = can("ro.create");
   const canSchedule = canCheckIn || can("ro.assign_bay");
   const { fetchNextPage, isFetchingNextPage, hasNextPage } = ordersResult;
-  function loadMore(compact: boolean) {
-    if (!hasNextPage) return null;
-    return (
-      <Button
-        type="button"
-        size={compact ? "sm" : "default"}
-        variant={compact ? "secondary" : "default"}
-        className={compact ? "rounded-xl border border-border/60 text-xs font-semibold" : undefined}
-        onClick={() => void fetchNextPage()}
-        disabled={isFetchingNextPage}
-      >
-        {isFetchingNextPage ? "Loading..." : "Load more orders"}
-      </Button>
-    );
-  }
-
-  const selected = statuses.find((s) => s.id === stage);
   const isFiltered = !!(selected || search || wait !== "all");
   const includesAppointments = !selected || isAppointmentStage(selected);
   const appointmentCount = includesAppointments ? filteredAppointments.length : 0;
-  const orderCount = selected
-    ? (byStatus.get(selected.id)?.length ?? 0)
-    : (ordersResult.data?.pages[0]?.total ?? 0);
+  const orderCount = selected ? visibleOrders.length : (ordersResult.data?.pages[0]?.total ?? 0);
   const count = orderCount + appointmentCount;
   const countLabel = isFiltered ? "matching" : "active";
   const partialCount =
@@ -261,13 +237,6 @@ function Board() {
     !selected && hasNextPage
       ? `${orders.length + appointmentCount} of ${count} ${countLabel} loaded`
       : `${count} ${countLabel}${partialCount ? " loaded" : ""}`;
-
-  const toggleSwimlane = (statusId: string) => {
-    setCollapsedSwimlanes((prev) => ({
-      ...prev,
-      [statusId]: !prev[statusId],
-    }));
-  };
 
   return (
     <div className="service-board flex min-h-full flex-col">
@@ -351,7 +320,7 @@ function Board() {
               Pickup first
             </Button>
             <span id="board-pickup-sort" className="sr-only">
-              Sort loaded repair orders within each stage by earliest promised pickup time
+              Sort loaded repair orders by earliest promised pickup time
             </span>
           </div>
           {dueFirst && hasNextPage && (
@@ -416,167 +385,163 @@ function Board() {
         </div>
       )}
 
-      {/* ── Kanban Columns / Responsive View ────────────── */}
-      <div className="board-lanes flex-1">
-        {loadingBoard && <BoardSkeleton />}
-        {!loadingBoard && loadError && statuses.length === 0 && (
-          <p
-            role="alert"
-            className="grid h-64 place-items-center text-center text-sm font-medium text-destructive"
-          >
-            Status columns could not be loaded.
-          </p>
-        )}
-        {!loadingBoard && (!loadError || statuses.length > 0) && (
-          <div key={stage} className="space-y-2 pb-8">
-            {!statuses.length && (
-              <p>No stages available. Ask a manager to check the pipeline in Settings.</p>
-            )}
-            {(selected ? [selected] : statuses).map((s) => {
-              const isApptColumn = isAppointmentStage(s);
-              const list = byStatus.get(s.id) ?? [];
-              const apptList = isApptColumn ? filteredAppointments : [];
-              const columnTotal = list.length + apptList.length;
-              const isEmpty =
-                columnTotal === 0 &&
-                !ordersResult.hasNextPage &&
-                !ordersResult.isError &&
-                !(isApptColumn && appointmentsUnknown);
-              const isCollapsed = !!collapsedSwimlanes[s.id];
-
-              return (
-                <section key={s.id} className="flex w-full flex-col">
-                  {/* Column Header */}
-                  <header
-                    className={cn(
-                      "flex min-h-11 items-center gap-2 border-b border-border px-2",
-                      !isEmpty && "rounded-lg bg-muted",
-                    )}
-                  >
-                    <span
-                      className="size-2 shrink-0 rounded-full"
-                      style={{ backgroundColor: s.color_hex || "var(--primary)" }}
-                    />
-                    <h2 className="min-w-0 flex-1 text-sm font-semibold text-foreground">
-                      {isEmpty ? (
-                        s.label
-                      ) : (
-                        <button
-                          type="button"
-                          className="flex min-h-11 w-full items-center justify-between gap-2 text-left"
-                          aria-expanded={!isCollapsed}
-                          aria-controls={"lane-" + s.id}
-                          onClick={() => toggleSwimlane(s.id)}
-                        >
-                          {s.label}
-                          <ChevronDown className="lane-arrow size-4 shrink-0" />
-                        </button>
-                      )}
-                    </h2>
-
-                    {isApptColumn && can("ro.create") && (
-                      <Link
-                        to="/schedule"
-                        onClick={(e) => e.stopPropagation()}
-                        className="inline-flex min-h-11 items-center rounded-lg px-2 text-xs font-medium text-foreground transition-colors hover:bg-muted"
-                      >
-                        + Book
-                      </Link>
-                    )}
-
-                    <span className="shrink-0 px-2 text-xs tabular-nums text-muted-foreground">
-                      {columnTotal}
-                      {ordersResult.hasNextPage || (isApptColumn && appointmentsUnknown)
-                        ? " loaded"
-                        : ""}
-                    </span>
-                  </header>
-
-                  {/* Orders and appointments in this stage */}
-                  {!isEmpty && (
-                    <div
-                      id={"lane-" + s.id}
-                      className={cn(
-                        "grid min-w-0 gap-3 py-3 sm:grid-cols-2 [&:has(>:only-child)]:grid-cols-1",
-                        isCollapsed && "hidden",
-                      )}
+      <div className="board-lanes flex-1 space-y-3">
+        {loadingBoard ? (
+          <BoardSkeleton />
+        ) : (
+          <>
+            <PickupExceptions
+              orders={pickups.data ?? []}
+              pending={pickups.isPending}
+              failed={pickups.isError}
+              retry={() => void pickups.refetch()}
+            />
+            <section aria-labelledby="dispatch-title" className="space-y-2">
+              <header className="flex flex-wrap items-center justify-between gap-2">
+                <h2 id="dispatch-title" className="text-sm font-semibold">
+                  Repair orders
+                </h2>
+                {visibleOrders.length > 0 && (
+                  <ul aria-label="Stage key" className="flex flex-wrap gap-1">
+                    <li
+                      className="board-stage-step rounded border px-1.5 py-0.5 text-xs"
+                      data-state="current"
                     >
-                      {/* Render active booked/arrived appointments in the appointment column */}
-                      {apptList.map((a) => (
-                        <AppointmentCard
-                          key={`appt-${a.id}`}
-                          appointment={a}
-                          bayName={a.bay_id ? bayById.get(a.bay_id)?.name : undefined}
-                          onCheckIn={handleCheckInAppointment}
-                          canCheckIn={can("ro.create")}
-                        />
-                      ))}
-
-                      {/* Render repair orders */}
-                      {list.map((o) => (
-                        <OrderCard
-                          key={o.id}
-                          order={o}
-                          bay={o.bay_id ? bayById.get(o.bay_id) : undefined}
-                          onMove={setMoving}
-                          canMove={can("ro.transition")}
-                          nextAction={
-                            me?.role === "quality_analyst"
-                              ? { label: "Open QC", tab: "work" }
-                              : me?.role === "parts_specialist"
-                                ? { label: "Open parts", tab: "parts" }
-                                : can("repair.perform") && !can("dvi.edit")
-                                  ? {
-                                      label:
-                                        o.qc_status === "failed"
-                                          ? "View rework"
-                                          : "Open repair work",
-                                      tab: "work",
-                                    }
-                                  : s.status_code === "QUALITY_CONTROL"
-                                    ? { label: "Open QC", tab: "work" }
-                                    : s.status_code === "WAITING_PARTS"
-                                      ? { label: "Open parts", tab: "parts" }
-                                      : o.dvi_status === "sent"
-                                        ? { label: "Awaiting customer approval", tab: "inspection" }
-                                        : s.status_code === "DVI_INSPECTION"
-                                          ? { label: "Open inspection", tab: "inspection" }
-                                          : undefined
-                          }
-                        />
-                      ))}
-
-                      {isApptColumn &&
-                        appointmentsUnknown &&
-                        (appointmentsResult.isError ? (
-                          <p role="status">Appointments unavailable. Retry above.</p>
-                        ) : (
-                          <LoadingRows
-                            label="Loading appointments"
-                            count={1}
-                            variant="appointment"
-                          />
-                        ))}
-                      {!columnTotal && loadMore(false)}
-                    </div>
+                      Current
+                    </li>
+                    <li
+                      className="board-stage-step rounded border px-1.5 py-0.5 text-xs"
+                      data-state="visited"
+                    >
+                      Reached
+                    </li>
+                    <li
+                      className="board-stage-step rounded border px-1.5 py-0.5 text-xs"
+                      data-state="skipped"
+                    >
+                      Skipped
+                    </li>
+                    <li
+                      className="board-stage-step rounded border px-1.5 py-0.5 text-xs"
+                      data-state="inactive"
+                    >
+                      Inactive
+                    </li>
+                  </ul>
+                )}
+              </header>
+              {history.isError && (
+                <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                  <p role="status">Stage history could not be refreshed.</p>
+                  <Button variant="outline" size="sm" onClick={() => void history.refetch()}>
+                    Retry history
+                  </Button>
+                </div>
+              )}
+              {!statuses.length && (
+                <p className="text-sm text-muted-foreground">
+                  {statusesResult.isError
+                    ? "Stages could not be loaded."
+                    : "No stages available. Ask a manager to check the pipeline in Settings."}
+                </p>
+              )}
+              {visibleOrders.map((o) => (
+                <OrderCard
+                  key={o.id}
+                  order={o}
+                  bay={o.bay_id ? bayById.get(o.bay_id) : undefined}
+                  onMove={setMoving}
+                  canMove={can("ro.transition")}
+                  stages={statuses}
+                  transitions={o.id ? history.data?.[o.id] : undefined}
+                  nextAction={
+                    me?.role === "quality_analyst"
+                      ? { label: "Open QC", tab: "work" }
+                      : me?.role === "parts_specialist"
+                        ? { label: "Open parts", tab: "parts" }
+                        : can("repair.perform") && !can("dvi.edit")
+                          ? {
+                              label: o.qc_status === "failed" ? "View rework" : "Open repair work",
+                              tab: "work",
+                            }
+                          : statusById.get(o.current_status_id ?? "")?.status_code ===
+                              "QUALITY_CONTROL"
+                            ? { label: "Open QC", tab: "work" }
+                            : statusById.get(o.current_status_id ?? "")?.status_code ===
+                                "WAITING_PARTS"
+                              ? { label: "Open parts", tab: "parts" }
+                              : o.dvi_status === "sent"
+                                ? { label: "Awaiting customer approval", tab: "inspection" }
+                                : statusById.get(o.current_status_id ?? "")?.status_code ===
+                                    "DVI_INSPECTION"
+                                  ? { label: "Open inspection", tab: "inspection" }
+                                  : undefined
+                  }
+                />
+              ))}
+              {!visibleOrders.length && !hasNextPage && !ordersResult.isError && (
+                <p className="rounded-lg border border-border bg-card p-3 text-sm text-muted-foreground">
+                  {search || wait !== "all"
+                    ? "No vehicles match these filters"
+                    : selected
+                      ? "No repair orders in this stage"
+                      : "No active repair orders"}
+                </p>
+              )}
+              {hasNextPage && (
+                <footer className="flex justify-center p-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    className="rounded-xl border border-border/60"
+                    onClick={() => void fetchNextPage()}
+                    disabled={isFetchingNextPage}
+                  >
+                    {isFetchingNextPage ? "Loading…" : "Load more orders"}
+                  </Button>
+                </footer>
+              )}
+            </section>
+            {includesAppointments && statuses.some(isAppointmentStage) && (
+              <section aria-labelledby="board-appointments" className="space-y-2">
+                <header className="flex items-center justify-between gap-2">
+                  <h2 id="board-appointments" className="text-sm font-semibold">
+                    {statuses.find(isAppointmentStage)?.label}
+                  </h2>
+                  {canCheckIn && (
+                    <Link
+                      to="/schedule"
+                      className="inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-medium text-primary hover:underline"
+                    >
+                      + Book
+                    </Link>
                   )}
-                  {isEmpty && selected && (
-                    <p className="px-1 py-3 text-sm text-muted-foreground">
-                      {search || wait !== "all"
-                        ? "No vehicles match these filters"
-                        : "No vehicles in this stage"}
-                    </p>
-                  )}
-                </section>
-              );
-            })}
-
-            {hasNextPage && (
-              <footer className="flex shrink-0 items-center justify-center p-4">
-                {loadMore(true)}
-              </footer>
+                </header>
+                {appointmentsUnknown ? (
+                  appointmentsResult.isError ? (
+                    <p role="status">Appointments unavailable. Retry above.</p>
+                  ) : (
+                    <LoadingRows label="Loading appointments" count={1} variant="appointment" />
+                  )
+                ) : (
+                  <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+                    {filteredAppointments.map((appointment) => (
+                      <AppointmentCard
+                        key={appointment.id}
+                        appointment={appointment}
+                        bayName={
+                          appointment.bay_id ? bayById.get(appointment.bay_id)?.name : undefined
+                        }
+                        onCheckIn={handleCheckInAppointment}
+                        canCheckIn={canCheckIn}
+                      />
+                    ))}
+                  </div>
+                )}
+              </section>
             )}
-          </div>
+          </>
         )}
       </div>
 

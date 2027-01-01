@@ -33,6 +33,17 @@ export function formatDuration(totalSeconds: number): string {
 
 export type EtaState = { label: string; tone: "ok" | "soon" | "late" } | null;
 
+export function formatPickupTime(eta: string, now: number) {
+  const date = new Date(eta);
+  const sameDay = date.toDateString() === new Date(now).toDateString();
+  return date.toLocaleString(undefined, {
+    month: sameDay ? undefined : "short",
+    day: sameDay ? undefined : "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
 /** ETA countdown; "soon" inside 15 minutes, "late" once past due. */
 export function etaState(etaIso: string | null, now: number): EtaState {
   if (!etaIso) return null;

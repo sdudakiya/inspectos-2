@@ -739,11 +739,12 @@ const Board = boardRoute.options.component as ComponentType;
 const Portal = portalRoute.options.component as ComponentType;
 function board(error = false, more = false) {
   const retry = vi.fn();
+  const fetchNextPage = vi.fn();
   const statuses = [{ id: "a", status_code: "APPT", step_order: 1, label: "Appointments" }];
   mock.infinite.mockReturnValue({
     data: { pages: [{ items: [], total: more ? 101 : 0 }] },
     hasNextPage: more,
-    fetchNextPage: vi.fn(),
+    fetchNextPage,
     refetch: vi.fn(),
   });
   mock.query.mockImplementation(({ queryKey: k }) =>
@@ -756,37 +757,30 @@ function board(error = false, more = false) {
           : empty,
   );
   render(<Board />);
-  return retry;
+  return { retry, fetchNextPage };
 }
-it("14 retries failed arrivals without claiming the lane is empty", async () => {
-  const retry = board(true);
+it("14 retries failed arrivals without claiming appointments are empty", async () => {
+  const { retry } = board(true);
   expect(screen.queryByText(/No vehicles/)).toBeNull();
   await click("Retry");
   expect(retry).toHaveBeenCalled();
 });
-it("15 marks partial lane counts", async () => {
+it("15 marks partial counts and the scope of pickup sorting", async () => {
   board(false, true);
-  await waitFor(() => expect(screen.getByText("0 loaded")).toBeVisible());
+  expect(screen.getByText("0 of 101 active loaded")).toBeVisible();
+  expect(screen.getByText("Pickup sorting applies to loaded orders")).toBeVisible();
   expect(screen.queryByText(/No vehicles/)).toBeNull();
 });
-it("16 provides a native keyboard toggle for lanes with more orders to load", async () => {
-  board(false, true);
-  const button = screen.getByRole("button", { name: "Appointments" });
+it("16 provides a native keyboard action when more repair orders can be loaded", async () => {
+  const { fetchNextPage } = board(false, true);
+  const button = screen.getByRole("button", { name: "Load more orders" });
   expect(button.tagName).toBe("BUTTON");
   const keyboard =
     import.meta.env.MODE === "browser" ? (await import("vitest/browser")).userEvent : null;
   button.focus();
   if (keyboard) await act(() => keyboard.keyboard("{Enter}"));
   else fireEvent.click(button);
-  expect(button).toHaveAttribute("aria-expanded", "false");
-  expect(document.getElementById(button.getAttribute("aria-controls")!)).toHaveClass("hidden");
-  if (keyboard) {
-    await act(() => keyboard.keyboard(" "));
-    expect(button).toHaveAttribute("aria-expanded", "true");
-    await waitFor(() =>
-      expect(document.getElementById(button.getAttribute("aria-controls")!)).toBeVisible(),
-    );
-  }
+  expect(fetchNextPage).toHaveBeenCalledOnce();
 });
 it("17 gives the native photo input a tab stop", () => {
   render(<InspectionItem {...props} />);

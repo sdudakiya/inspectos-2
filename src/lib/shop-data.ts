@@ -150,6 +150,76 @@ export function activeBayOrders(orders: BoardOrder[], statuses: Status[]) {
   return orders.filter((o) => !o.is_archived && !terminal.has(o.current_status_id!));
 }
 export const BOARD_PAGE_SIZE = 100;
+const BOARD_DETAIL_PAGE_SIZE = 500;
+
+export const boardStageHistoryQuery = (shopId: string | undefined, orderIds: string[]) =>
+  queryOptions({
+    queryKey: ["board", "stage-history", shopId, orderIds],
+    enabled: !!shopId && orderIds.length > 0,
+    queryFn: async () => {
+      const byOrder: Record<string, { from: string; to: string }[]> = {};
+      for (let start = 0; start < orderIds.length; start += BOARD_PAGE_SIZE) {
+        const ids = orderIds.slice(start, start + BOARD_PAGE_SIZE);
+        for (let offset = 0; ; offset += BOARD_DETAIL_PAGE_SIZE) {
+          const events = await must(
+            supabase
+              .from("audit_events")
+              .select("repair_order_id,payload")
+              .eq("shop_id", shopId!)
+              .eq("event_type", "STATUS_TRANSITION")
+              .in("repair_order_id", ids)
+              .order("created_at")
+              .order("id")
+              .range(offset, offset + BOARD_DETAIL_PAGE_SIZE - 1),
+          );
+          for (const { repair_order_id: orderId, payload } of events) {
+            if (!orderId || !payload || typeof payload !== "object" || Array.isArray(payload))
+              continue;
+            const { fromStatusId: from, toStatusId: to } = payload;
+            if (typeof from === "string" && typeof to === "string")
+              (byOrder[orderId] ??= []).push({ from, to });
+          }
+          if (events.length < BOARD_DETAIL_PAGE_SIZE) break;
+        }
+      }
+      return byOrder;
+    },
+  });
+
+const pickupOrderFields =
+  "id,ro_number,vehicle_year,vehicle_make,vehicle_model,eta_due_at" as const;
+export type BoardPickupOrder = Pick<
+  BoardOrder,
+  "id" | "ro_number" | "vehicle_year" | "vehicle_make" | "vehicle_model" | "eta_due_at"
+>;
+
+export const pickupExceptionsQuery = (shopId: string | undefined) =>
+  queryOptions({
+    queryKey: ["board", "pickup-exceptions", shopId],
+    enabled: !!shopId,
+    refetchInterval: 30_000,
+    queryFn: async () => {
+      const cutoff = new Date(Date.now() + 15 * 60_000).toISOString();
+      const orders: BoardPickupOrder[] = [];
+      for (let offset = 0; ; offset += BOARD_DETAIL_PAGE_SIZE) {
+        const page = await must(
+          supabase
+            .from("board_orders")
+            .select(pickupOrderFields)
+            .eq("shop_id", shopId!)
+            .eq("is_archived", false)
+            .eq("is_collected", false)
+            .lte("eta_due_at", cutoff)
+            .order("eta_due_at")
+            .order("id")
+            .range(offset, offset + BOARD_DETAIL_PAGE_SIZE - 1),
+        );
+        orders.push(...page);
+        if (page.length < BOARD_DETAIL_PAGE_SIZE) return orders;
+      }
+    },
+  });
+
 export type OrderSearch = {
   query?: string;
   scope?: "active" | "archived" | "all";

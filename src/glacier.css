@@ -189,6 +189,67 @@ html.dark .service-board {
 .service-board > [role="alert"] {
   padding-inline: var(--board-gutter);
 }
+.board-pickup-exceptions {
+  background: color-mix(in oklab, var(--destructive) 5%, var(--card));
+  border-color: color-mix(in oklab, var(--destructive) 25%, var(--border));
+  border-inline-start-color: var(--destructive);
+}
+.board-dispatch-row {
+  grid-template-columns: minmax(0, 1fr) minmax(0, min(34%, 8rem));
+  grid-template-areas: "vehicle pickup" "progress progress";
+}
+.board-dispatch-vehicle {
+  grid-area: vehicle;
+}
+.board-dispatch-progress {
+  grid-area: progress;
+}
+.board-dispatch-pickup {
+  grid-area: pickup;
+  justify-self: end;
+}
+@media (min-width: 64rem) {
+  .board-dispatch-row {
+    grid-template-columns: minmax(12rem, 1fr) minmax(0, 2fr) minmax(0, 8rem);
+    grid-template-areas: "vehicle progress pickup";
+  }
+}
+.board-stage-step {
+  background: var(--muted);
+  border-color: var(--border);
+  color: var(--muted-foreground);
+}
+.board-stage-step[data-state="visited"] {
+  background: color-mix(in oklab, var(--stage-color, var(--success)) 13%, var(--card));
+  border-color: color-mix(in oklab, var(--stage-color, var(--success)) 35%, var(--border));
+  color: var(--foreground);
+}
+.board-stage-step[data-state="current"] {
+  background: color-mix(in oklab, var(--stage-color, var(--primary)) 20%, var(--foreground));
+  border-color: var(--stage-color, var(--primary));
+  color: var(--background);
+}
+.board-stage-step[data-state="skipped"] {
+  background: color-mix(in oklab, var(--warning) 9%, var(--card));
+  border-color: var(--warning);
+  border-style: dashed;
+  color: var(--foreground);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .board-stage-arrow-current {
+    animation: board-stage-arrival 220ms ease-out;
+  }
+}
+@keyframes board-stage-arrival {
+  from {
+    opacity: 0.45;
+    transform: translateX(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
 .arrival {
   border-radius: 25px;
   position: relative;
