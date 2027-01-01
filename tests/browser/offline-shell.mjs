@@ -65,10 +65,7 @@ try {
         navigator.serviceWorker.addEventListener("controllerchange", check);
         check();
       });
-      await withTimeout(
-        controller,
-        "service worker did not control the page",
-      );
+      await withTimeout(controller, "service worker did not control the page");
     }
   }, 15000);
   const precache = await page.evaluate(async () => {
