@@ -5,7 +5,7 @@ import {
   type OfflineBoardSnapshot,
 } from "@/lib/offline-board";
 
-function installIndexedDb() {
+function installIndexedDb(afterReadTransaction?: () => void) {
   const rows = new Map<string, OfflineBoardSnapshot>();
   let storeCreated = false;
   const database = {
@@ -37,6 +37,7 @@ function installIndexedDb() {
             queueMicrotask(() => {
               request.onsuccess();
               tx.oncomplete();
+              afterReadTransaction?.();
             });
             return request;
           },
@@ -128,4 +129,14 @@ it("rejects a corrupted stored snapshot instead of exposing it to the recovery v
     readOfflineBoardSnapshot(data.userId, data.shopId, data.fetchedAt),
   ).resolves.toBeNull();
   expect(rows.has(JSON.stringify([data.userId, data.shopId]))).toBe(false);
+});
+
+it("preserves a refresh committed immediately after an expired snapshot is inspected", async () => {
+  const stale = snapshot();
+  const fresh = snapshot({ fetchedAt: stale.fetchedAt + 86_400_001 });
+  const key = JSON.stringify([fresh.userId, fresh.shopId]);
+  const rows = installIndexedDb(() => rows.set(key, { ...fresh, key } as OfflineBoardSnapshot));
+  await saveOfflineBoardSnapshot(stale);
+  expect(await readOfflineBoardSnapshot(fresh.userId, fresh.shopId, fresh.fetchedAt)).toBeNull();
+  expect(rows.get(key)?.fetchedAt).toBe(fresh.fetchedAt);
 });

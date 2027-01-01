@@ -94,36 +94,34 @@ export async function readOfflineBoardSnapshot(
   const db = await database();
   const key = snapshotKey(userId, shopId);
   try {
-    const stored = await new Promise<unknown>((resolve, reject) => {
-      const tx = db.transaction(storeName, "readonly");
-      const request = tx.objectStore(storeName).get(key);
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
+    return await new Promise<OfflineBoardSnapshot | null>((resolve, reject) => {
+      // Keep validation and eviction atomic across tabs.
+      const tx = db.transaction(storeName, "readwrite");
+      const store = tx.objectStore(storeName);
+      const request = store.get(key);
+      let result: OfflineBoardSnapshot | null = null;
+      request.onsuccess = () => {
+        const stored: unknown = request.result;
+        if (stored === undefined) return;
+        if (
+          !isOfflineBoardSnapshot(stored) ||
+          stored.key !== key ||
+          stored.userId !== userId ||
+          stored.shopId !== shopId ||
+          !Number.isFinite(stored.fetchedAt) ||
+          stored.fetchedAt > now + 60_000 ||
+          now - stored.fetchedAt > maxAgeMs
+        ) {
+          store.delete(key);
+          return;
+        }
+        const { key: _key, ...value } = stored;
+        result = value;
+      };
+      tx.oncomplete = () => resolve(result);
       tx.onerror = () => reject(tx.error);
       tx.onabort = () => reject(tx.error);
     });
-    if (
-      !isOfflineBoardSnapshot(stored) ||
-      stored.key !== snapshotKey(userId, shopId) ||
-      stored.userId !== userId ||
-      stored.shopId !== shopId ||
-      !Number.isFinite(stored.fetchedAt) ||
-      stored.fetchedAt > now + 60_000 ||
-      now - stored.fetchedAt > maxAgeMs
-    ) {
-      if (stored !== undefined) {
-        await new Promise<void>((resolve, reject) => {
-          const tx = db.transaction(storeName, "readwrite");
-          tx.objectStore(storeName).delete(key);
-          tx.oncomplete = () => resolve();
-          tx.onerror = () => reject(tx.error);
-          tx.onabort = () => reject(tx.error);
-        });
-      }
-      return null;
-    }
-    const { key: _key, ...value } = stored;
-    return value;
   } finally {
     db.close();
   }
