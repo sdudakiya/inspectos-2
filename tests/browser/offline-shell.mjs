@@ -44,13 +44,33 @@ try {
   assert(!shellHtml.includes("portalToken"), "shell must not contain portal data");
 
   await page.goto(`${origin}/offline-recovery`, { waitUntil: "networkidle" });
-  await page.evaluate(async () => {
-    await navigator.serviceWorker.ready;
-    if (!navigator.serviceWorker.controller)
-      await new Promise((resolve) =>
-        navigator.serviceWorker.addEventListener("controllerchange", resolve, { once: true }),
+  await page.evaluate(async (timeoutMs) => {
+    const withTimeout = (promise, message) => {
+      let timer;
+      return Promise.race([
+        promise,
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error(message)), timeoutMs);
+        }),
+      ]).finally(() => clearTimeout(timer));
+    };
+    await withTimeout(navigator.serviceWorker.ready, "service worker did not become ready");
+    if (!navigator.serviceWorker.controller) {
+      const controller = new Promise((resolve) => {
+        const check = () => {
+          if (!navigator.serviceWorker.controller) return;
+          navigator.serviceWorker.removeEventListener("controllerchange", check);
+          resolve();
+        };
+        navigator.serviceWorker.addEventListener("controllerchange", check);
+        check();
+      });
+      await withTimeout(
+        controller,
+        "service worker did not control the page",
       );
-  });
+    }
+  }, 15000);
   const precache = await page.evaluate(async () => {
     const names = await caches.keys();
     const name = names.find((candidate) => candidate.startsWith("claritauto-public-"));
