@@ -4,6 +4,7 @@ import { Brand } from "@/components/Brand";
 import { useAuth } from "@/lib/auth-context";
 import { pendingForUser, type OfflineJob } from "@/lib/offline-inspections";
 import { readOfflineBoardSnapshot, type OfflineBoardSnapshot } from "@/lib/offline-board";
+import { subscribeOutbox } from "@/lib/outbox-events";
 import { scopeOf } from "@/lib/workspace";
 import { Button } from "@/components/ui/button";
 
@@ -57,18 +58,25 @@ function RecoveryView({ userId, returnTo }: { userId?: string; returnTo: string 
   }, []);
 
   useEffect(() => {
-    let active = true;
-    if (userId) {
+    if (!userId) return;
+    let generation = 0;
+    const refresh = () => {
+      const read = ++generation;
       void pendingForUser(userId)
         .then((items) => {
-          if (active) setJobs(items);
+          if (read !== generation) return;
+          setJobs(items);
+          setReadError(false);
         })
         .catch(() => {
-          if (active) setReadError(true);
+          if (read === generation) setReadError(true);
         });
-    }
+    };
+    const unsubscribe = subscribeOutbox(refresh);
+    refresh();
     return () => {
-      active = false;
+      generation++;
+      unsubscribe();
     };
   }, [userId]);
 

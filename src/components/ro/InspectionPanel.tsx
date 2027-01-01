@@ -1,3 +1,4 @@
+import { subscribeOutbox } from "@/lib/outbox-events";
 import { LoadingRows } from "@/components/ui/skeleton";
 import { VehicleGuide } from "./VehicleGuide";
 import { useRuntime } from "@/lib/admin";
@@ -94,10 +95,10 @@ export function InspectionPanel({
         .catch(() => {});
     };
     check();
-    window.addEventListener("inspection-outbox", check);
+    const unsubscribe = subscribeOutbox(check);
     return () => {
       active = false;
-      window.removeEventListener("inspection-outbox", check);
+      unsubscribe();
     };
   }, [me?.userId, me?.shop?.id, data?.dvi?.id]);
   const [pendingRows, setPendingRows] = useState<Record<string, boolean>>({});

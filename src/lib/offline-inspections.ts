@@ -1,3 +1,4 @@
+import { notifyOutboxChange } from "./outbox-events";
 import { scope } from "./workspace";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
@@ -151,7 +152,7 @@ export async function queueInspection(job: OfflineJob): Promise<OfflineStorageDu
   if (scope?.visit) throw new Error("Support Mode requires an online connection.");
   const durability = await requestPersistentStorage();
   await transaction("readwrite", (store) => store.put({ ...job, revision: crypto.randomUUID() }));
-  window.dispatchEvent(new Event("inspection-outbox"));
+  notifyOutboxChange();
   return durability;
 }
 export function discardInspection(job: OfflineJob) {
@@ -177,7 +178,7 @@ async function settleJob(job: OfflineJob, error?: string) {
     });
     return read;
   });
-  window.dispatchEvent(new Event("inspection-outbox"));
+  notifyOutboxChange();
   return applied;
 }
 async function uploadQueuedPhoto(job: Extract<OfflineJob, { kind: "photo" }>) {
@@ -226,6 +227,18 @@ export async function syncInspections(
   userId: string,
   shopId: string,
   automatic = false,
+  onCheckin?: (job: Extract<OfflineJob, { kind: "checkin" }>, orderId: string) => void,
+) {
+  const sync = () => syncPendingJobs(userId, shopId, automatic, onCheckin);
+  return navigator.locks
+    ? navigator.locks.request(JSON.stringify(["inspection-outbox", userId, shopId]), sync)
+    : sync();
+}
+
+async function syncPendingJobs(
+  userId: string,
+  shopId: string,
+  automatic: boolean,
   onCheckin?: (job: Extract<OfflineJob, { kind: "checkin" }>, orderId: string) => void,
 ) {
   const { data: shop, error: shopError } = await supabase.rpc("current_shop_id");

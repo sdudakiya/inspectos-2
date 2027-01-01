@@ -1,3 +1,4 @@
+import { subscribeOutbox } from "@/lib/outbox-events";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -37,12 +38,12 @@ export function OfflineInspectionQueue() {
           });
     };
     refresh();
-    window.addEventListener("inspection-outbox", refresh);
+    const unsubscribe = subscribeOutbox(refresh);
     window.addEventListener("online", refresh);
     window.addEventListener("offline", refresh);
     return () => {
       active = false;
-      window.removeEventListener("inspection-outbox", refresh);
+      unsubscribe();
       window.removeEventListener("online", refresh);
       window.removeEventListener("offline", refresh);
     };
