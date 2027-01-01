@@ -137,6 +137,56 @@ export function ActionButton({
                     ? "Persistent browser storage is enabled. It will sync when connected."
                     : "Browser storage is best effort. Reconnect and sync soon to avoid losing this adjustment.",
               });
+          } else if (action === "appointment" || action === "appointment_state") {
+            const appointmentId = String(data?.id ?? "");
+            if (!appointmentId) throw new Error("Appointment details are missing.");
+            const requestId = actionRequestId(action, appointmentId, data);
+            const queue = async () => {
+              if (!me?.shop?.id)
+                throw new Error(
+                  "Reconnect to your workshop before queueing this appointment action.",
+                );
+              queueDurability = await queueInspection({
+                id: `appointment-action:${requestId}`,
+                requestId,
+                kind: "appointment_action",
+                appointmentId,
+                action,
+                data: data ?? {},
+                userId: me.userId,
+                shopId: me.shop.id,
+                title:
+                  action === "appointment"
+                    ? "Appointment rescheduled"
+                    : "Appointment status change",
+                createdAt: new Date().toISOString(),
+              });
+              actionRequest.current = null;
+              queued = true;
+            };
+            if (!navigator.onLine) await queue();
+            else {
+              try {
+                const { error } = await supabase.rpc("appointment_action_idempotent", {
+                  p_request_id: requestId,
+                  p_appointment: appointmentId,
+                  p_action: action,
+                  p_data: data as Json,
+                });
+                if (error) throw new Error(parseAppError(error).message);
+                actionRequest.current = null;
+              } catch (error) {
+                if (!navigator.onLine) await queue();
+                else throw error;
+              }
+            }
+            if (queued)
+              toast.message("Appointment action queued for sync", {
+                description:
+                  queueDurability === "persistent"
+                    ? "Persistent browser storage is enabled. It will sync when connected."
+                    : "Browser storage is best effort. Reconnect and sync soon to avoid losing this action.",
+              });
           } else if (
             [
               "task",

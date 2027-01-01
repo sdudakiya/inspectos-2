@@ -337,6 +337,13 @@
       "when": 1798755776736,
       "tag": "0048_expand_invoice_receipt_payload",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1798756776736,
+      "tag": "0049_offline_appointment_actions",
+      "breakpoints": true
     }
   ]
 }

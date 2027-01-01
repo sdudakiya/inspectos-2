@@ -67,6 +67,13 @@ export type OfflineJob = Common &
         args: OfflineAppointmentArgs;
       }
     | {
+        kind: "appointment_action";
+        requestId: string;
+        appointmentId: string;
+        action: "appointment" | "appointment_state";
+        data: Record<string, unknown>;
+      }
+    | {
         kind: "stock";
         requestId: string;
         args: { sku: string; title: string; quantity: number; note: string };
@@ -294,6 +301,15 @@ export async function syncInspections(
           p_request_id: job.requestId,
           p_data: job.args,
           p_order: job.orderId,
+        });
+        if (error) throw error;
+      } else if (job.kind === "appointment_action") {
+        const { error } = await supabase.rpc("appointment_action_idempotent", {
+          p_request_id: job.requestId,
+          p_appointment: job.appointmentId,
+          p_action: job.action,
+          p_data:
+            job.data as Database["public"]["Functions"]["appointment_action_idempotent"]["Args"]["p_data"],
         });
         if (error) throw error;
       } else if (job.kind === "stock") {

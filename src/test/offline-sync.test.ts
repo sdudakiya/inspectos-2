@@ -127,6 +127,43 @@ it("syncs an appointment with the original idempotency key and clears it only af
   );
   expect(await pendingInspections("user", "shop")).toEqual([]);
 });
+it("retries an appointment action with the original idempotency request", async () => {
+  installStore();
+  const requestId = crypto.randomUUID();
+  const data = {
+    id: "appointment-1",
+    state: "cancelled",
+  };
+  await queueInspection({
+    id: `appointment-action:${requestId}`,
+    requestId,
+    kind: "appointment_action",
+    appointmentId: "appointment-1",
+    action: "appointment_state",
+    data,
+    shopId: "shop",
+    userId: "user",
+    createdAt: "2026-01-01",
+    title: "Appointment status change",
+  });
+  save
+    .mockClear()
+    .mockRejectedValueOnce(new Error("Connection lost"))
+    .mockResolvedValueOnce({ data: {}, error: null });
+  expect(await syncInspections("user", "shop")).toBe(0);
+  expect(await syncInspections("user", "shop")).toBe(1);
+  const expected = [
+    "appointment_action_idempotent",
+    {
+      p_request_id: requestId,
+      p_appointment: "appointment-1",
+      p_action: "appointment_state",
+      p_data: data,
+    },
+  ];
+  expect(save.mock.calls).toEqual([expected, expected]);
+  expect(await pendingInspections("user", "shop")).toEqual([]);
+});
 
 it.each([true, false])("08 a newer edit survives an older sync (success %s)", async (success) => {
   if (!globalThis.indexedDB) installStore();

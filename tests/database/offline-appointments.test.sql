@@ -48,9 +48,39 @@ SELECT pg_temp.reject(format(
 SELECT pg_temp.reject(format(
  'SELECT book_appointment(gen_random_uuid(),jsonb_build_object(''title'',''Full bay'',''phone'',''+14155552671'',''kind'',''service'',''startsAt'',now()+interval ''5 days 10 hours'',''endsAt'',now()+interval ''5 days 11 hours''))'
 ),'server capacity still rejects a new overlapping appointment','SLOT_FULL');
+SELECT gen_random_uuid() AS action_request \gset
+SELECT jsonb_build_object(
+ 'id',:'appointment','title','Offline service','phone','+14155552671','kind','service',
+ 'startsAt',now()+interval '6 days 10 hours','endsAt',now()+interval '6 days 10 hours 30 minutes',
+ 'promisedPickupAt',now()+interval '6 days 11 hours','bayId',null
+) AS reschedule_data \gset
+SELECT appointment_action_idempotent(:'action_request',:'appointment','appointment',:'reschedule_data'::jsonb) AS action_result \gset
+SELECT pg_temp.assert_true(
+ appointment_action_idempotent(:'action_request',:'appointment','appointment',:'reschedule_data'::jsonb)=:'action_result'::jsonb
+ AND (SELECT starts_at::date=(now()+interval '6 days')::date AND ends_at-starts_at=interval '30 minutes'
+      FROM appointments WHERE id=:'appointment'),
+ 'reschedule retries return the receipt without changing the appointment twice'
+);
+SELECT pg_temp.reject(format(
+ 'SELECT appointment_action_idempotent(%L,%L,''appointment'',jsonb_set(%L::jsonb,''{startsAt}'',to_jsonb(now()+interval ''7 days'')))',
+ :'action_request',:'appointment',:'reschedule_data'
+),'appointment action request ID cannot be reused for changed details','IDEMPOTENCY_KEY_REUSED');
+SELECT gen_random_uuid() AS state_request \gset
+SELECT jsonb_build_object('id',:'appointment','state','cancelled') AS state_data \gset
+SELECT appointment_action_idempotent(:'state_request',:'appointment','appointment_state',:'state_data'::jsonb) AS state_result \gset
+SELECT pg_temp.assert_true(
+ appointment_action_idempotent(:'state_request',:'appointment','appointment_state',:'state_data'::jsonb)=:'state_result'::jsonb
+ AND (SELECT state='cancelled' FROM appointments WHERE id=:'appointment'),
+ 'appointment state retries return the receipt after the state changes'
+);
 SELECT pg_temp.reject(
  'SELECT * FROM shop_admin.appointment_booking_receipts',
  'appointment retry receipts are not directly readable by staff',
+ 'permission denied for schema shop_admin'
+);
+SELECT pg_temp.reject(
+ 'SELECT * FROM shop_admin.appointment_action_receipts',
+ 'appointment action receipts are not directly readable by staff',
  'permission denied for schema shop_admin'
 );
 ROLLBACK;

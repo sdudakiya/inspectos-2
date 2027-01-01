@@ -2000,6 +2000,10 @@ export type Database = {
       adjust_stock_idempotent: { Args: { p_request_id: string; p_data: Json }; Returns: Json };
       admin_change: { Args: { action_name: string; payload: Json }; Returns: Json };
       admin_read: { Args: { section: string; target?: string }; Returns: Json };
+      appointment_action_idempotent: {
+        Args: { p_request_id: string; p_appointment: string; p_action: string; p_data: Json };
+        Returns: Json;
+      };
       archive_order: { Args: { p_order: string }; Returns: undefined };
       assign_advisor: { Args: { p_order: string; p_advisor: string }; Returns: undefined };
       assign_bay: {

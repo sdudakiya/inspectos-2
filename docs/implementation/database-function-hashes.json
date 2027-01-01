@@ -20,6 +20,11 @@
     "sha256": "51db05681912ae9efb9f8b264862ae269f2559520fa9bae71aa79fb76f46cb30"
   },
   {
+    "function": "appointment_action_idempotent",
+    "arguments": "p_request_id uuid, p_appointment uuid, p_action text, p_data jsonb",
+    "sha256": "df9e44005bca04cb7b7cdbbba73d03e42525f5b7fad65144b12c70169be35037"
+  },
+  {
     "function": "archive_order",
     "arguments": "p_order uuid",
     "sha256": "6d9f3b3be147413c97fe1ad9dfa391501b801f8df0a598dea77b88a362c0b1bb"
