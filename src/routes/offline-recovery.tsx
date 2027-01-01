@@ -33,6 +33,26 @@ function OfflineRecovery() {
   const { session } = useAuth();
   const { offline, returnTo: requestedReturnTo } = Route.useSearch();
   const returnTo = requestedReturnTo ?? "/";
+  const userId = session?.user.id;
+  return (
+    <RecoveryView
+      key={JSON.stringify([userId, returnTo])}
+      userId={userId}
+      returnTo={returnTo}
+      offline={offline}
+    />
+  );
+}
+
+function RecoveryView({
+  userId,
+  returnTo,
+  offline,
+}: {
+  userId?: string;
+  returnTo: string;
+  offline?: boolean;
+}) {
   const [online, setOnline] = useState(false);
   const [jobs, setJobs] = useState<OfflineJob[]>([]);
   const [readError, setReadError] = useState(false);
@@ -51,8 +71,8 @@ function OfflineRecovery() {
 
   useEffect(() => {
     let active = true;
-    if (session?.user.id) {
-      void pendingForUser(session.user.id)
+    if (userId) {
+      void pendingForUser(userId)
         .then((items) => {
           if (active) setJobs(items);
         })
@@ -63,11 +83,10 @@ function OfflineRecovery() {
     return () => {
       active = false;
     };
-  }, [session?.user.id]);
+  }, [userId]);
 
   useEffect(() => {
     let active = true;
-    const userId = session?.user.id;
     let target: URL | null = null;
     try {
       target = new URL(returnTo, window.location.origin);
@@ -90,7 +109,7 @@ function OfflineRecovery() {
     return () => {
       active = false;
     };
-  }, [session?.user.id, returnTo]);
+  }, [userId, returnTo]);
 
   return (
     <main className="mx-auto min-h-stable-screen max-w-xl space-y-6 px-5 pt-[calc(28px+env(safe-area-inset-top))] pb-10">
@@ -114,7 +133,7 @@ function OfflineRecovery() {
             Saved work could not be read from this device. Keep this browser profile intact and
             retry when connected.
           </p>
-        ) : session ? (
+        ) : userId ? (
           <div className="space-y-2" aria-live="polite">
             <h2 className="font-semibold">Saved on this device</h2>
             {jobs.length ? (
