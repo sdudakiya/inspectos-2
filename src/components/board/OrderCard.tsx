@@ -46,30 +46,32 @@ export function OrderCard({
       "block min-w-0 flex-1 space-y-1 rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:space-y-2",
     children: (
       <>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-mono text-xs font-semibold text-muted-foreground">
-            RO #{order.ro_number}
-          </span>
-          {order.is_collected && (
-            <span className="text-xs text-muted-foreground">Vehicle collected</span>
-          )}
-        </div>
         <div className="flex items-center justify-between gap-2">
-          <h3 className="min-w-0 break-words text-base font-semibold">
+          <h3 className="min-w-0 break-words text-base font-semibold sm:text-lg">
             {vehicleLabel(order) || "Vehicle details pending"}
           </h3>
-          <ChevronRight size={16} className="shrink-0 text-muted-foreground" />
+          <ChevronRight
+            size={16}
+            className="shrink-0 text-muted-foreground"
+            strokeWidth={1.5}
+            aria-hidden
+          />
         </div>
-        <div className="flex flex-wrap items-center gap-2 text-sm">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs tabular-nums text-muted-foreground">
+          <span>RO #{order.ro_number}</span>
           {order.license_plate && (
-            <span className="max-w-full break-all rounded border border-border bg-muted px-2 py-0.5 font-mono text-xs font-medium">
+            <span className="max-w-full break-all border-s border-border ps-2 font-mono">
               {order.license_plate}
             </span>
           )}
+          {order.is_collected && <span>Vehicle collected</span>}
+        </div>
+        <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="min-w-0 break-words">{customerLabel(order)}</span>
           {order.whatsapp_opt_in && (
             <MessageCircle
               size={16}
+              strokeWidth={1.5}
               className="text-muted-foreground"
               aria-label="WhatsApp opted in"
             />
@@ -78,16 +80,16 @@ export function OrderCard({
         {eta && (
           <p
             className={cn(
-              "flex items-center gap-2 text-sm font-medium tabular-nums",
+              "board-pickup flex min-h-9 items-center gap-2 bg-muted px-2 py-1 text-sm font-medium tabular-nums",
               eta.tone === "late"
-                ? "text-destructive"
+                ? "bg-destructive/8 text-destructive"
                 : eta.tone === "soon"
-                  ? "text-warning"
+                  ? "bg-warning/8 text-warning"
                   : "text-foreground",
             )}
           >
-            <Clock3 size={16} className="shrink-0" />
-            Pickup {eta.label}
+            <Clock3 size={16} className="shrink-0" strokeWidth={1.5} aria-hidden />
+            <span>Pickup {eta.label}</span>
           </p>
         )}
         {order.concern && (
@@ -96,7 +98,7 @@ export function OrderCard({
         <footer className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
           {bay && (
             <span className="inline-flex items-center gap-1">
-              <Warehouse size={16} />
+              <Warehouse size={16} strokeWidth={1.5} aria-hidden />
               {bay.name}
             </span>
           )}
@@ -110,7 +112,7 @@ export function OrderCard({
   };
 
   return (
-    <article className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-card p-3 sm:p-4">
+    <article className="board-order-card flex min-w-0 flex-col gap-2 border border-border bg-card p-3 sm:p-4">
       <Link {...destination} {...summary} />
 
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t pt-2 text-xs font-medium">
@@ -135,12 +137,12 @@ export function OrderCard({
         {canMove && (
           <Button
             size="sm"
-            variant="secondary"
-            className="ml-auto shrink-0"
+            variant="outline"
+            className="ml-auto shrink-0 rounded-lg shadow-none"
             onClick={() => onMove(order)}
             aria-label={`Move RO ${order.ro_number}`}
           >
-            Move <ArrowRight />
+            Move <ArrowRight strokeWidth={1.5} aria-hidden />
           </Button>
         )}
       </div>

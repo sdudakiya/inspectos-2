@@ -7,12 +7,12 @@ import { useDebounced } from "@/hooks/use-debounced";
 import {
   Calendar,
   ChevronDown,
+  ClipboardCheck,
   Filter,
   Layers,
   Plus,
   RefreshCw,
   Search,
-  Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -270,43 +270,41 @@ function Board() {
   };
 
   return (
-    <div className="service-board flex min-h-full flex-col animate-fade-in">
+    <div className="service-board flex min-h-full flex-col">
       {/* ── Control bar ─────────────────────────────────── */}
-      <div className="shrink-0 border-b border-border/60 bg-sidebar/50 px-4 py-3 backdrop-blur-md">
-        <div className="flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <header className="flex flex-wrap items-center gap-2">
-                <h1 className="text-3xl font-extrabold tracking-tight text-foreground">
-                  Service station
-                </h1>
-                {!loadingBoard && (
-                  <span className="text-xs tabular-nums text-muted-foreground">{countText}</span>
-                )}
-              </header>
+      <div className="board-controls shrink-0">
+        <div className="flex flex-col gap-3 sm:gap-4">
+          <header className="board-title flex items-center justify-between gap-3 rounded-2xl px-4 py-3 sm:px-6 sm:py-5">
+            <div className="min-w-0">
+              <h1>Service board</h1>
+              {!loadingBoard && <p className="mt-1 text-xs tabular-nums">{countText}</p>}
             </div>
 
-            <nav aria-label="Workshop actions" className="hidden items-center gap-2 sm:flex">
+            <nav aria-label="Workshop actions" className="flex shrink-0 items-center gap-2">
               {canSchedule && (
                 <Link
                   to="/schedule"
-                  className="hidden sm:inline-flex min-h-11 items-center gap-2 rounded-lg border border-border/60 bg-card/60 px-3 text-xs font-semibold text-foreground hover:bg-card hover:text-primary transition-colors"
+                  className="hidden min-h-11 items-center gap-2 rounded-lg border border-white/20 px-3 text-sm font-medium text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:inline-flex"
                 >
-                  <Calendar className="h-4 w-4 text-muted-foreground" />
+                  <Calendar size={16} strokeWidth={1.5} aria-hidden />
                   Schedule
                 </Link>
               )}
               {canCheckIn && <CheckInButton onStart={startCheckIn} />}
             </nav>
-          </div>
+          </header>
 
           <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
             <div className="relative col-span-full min-w-0 lg:col-span-1">
-              <Search className="absolute left-3 top-4 size-4 text-muted-foreground" />
+              <Search
+                className="absolute left-3 top-3.5 size-4 text-muted-foreground"
+                strokeWidth={1.5}
+                aria-hidden
+              />
               <Input
-                className="pl-9"
+                className="h-11 pl-9"
                 aria-label="Search orders and appointments"
-                placeholder="RO #, customer, plate, phone…"
+                placeholder="Search orders and appointments"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.currentTarget.value)}
               />
@@ -316,7 +314,7 @@ function Board() {
               <select
                 value={selected?.id ?? ""}
                 onChange={(e) => setStage(e.target.value)}
-                className="h-12 w-full min-w-0 rounded-md border border-input bg-card px-2 text-sm text-foreground"
+                className="board-select h-11 w-full min-w-0 border border-input bg-card px-2 text-sm text-foreground"
               >
                 <option value="">All stages</option>
                 {statuses.map((status) => (
@@ -331,7 +329,7 @@ function Board() {
               <select
                 value={wait}
                 onChange={(e) => setWait(e.target.value as typeof wait)}
-                className="h-12 w-full min-w-0 rounded-md border border-input bg-card px-2 text-sm text-foreground"
+                className="board-select h-11 w-full min-w-0 border border-input bg-card px-2 text-sm text-foreground"
               >
                 {WAITS.map((w) => (
                   <option key={w} value={w}>
@@ -343,12 +341,13 @@ function Board() {
             <Button
               type="button"
               variant="outline"
-              className="px-2 text-xs shadow-none aria-pressed:border-foreground aria-pressed:bg-accent sm:px-3 sm:text-sm"
+              size="sm"
+              className="board-pickup-sort px-2 text-xs shadow-none aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:text-accent-foreground sm:px-3 sm:text-sm"
               onClick={() => setDueFirst(!dueFirst)}
               aria-describedby="board-pickup-sort"
               aria-pressed={dueFirst}
             >
-              <ArrowDownWideNarrow className="hidden sm:block" aria-hidden />
+              <ArrowDownWideNarrow className="hidden sm:block" strokeWidth={1.5} aria-hidden />
               Pickup first
             </Button>
             <span id="board-pickup-sort" className="sr-only">
@@ -368,7 +367,7 @@ function Board() {
         <div className="shrink-0 border-b border-secondary/30 bg-secondary/10 px-4 py-2.5 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-foreground">
-              <Sparkles className="h-4 w-4 shrink-0" />
+              <ClipboardCheck className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden />
               <span className="font-semibold">
                 {inbox.data.count} customer decision{inbox.data.count === 1 ? "" : "s"} ready for
                 review
@@ -418,7 +417,7 @@ function Board() {
       )}
 
       {/* ── Kanban Columns / Responsive View ────────────── */}
-      <div className="flex-1 p-3 sm:p-4">
+      <div className="board-lanes flex-1">
         {loadingBoard && <BoardSkeleton />}
         {!loadingBoard && loadError && statuses.length === 0 && (
           <p
@@ -448,7 +447,12 @@ function Board() {
               return (
                 <section key={s.id} className="flex w-full flex-col">
                   {/* Column Header */}
-                  <header className="flex min-h-12 items-center gap-2 border-b border-border/60 px-1">
+                  <header
+                    className={cn(
+                      "flex min-h-11 items-center gap-2 border-b border-border px-2",
+                      !isEmpty && "rounded-lg bg-muted",
+                    )}
+                  >
                     <span
                       className="size-2 shrink-0 rounded-full"
                       style={{ backgroundColor: s.color_hex || "var(--primary)" }}
@@ -459,7 +463,7 @@ function Board() {
                       ) : (
                         <button
                           type="button"
-                          className="flex min-h-11 w-full items-center justify-between"
+                          className="flex min-h-11 w-full items-center justify-between gap-2 text-left"
                           aria-expanded={!isCollapsed}
                           aria-controls={"lane-" + s.id}
                           onClick={() => toggleSwimlane(s.id)}
@@ -474,7 +478,7 @@ function Board() {
                       <Link
                         to="/schedule"
                         onClick={(e) => e.stopPropagation()}
-                        className="inline-flex items-center min-h-11 rounded-md border border-primary/40 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary hover:bg-primary/20 transition-colors"
+                        className="inline-flex min-h-11 items-center rounded-lg px-2 text-xs font-medium text-foreground transition-colors hover:bg-muted"
                       >
                         + Book
                       </Link>
@@ -536,7 +540,7 @@ function Board() {
                                       : o.dvi_status === "sent"
                                         ? { label: "Awaiting customer approval", tab: "inspection" }
                                         : s.status_code === "DVI_INSPECTION"
-                                          ? { label: "Open advisor inspection", tab: "inspection" }
+                                          ? { label: "Open inspection", tab: "inspection" }
                                           : undefined
                           }
                         />
@@ -595,9 +599,9 @@ function CheckInButton({ onStart }: { onStart: () => void }) {
     <Button
       type="button"
       onClick={onStart}
-      className="min-h-11 gap-2 rounded-lg px-3 text-xs font-semibold shadow-none!"
+      className="board-check-in min-h-11 gap-2 px-3 text-sm shadow-none!"
     >
-      <Plus size={16} aria-hidden />
+      <Plus size={16} strokeWidth={1.5} aria-hidden />
       Check in
     </Button>
   );

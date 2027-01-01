@@ -124,6 +124,7 @@ const AppShell = () => {
 
   const matches = useMatches();
   const activePath = matches.at(-1)?.pathname ?? "";
+  const hasBoardCheckIn = matches.some((match) => match.routeId === "/_authenticated/board");
   const checkPerm = (perm: string | null) => {
     if (!perm) return true;
     if (perm.includes("||")) return perm.split("||").some((p) => can(p.trim() as never));
@@ -228,7 +229,7 @@ const AppShell = () => {
           ))}
 
           {/* Center FAB — Quick Add */}
-          {can("ro.create") && (
+          {can("ro.create") && !hasBoardCheckIn && (
             <button
               aria-label="Check in a vehicle"
               aria-expanded={quickAdd}

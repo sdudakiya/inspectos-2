@@ -2,8 +2,9 @@ import { page } from "vitest/browser";
 import { expect, it, vi, afterEach } from "vitest";
 import axe from "axe-core";
 import { render, cleanup, fireEvent, within } from "@testing-library/react/pure";
-import type { ComponentType, ReactNode } from "react";
+import type { AnchorHTMLAttributes, ComponentType, ReactNode } from "react";
 import { Route as Board } from "@/routes/_authenticated/board";
+import { Route as Workshop } from "@/routes/_authenticated/route";
 import { Route as Schedule } from "@/routes/_authenticated/schedule";
 import { Route as Bays } from "@/routes/_authenticated/bays";
 import { Route as History } from "@/routes/_authenticated/history";
@@ -21,10 +22,24 @@ vi.mock("@/api/shop.functions", () => ({
   recordWhatsAppOpening: vi.fn(),
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
+vi.mock("@/lib/shop-data", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/shop-data")>()),
+  useBoardRealtime: () => {},
+}));
+vi.mock("@/components/operations/OfflineInspectionQueue", () => ({
+  OfflineInspectionQueue: () => null,
+}));
+vi.mock("@/components/ui/ThemeSwitcher", () => ({
+  ThemeSwitcher: ({ trigger }: { trigger: ReactNode }) => trigger,
+}));
+vi.mock("@/components/profile/EditProfileDialog", () => ({
+  EditProfileDialog: ({ trigger }: { trigger: ReactNode }) => trigger,
+}));
 const auth = vi.hoisted(() => ({
   me: {
     userId: "owner",
     role: "owner",
+    firstName: "Sam",
     shop: {
       id: "shop",
       name: "Example Garage",
@@ -34,6 +49,7 @@ const auth = vi.hoisted(() => ({
       country_code: "US",
       locale: "en-US",
       currency_code: "USD",
+      setup_completed_at: "2026-01-01T00:00:00Z",
     },
   },
   can: () => true,
@@ -41,12 +57,25 @@ const auth = vi.hoisted(() => ({
 vi.mock("@/lib/auth-context", () => ({ useAuth: () => auth }));
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: unknown) => ({ options, useSearch: () => ({}) }),
-  Link: ({ children, className }: { children: ReactNode; className?: string }) => (
-    <span className={className}>{children}</span>
+  Link: ({
+    children,
+    to,
+    className,
+    "aria-current": current,
+  }: AnchorHTMLAttributes<HTMLAnchorElement> & { to: string }) => (
+    <a href={to} className={className} aria-current={current}>
+      {children}
+    </a>
   ),
+  redirect: vi.fn(),
   useNavigate: () => vi.fn(),
+  useMatches: () => [{ pathname: "/board", routeId: "/_authenticated/board" }],
+  Outlet: () => {
+    const Screen = Board.options.component as ComponentType;
+    return <Screen />;
+  },
 }));
-const boardData = vi.hoisted(() => ({ populated: false }));
+const boardData = vi.hoisted(() => ({ populated: false, now: Date.now() }));
 vi.mock("@tanstack/react-query", () => ({
   queryOptions: (o: unknown) => o,
   useQueryClient: () => ({}),
@@ -63,7 +92,13 @@ vi.mock("@tanstack/react-query", () => ({
                   vehicle_year: 2024,
                   vehicle_make: "Honda",
                   vehicle_model: "Civic",
-                  eta_due_at: "2020-01-02T00:00:00Z",
+                  license_plate: "QA-1043",
+                  customer_first_name: "Alex",
+                  customer_last_name: "Rivera",
+                  concern: "Confirm wheel alignment after tire replacement",
+                  dvi_status: "approved",
+                  status_updated_at: new Date(boardData.now - 12 * 60_000).toISOString(),
+                  eta_due_at: new Date(boardData.now + 10 * 60_000).toISOString(),
                 },
                 {
                   id: "repair-order",
@@ -73,13 +108,31 @@ vi.mock("@tanstack/react-query", () => ({
                   vehicle_make: "Toyota",
                   vehicle_model: "Corolla",
                   license_plate: "QA-1042",
-                  customer_first_name: "Sample",
-                  customer_last_name: "Driver",
-                  eta_due_at: "2020-01-01T00:00:00Z",
+                  customer_first_name: "Sam",
+                  customer_last_name: "Patel",
+                  concern: "Road test after front brake service",
+                  dvi_status: "approved",
+                  status_updated_at: new Date(boardData.now - 48 * 60_000).toISOString(),
+                  eta_due_at: new Date(boardData.now - 24 * 60_000).toISOString(),
+                },
+                {
+                  id: "ready-repair-order",
+                  current_status_id: "ready",
+                  ro_number: "1040",
+                  vehicle_year: 2022,
+                  vehicle_make: "Hyundai",
+                  vehicle_model: "Tucson",
+                  license_plate: "QA-1040",
+                  customer_first_name: "Maya",
+                  customer_last_name: "Chen",
+                  concern: "Battery replacement and charging system check",
+                  dvi_status: "approved",
+                  status_updated_at: new Date(boardData.now - 16 * 60_000).toISOString(),
+                  eta_due_at: new Date(boardData.now + 52 * 60_000).toISOString(),
                 },
               ]
             : [],
-          total: boardData.populated ? 2 : 0,
+          total: boardData.populated ? 3 : 0,
         },
       ],
     },
@@ -102,6 +155,14 @@ vi.mock("@tanstack/react-query", () => ({
               status_code: "QUALITY_CONTROL",
               step_order: 6,
               label: "Quality Control / Road Test",
+              color_hex: "#5e6876",
+            },
+            {
+              id: "ready",
+              status_code: "VEHICLE_READY",
+              step_order: 7,
+              label: "Vehicle Ready",
+              color_hex: "#00694e",
             },
           ]
         : name === "customer-auto-match"
@@ -119,18 +180,14 @@ afterEach(cleanup);
 it("keeps empty stages compact and lets users select every stage on phone and desktop", async () => {
   boardData.populated = true;
   try {
-    const Screen = Board.options.component as ComponentType;
-    const { container } = render(
-      <div className="workshop">
-        <main>
-          <Screen />
-        </main>
-      </div>,
-    );
+    const Shell = Workshop.options.component as ComponentType;
+    const { container } = render(<Shell />);
     const main = container.querySelector("main")!;
     const board = within(main);
     const stage = board.getByLabelText("Stage");
     const pickupSort = board.getByRole("button", { name: "Pickup first" });
+    const checkIn = board.getByRole("button", { name: "Check in" });
+    expect(within(container).queryByRole("button", { name: "Check in a vehicle" })).toBeNull();
     const appointmentHeader = board.getByRole("heading", { name: "Appointment Booked" });
     expect(appointmentHeader.closest("section")?.querySelector("header")?.textContent).toContain(
       "+ Book",
@@ -140,7 +197,7 @@ it("keeps empty stages compact and lets users select every stage on phone and de
     const card = board.getByRole("heading", { name: "2023 Toyota Corolla" }).closest("article")!;
     expect(within(card).getByText("QA-1042")).toBeVisible();
     expect(within(card).getByText(/Pickup .* late/)).toBeVisible();
-    expect(board.getByText("2 active")).toBeVisible();
+    expect(board.getByText("3 active")).toBeVisible();
     expect(main.querySelector("article")).not.toBe(card);
     fireEvent.click(pickupSort);
     expect(pickupSort).toHaveAttribute("aria-pressed", "true");
@@ -148,6 +205,8 @@ it("keeps empty stages compact and lets users select every stage on phone and de
     for (const width of [320, 393, 768, 1440]) {
       await page.viewport(width, 900);
       expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth + 1);
+      expect(checkIn).toBeVisible();
+      expect(checkIn.offsetHeight).toBeGreaterThanOrEqual(44);
       const visibleCard = board
         .getByRole("heading", { name: "2023 Toyota Corolla" })
         .closest("article")!;
@@ -155,9 +214,9 @@ it("keeps empty stages compact and lets users select every stage on phone and de
       const openQc = within(visibleCard).getByText("Open QC");
       expect(getComputedStyle(visibleCard).paddingTop).toBe(width < 640 ? "12px" : "16px");
       expect(getComputedStyle(visibleCard).boxShadow).toBe("none");
-      expect(move.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
-      expect(openQc.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
-      expect(move.getBoundingClientRect().top).toBe(openQc.getBoundingClientRect().top);
+      expect(move.offsetHeight).toBeGreaterThanOrEqual(44);
+      expect(openQc.offsetHeight).toBeGreaterThanOrEqual(44);
+      expect(move.getBoundingClientRect().top).toBeCloseTo(openQc.getBoundingClientRect().top);
       expect(visibleCard.getBoundingClientRect().top).toBeLessThan(650);
       expect(board.getByLabelText("Wait type")).toBeVisible();
       fireEvent.change(stage, { target: { value: "intake" } });

@@ -77,7 +77,6 @@ input[autocomplete="one-time-code"],
   color: var(--primary);
 }
 .page h1,
-.service-board h1,
 .access-page h1 {
   font-size: clamp(1.85rem, 5vw, 2.4rem);
   font-weight: 700;
@@ -131,17 +130,63 @@ html:not(.dark) :is(.page, .driver-portal) .glass:not(.border-dashed) {
   color: var(--foreground);
 }
 .service-board {
-  background: var(--card);
+  --board-gutter: clamp(1rem, 3%, 2rem);
+  --board-canvas: #f7f6f3;
+  background: var(--board-canvas);
+  letter-spacing: normal;
 }
-.service-board {
-  --board-gutter: clamp(1rem, 5%, 3rem);
+html.dark .service-board {
+  --board-canvas: var(--background);
 }
-.service-board > div:first-child {
-  border: 0;
-  background: var(--card);
-  padding: 1rem var(--board-gutter) 0;
+.board-controls {
+  padding: 0.75rem var(--board-gutter) 0;
 }
-.service-board > div:last-child {
+.board-lanes {
+  padding: 0.75rem var(--board-gutter) 1rem;
+}
+.board-title {
+  background: #252628;
+  color: #fff;
+}
+.board-title h1 {
+  font-size: clamp(1.5rem, 4vw, 2.25rem);
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+}
+.board-title p {
+  color: #c5c5c7;
+}
+.service-board .board-controls input,
+.board-select,
+.board-pickup-sort,
+.board-check-in {
+  border-radius: 0.5rem;
+}
+.service-board .board-controls input {
+  background-color: var(--card);
+  border-color: var(--input);
+}
+.service-board .board-controls input:focus {
+  outline: none;
+}
+.service-board .board-controls :is(input, .board-select, .board-pickup-sort):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+.board-check-in:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+  box-shadow: none;
+}
+.board-lanes .board-order-card {
+  border-radius: 0.75rem;
+}
+.board-lanes .board-pickup {
+  border-radius: 0.5rem;
+}
+.service-board > [role="alert"] {
   padding-inline: var(--board-gutter);
 }
 .arrival {
@@ -615,9 +660,6 @@ html:not(.dark) .arrival {
   }
   .workshop > header > a .brand-icon {
     display: none;
-  }
-  .service-board h1 {
-    font-size: 1.7rem;
   }
   .reports-page .ticket {
     padding: 12px;
