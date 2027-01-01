@@ -1,5 +1,6 @@
 import { it, expect, vi, afterEach } from "vitest";
 import {
+  discardInspection,
   pendingForUser,
   pendingInspections,
   queueInspection,
@@ -385,5 +386,17 @@ it("syncs a queued invoice through the transactional action receipt", async () =
     p_order: "order-1",
     p_data: args.data,
   });
+  expect(await pendingInspections("user", "shop")).toEqual([]);
+});
+
+it("discards only the reviewed outbox revision", async () => {
+  installStore();
+  await queueInspection(findingJob());
+  const [reviewed] = await pendingInspections("user", "shop");
+  await queueInspection({ ...findingJob(), title: "Updated finding" });
+  expect(await discardInspection(reviewed!)).toBe(false);
+  const [updated] = await pendingInspections("user", "shop");
+  expect(updated?.title).toBe("Updated finding");
+  expect(await discardInspection(updated!)).toBe(true);
   expect(await pendingInspections("user", "shop")).toEqual([]);
 });

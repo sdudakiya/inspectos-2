@@ -154,23 +154,31 @@ export async function queueInspection(job: OfflineJob): Promise<OfflineStorageDu
   window.dispatchEvent(new Event("inspection-outbox"));
   return durability;
 }
-export async function discardInspection(id: string) {
-  await transaction("readwrite", (store) => store.delete(id));
-  window.dispatchEvent(new Event("inspection-outbox"));
+export function discardInspection(job: OfflineJob) {
+  return settleJob(job);
 }
 // Compare and mutate in the same transaction so a later edit survives the network wait.
 async function settleJob(job: OfflineJob, error?: string) {
+  let applied = false;
   await transaction("readwrite", (store) => {
     const read = store.get(job.id);
     read.addEventListener("success", () => {
       const current: OfflineJob | undefined = read.result;
-      if (!current || current.revision !== job.revision) return;
+      if (
+        !current ||
+        current.userId !== job.userId ||
+        current.shopId !== job.shopId ||
+        current.revision !== job.revision
+      )
+        return;
+      applied = true;
       if (error === undefined) store.delete(job.id);
       else store.put({ ...current, error });
     });
     return read;
   });
   window.dispatchEvent(new Event("inspection-outbox"));
+  return applied;
 }
 async function uploadQueuedPhoto(job: Extract<OfflineJob, { kind: "photo" }>) {
   // Stable object keys plus metadata reconciliation make retrying uncertain

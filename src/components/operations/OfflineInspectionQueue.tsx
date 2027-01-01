@@ -233,9 +233,14 @@ export function OfflineInspectionQueue() {
             <button
               className="underline"
               disabled={busy}
-              onClick={() => {
-                if (confirm("Discard this queued work from this device?"))
-                  void discardInspection(job.id);
+              onClick={async () => {
+                if (!confirm("Discard this queued work from this device?")) return;
+                try {
+                  if (!(await discardInspection(job)))
+                    toast.info("The queued item changed. Review the refreshed outbox.");
+                } catch {
+                  toast.error("Could not discard the queued item. Check device storage and retry.");
+                }
               }}
             >
               Discard
