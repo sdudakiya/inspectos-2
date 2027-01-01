@@ -255,6 +255,16 @@ SELECT pg_temp.assert_true(jsonb_array_length(available_branches())=2,'explicit 
 SELECT pg_temp.reject('SELECT operations_report(true)','branch creation does not promote an owner to MSO admin');
 SELECT set_config('request.headers','{}',true);
 SELECT pg_temp.assert_true((SELECT count(*)=1 FROM repair_orders WHERE id=:'ro'),'switch back restores original shop data');
+SELECT pg_temp.assert_true((SELECT created_by=auth.uid() FROM repair_orders WHERE id=:'ro'),'home-shop repair order retains its creating user');
+SELECT manage_branch(NULL,:'branch');
+SELECT pg_temp.assert_true(current_shop_id()=:'branch' AND (SELECT shop_id=:'branch' FROM profiles WHERE id=auth.uid()),'manage_branch updates the profile current shop');
+RESET ROLE;
+SET ROLE service_role;
+SELECT pg_temp.assert_true((SELECT created_by='10000000-0000-4000-8000-000000000001' FROM repair_orders WHERE id=:'ro'),'branch switch preserves the prior shop actor reference');
+RESET ROLE;
+SET ROLE authenticated;
+SELECT manage_branch(NULL,:'shop');
+SELECT pg_temp.assert_true(current_shop_id()=:'shop' AND (SELECT count(*)=1 FROM repair_orders WHERE id=:'ro'),'switching back restores home-shop access');
 RESET ROLE;
 SET request.jwt.claim.sub='20000000-0000-4000-8000-000000000002';
 SET ROLE authenticated;
