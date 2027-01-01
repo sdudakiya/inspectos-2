@@ -833,37 +833,41 @@ it("queues an offline vehicle check-in as provisional until the server accepts i
     connection.mockRestore();
   }
 });
-it("checks in online when browser storage is unavailable", async () => {
-  const connection = vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
-  mock.query.mockImplementation(({ queryKey: k }) =>
-    k[0] === "customer-vehicles"
-      ? { data: [{ id: "v", year: 2020, make: "Toyota", model: "Camry" }] }
-      : k[0] === "customer-auto-match" ||
-          k[0] === "customer-search" ||
-          k[1] === "active-vehicle-order"
-        ? { data: null }
-        : empty,
-  );
-  mock.queue.mockRejectedValueOnce(new Error("IndexedDB unavailable"));
-  mock.rpc.mockResolvedValueOnce({ data: "order-1", error: null });
-  try {
-    render(
-      <QuickAddDialog
-        open
-        initialData={{ customerId: "c", vehicleId: "v", firstName: "Sam", lastName: "Lee" }}
-        onClose={vi.fn()}
-      />,
+it.each(["browser storage unavailable", "background sync finished first"])(
+  "opens the confirmed check-in when %s",
+  async (scenario) => {
+    const connection = vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
+    mock.query.mockImplementation(({ queryKey: k }) =>
+      k[0] === "customer-vehicles"
+        ? { data: [{ id: "v", year: 2020, make: "Toyota", model: "Camry" }] }
+        : k[0] === "customer-auto-match" ||
+            k[0] === "customer-search" ||
+            k[1] === "active-vehicle-order"
+          ? { data: null }
+          : empty,
     );
-    await click("Check in");
-    await waitFor(() => expect(mock.navigate).toHaveBeenCalled());
-    expect(mock.rpc).toHaveBeenCalledWith(
-      "checkin_order_idempotent",
-      expect.objectContaining({ p_request_id: expect.any(String) }),
-    );
-  } finally {
-    connection.mockRestore();
-  }
-});
+    if (scenario === "browser storage unavailable")
+      mock.queue.mockRejectedValueOnce(new Error("IndexedDB unavailable"));
+    mock.rpc.mockResolvedValueOnce({ data: "order-1", error: null });
+    try {
+      render(
+        <QuickAddDialog
+          open
+          initialData={{ customerId: "c", vehicleId: "v", firstName: "Sam", lastName: "Lee" }}
+          onClose={vi.fn()}
+        />,
+      );
+      await click("Check in");
+      await waitFor(() => expect(mock.navigate).toHaveBeenCalled());
+      expect(mock.rpc).toHaveBeenCalledWith(
+        "checkin_order_idempotent",
+        expect.objectContaining({ p_request_id: mock.queue.mock.calls[0]?.[0].requestId }),
+      );
+    } finally {
+      connection.mockRestore();
+    }
+  },
+);
 it("18 and 19 hydrate linked appointments and recover from vehicle lookup failure", async () => {
   const retry = vi.fn();
   mock.query.mockImplementation(({ queryKey: k }) =>

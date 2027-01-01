@@ -13,7 +13,28 @@ SET request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
 SET ROLE authenticated;
 SELECT current_shop_id() AS shop \gset
 UPDATE shops SET country_code='US',currency_code='USD',locale='en-US',distance_unit='mi' WHERE id=:'shop';
-SELECT quick_add_order('{"customer":{"firstName":"Ops","lastName":"Customer","phoneMobile":"+14155552671","email":"customer@example.invalid"},"vehicle":{"year":2021,"make":"Toyota","model":"Camry"}}') AS ro \gset
+-- Use the same booking and check-in RPCs as Schedule and Quick Add.
+SELECT book_appointment(gen_random_uuid(),jsonb_build_object(
+ 'title','Ops Customer','phone','+14155552671','kind','service',
+ 'startsAt',now()+interval '1 day','endsAt',now()+interval '1 day 30 minutes',
+ 'promisedPickupAt',now()+interval '2 days'
+)) AS booking \gset
+-- PostgREST ends the booking transaction before dispatching another request.
+SELECT set_config('claritauto.appointment_request_id','',true);
+SELECT operations_action('appointment_state',NULL,jsonb_build_object('id',:'booking','state','arrived'));
+SELECT checkin_order_idempotent(gen_random_uuid(),jsonb_build_object(
+ 'appointmentId',:'booking',
+ 'customer','{"firstName":"Ops","lastName":"Customer","phoneMobile":"+14155552671","email":"customer@example.invalid"}'::jsonb,
+ 'vehicle','{"year":2021,"make":"Toyota","model":"Camry"}'::jsonb
+)) AS ro \gset
+SELECT pg_temp.assert_true((
+ SELECT a.state='completed' AND r.eta_due_at=a.promised_pickup_at AND s.status_code='CHECKED_IN'
+ FROM appointments a JOIN repair_orders r ON r.id=a.repair_order_id
+ JOIN status_pipelines s ON s.id=r.current_status_id
+ WHERE a.id=:'booking' AND r.id=:'ro'
+),'check-in links and completes the booking and preserves the pickup promise');
+-- Disable only the timed delay so the test can traverse real workflow guards immediately.
+UPDATE status_pipelines SET cooldown_seconds=0 WHERE shop_id=:'shop';
 SELECT operations_action('customer_email',:'ro','{"email":"updated@example.invalid","expectedEmail":"customer@example.invalid"}');
 SELECT pg_temp.assert_true((SELECT c.email='updated@example.invalid' FROM customers c JOIN repair_orders r ON r.customer_id=c.id WHERE r.id=:'ro'),'staff can correct existing customer email');
 SELECT pg_temp.reject(format('SELECT operations_action(''customer_email'',%L,''{"email":"stale@example.invalid","expectedEmail":"customer@example.invalid"}'')',:'ro'),'customer contact updates reject a stale editing base');
@@ -82,6 +103,13 @@ RESET ROLE;
 SET request.jwt.claim.sub='60000000-0000-4000-8000-000000000006';
 SET ROLE authenticated;
 SELECT acknowledge_approval(:'dvi');
+SELECT id AS waiting_parts FROM status_pipelines WHERE status_code='WAITING_PARTS' \gset
+SELECT id AS labor FROM status_pipelines WHERE status_code='IN_LABOR' \gset
+SELECT id AS vendor FROM parts_vendors WHERE shop_id=:'shop' ORDER BY id LIMIT 1 \gset
+SELECT transition_order(:'ro',:'waiting_parts',p_parts_vendor=>:'vendor');
+SELECT id AS service_bay FROM bays WHERE shop_id=:'shop' ORDER BY id LIMIT 1 \gset
+SELECT transition_order(:'ro',:'labor',p_bay=>:'service_bay');
+SELECT pg_temp.assert_true((SELECT bay_id=:'service_bay' FROM repair_orders WHERE id=:'ro'),'labor uses the selected service bay');
 SELECT pg_temp.reject(format('SELECT operations_action(''clock_start'',%L)',:'ro'),'advisor cannot start labor');
 SELECT pg_temp.reject(format('SELECT operations_action(''task'',%L,jsonb_build_object(''id'',%L,''state'',''working''))',:'ro',:'task'),'advisor cannot perform approved work');
 RESET ROLE;
@@ -118,11 +146,8 @@ RESET ROLE;
 SET request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
 SET ROLE authenticated;
 SELECT id AS terminal_id FROM status_pipelines WHERE shop_id=:'shop' AND is_terminal AND requires_qc_signoff LIMIT 1 \gset
-RESET ROLE;
-UPDATE repair_orders SET current_status_id=(SELECT id FROM status_pipelines WHERE shop_id=:'shop' AND status_code='QUALITY_CONTROL')
- WHERE id=:'ro';
-SET request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
-SET ROLE authenticated;
+SELECT id AS quality FROM status_pipelines WHERE status_code='QUALITY_CONTROL' \gset
+SELECT transition_order(:'ro',:'quality');
 SELECT pg_temp.reject(format('SELECT transition_order(%L,%L,p_qc_signoff=>true)',:'ro',:'terminal_id'),'failed QC cannot be signed off inline');
 RESET ROLE;
 SET request.jwt.claim.sub='80000000-0000-4000-8000-000000000008';
@@ -179,7 +204,7 @@ SELECT pg_temp.reject(format('SELECT operations_action(''invoice_void'',%L,jsonb
 SELECT operations_action('refund',:'ro',jsonb_build_object('invoiceId',:'invoice','amountCents',11000,'method','cash','reference','Refund-1','requestId',gen_random_uuid()));
 SELECT operations_action('invoice_void',:'ro',jsonb_build_object('invoiceId',:'invoice'));
 SELECT operations_action('appointment',:'ro',jsonb_build_object('title','Collection','phone','+14155552671','kind','collection','startsAt',now()+interval '1 day','endsAt',now()+interval '1 day 1 hour','bayId',(SELECT id FROM bays WHERE shop_id=:'shop' LIMIT 1)));
-SELECT id AS appointment FROM appointments WHERE shop_id=:'shop' LIMIT 1 \gset
+SELECT id AS appointment FROM appointments WHERE repair_order_id=:'ro' AND kind='collection' \gset
 SELECT pg_temp.reject(format('SELECT operations_action(''appointment'',%L,jsonb_build_object(''title'',''Conflict'',''phone'',''+14155552671'',''kind'',''service'',''startsAt'',now()+interval ''1 day'',''endsAt'',now()+interval ''1 day 1 hour'',''bayId'',(SELECT id FROM bays WHERE shop_id=%L LIMIT 1)))',:'ro',:'shop'),'overlapping bay appointment refused');
 SELECT operations_action('appointment',:'ro',jsonb_build_object('id',:'appointment','title','Collection','phone','+14155552671','kind','collection','startsAt',now()+interval '2 days','endsAt',now()+interval '2 days 1 hour'));
 SELECT operations_action('appointment_state',NULL,jsonb_build_object('id',:'appointment','state','arrived'));
@@ -211,9 +236,9 @@ SELECT id AS invite FROM staff_invites WHERE email='cancel-me@example.invalid' \
 SELECT operations_action('invite_cancel',NULL,jsonb_build_object('id',:'invite'));
 SELECT pg_temp.assert_true(NOT EXISTS(SELECT 1 FROM staff_invites WHERE id=:'invite'),'pending invitation can be cancelled');
 
+SELECT transition_order(:'ro',:'terminal_id');
+SELECT pg_temp.assert_true((SELECT bay_id IS NULL AND current_status_id=:'terminal_id' FROM repair_orders WHERE id=:'ro'),'vehicle ready releases the service bay');
 RESET ROLE;
--- Finish this synthetic service to exercise token-scoped collection booking.
-UPDATE repair_orders SET current_status_id=(SELECT id FROM status_pipelines WHERE shop_id=:'shop' AND is_terminal LIMIT 1) WHERE id=:'ro';
 SET ROLE service_role;
 SELECT portal_collection(:'token')->'slots'->>0 AS collection_slot \gset
 SELECT pg_temp.assert_true(:'collection_slot' IS NOT NULL,'completed service exposes available collection slots');
