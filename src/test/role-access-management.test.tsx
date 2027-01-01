@@ -147,7 +147,7 @@ describe("role visibility & access management UI", () => {
   it("shows only role-relevant queues in Work", () => {
     mock.role = "technician";
     render(<Work />);
-    expect(screen.getByRole("button", { name: "My Assigned Work" })).toBeVisible();
+    expect(screen.getByRole("button", { name: /^My Assigned Work/ })).toBeVisible();
     expect(screen.queryByRole("button", { name: "QC Pending" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Inspections & Approvals" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Parts Blockers" })).toBeNull();
@@ -155,26 +155,26 @@ describe("role visibility & access management UI", () => {
 
     mock.role = "advisor";
     render(<Work />);
-    expect(screen.getByRole("button", { name: "Inspections & Approvals" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: /^Inspections & Approvals/ })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
-    expect(screen.getByRole("button", { name: "Handovers" })).toBeVisible();
+    expect(screen.getByRole("button", { name: /^Handovers/ })).toBeVisible();
     expect(screen.queryByRole("button", { name: "My Assigned Work" })).toBeNull();
     cleanup();
 
     mock.role = "quality_analyst";
     render(<Work />);
-    expect(screen.getByRole("button", { name: "QC Pending" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: /^QC Pending/ })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
-    expect(screen.getByRole("button", { name: "Failed checks" })).toBeVisible();
+    expect(screen.getByRole("button", { name: /^Failed checks/ })).toBeVisible();
     expect(screen.queryByRole("button", { name: "Inspections & Approvals" })).toBeNull();
     cleanup();
     mock.role = "parts_specialist";
     render(<Work />);
-    expect(screen.getByRole("button", { name: "Parts Blockers" })).toBeVisible();
+    expect(screen.getByRole("button", { name: /^Parts Blockers/ })).toBeVisible();
     expect(screen.queryByRole("button", { name: "My Assigned Work" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Inspections & Approvals" })).toBeNull();
     expect(screen.queryByRole("button", { name: "QC Pending" })).toBeNull();

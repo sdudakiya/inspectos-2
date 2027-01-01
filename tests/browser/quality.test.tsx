@@ -1,5 +1,6 @@
 import { page } from "vitest/browser";
 import { expect, it, vi, afterEach } from "vitest";
+import axe from "axe-core";
 import { render, cleanup } from "@testing-library/react/pure";
 import type { ComponentType, ReactNode } from "react";
 import { Route as Board } from "@/routes/_authenticated/board";
@@ -91,6 +92,59 @@ for (const [name, route] of Object.entries({
       expect(main.scrollWidth, name + " overflow at " + width).toBeLessThanOrEqual(
         main.clientWidth + 1,
       );
+    }
+  });
+  it(name + " has no axe accessibility violations in any app theme", async () => {
+    const Screen = route.options.component as ComponentType;
+    const { container } = render(
+      <div className="workshop">
+        <main>
+          <Screen />
+        </main>
+      </div>,
+    );
+    const root = document.documentElement;
+    const previousTheme = root.getAttribute("data-theme");
+    const wasDark = root.classList.contains("dark");
+    const wasLight = root.classList.contains("light");
+    const motionOverride = document.createElement("style");
+    motionOverride.textContent =
+      ".axe-audit *, .axe-audit *::before, .axe-audit *::after { animation: none !important; transition: none !important; }";
+    document.head.append(motionOverride);
+    root.classList.add("axe-audit");
+    try {
+      for (const theme of [
+        "daylight-clean",
+        "precision-dark",
+        "midnight-navy",
+        "cyber-matrix",
+        "stealth-titanium",
+      ]) {
+        root.dataset.theme = theme;
+        root.classList.toggle("dark", theme !== "daylight-clean");
+        root.classList.toggle("light", theme === "daylight-clean");
+        await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+        const results = await axe.run(container);
+        expect(
+          results.violations.map(({ id, help, nodes }) => ({
+            id,
+            help,
+            nodes: nodes.map(({ target, html, failureSummary }) => ({
+              target,
+              html,
+              failureSummary,
+            })),
+          })),
+          name + " / " + theme,
+        ).toEqual([]);
+      }
+    } finally {
+      root.classList.remove("axe-audit");
+      motionOverride.remove();
+      if (previousTheme) root.dataset.theme = previousTheme;
+      else root.removeAttribute("data-theme");
+      root.classList.toggle("dark", wasDark);
+      root.classList.toggle("light", wasLight);
     }
   });
 }

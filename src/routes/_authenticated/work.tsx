@@ -139,7 +139,6 @@ function Work() {
             return (
               <button
                 key={q.id}
-                aria-label={q.label}
                 aria-describedby={showCount ? "count-" + q.id : undefined}
                 onClick={() => {
                   setPage(0);

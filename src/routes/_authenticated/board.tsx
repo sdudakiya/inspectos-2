@@ -197,7 +197,7 @@ function Board() {
                 <h1 className="text-3xl font-extrabold tracking-tight text-foreground">
                   Service station
                 </h1>
-                <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 font-mono text-xs font-semibold text-primary">
+                <span className="inline-flex items-center rounded-full bg-primary px-2 py-0.5 font-mono text-xs font-semibold text-primary-foreground">
                   {appointmentsUnknown ? "Appointments unavailable" : totalMatching + " active"}
                 </span>
               </header>

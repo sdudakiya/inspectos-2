@@ -26,7 +26,7 @@ Primary board/bay/order/settings/message/history reads and the quick-add custome
 
 Check-in has hand-written field validation and accessible error associations; staff invites and server functions use Zod; the public portal validates token/decision/signature/consent schema server-side. No `react-hook-form` component use was found despite dependencies. [Check-in validator](../../src/lib/checkin-validation.ts#L1-L26) · [dialog fields](../../src/components/board/QuickAddDialog.tsx#L36-L48) · [server schemas](../../src/api/shop.functions.ts#L34-L50) · [portal schema](../../src/api/portal.functions.ts#L58-L66) · [dependencies](../../package.json#L16-L88)
 
-Controls commonly use labels, `aria-label`, `aria-invalid`, dialogs and Radix UI; no automated accessibility suite was found in the test setup. Customer approval records the customer's typed name as an electronic signature, which works without pointer input. [Quick-add ARIA](../../src/components/board/QuickAddDialog.tsx#L120-L137) · [typed approval signature](../../src/components/portal/CustomerServicePage.tsx#L132) · [test setup](../../src/test/setup.ts#L1-L20)
+Controls commonly use labels, `aria-label`, `aria-invalid`, dialogs and Radix UI. Browser tests now run axe on eight authenticated routes in all five app themes; they cover automated WCAG rule checks for those fixtures, not every state or a full device/accessibility review. Customer approval records the customer's typed name as an electronic signature, which works without pointer input. [Quick-add ARIA](../../src/components/board/QuickAddDialog.tsx#L120-L137) · [typed approval signature](../../src/components/portal/CustomerServicePage.tsx#L132) · [axe route checks](../../tests/browser/quality.test.tsx#L85-L145)
 
 ## Rendering and SEO
 
