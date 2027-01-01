@@ -35,6 +35,12 @@ In the Lovable SQL Editor for **Shopos Digital Storefront**, a read-only transac
 
 The same SQL Editor session reconfirmed six migration ledger rows: the first five hashes match checked-in migrations 0000–0004, while the sixth remains unmatched. The 35 public base tables still had RLS enabled, and the `dvi-media` and `service-documents` storage buckets were both marked private. The Backups view still listed daily snapshots through 31 Dec 2026 at 15:59:53 UTC; it showed no restore result.
 
+## Live migration 0051 and security guard verification (1 Jan 2027)
+
+After CI run 119 passed on `a406e90`, migration 0051 was applied through the Lovable SQL Editor. A read-only post-apply query found the new unique indexes on `(id, shop_id)` for customers, vehicles, and status pipelines. The new vehicle/customer and repair-order customer/vehicle/status composite foreign keys all report `convalidated = true`. The exact SQL SHA-256 `9a1f8e0565fa35983583b9db7e712a5c2248625b5f9b2e56c162861edbd560d5` was then inserted into `drizzle.__drizzle_migrations` with the journal timestamp `1798765359000`; a follow-up query verified it as row 7. Row 6 remains unmatched.
+
+The same session found live evidence-protection triggers `protect_finding`, `protect_media`, and `protect_inspection_object`, whose guard function definitions contain the published-evidence rejection. Effective grants deny both `anon` and `authenticated` execution of `portal_authorize_public`, `portal_authorize`, and `consume_api_rate_limit`; `service_role` has execute. Disposable database regressions additionally reject deletion of published evidence and direct use of those privileged functions. These checks supersede the 17 Nov 2026 F01/F02 findings, but do not prove the full hosted acceptance-test matrix.
+
 ## Live cross-shop reference consistency (1 Jan 2027)
 
 A read-only aggregate query checked 19 existing relationship paths for mismatched `shop_id` values: vehicle/customer; repair-order customer, vehicle and status; inspection/order and template; DVI item/inspection and media/item; invoice/order and payment/invoice; message/customer and message/order; appointment/order, customer and vehicle; service-document/order; work-task/order; labor-entry/order; and part-request/order. All 19 mismatch counts were zero. This is a snapshot of existing rows. It does not add database constraints or prove future writes, and it does not cover every foreign key in the schema.

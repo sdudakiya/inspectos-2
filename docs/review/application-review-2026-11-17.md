@@ -37,6 +37,8 @@ The newly public `consume_api_rate_limit` also lets the caller choose the window
 
 Evidence: [public RPC](../../drizzle/migrations/0008_portal_public_rpc.sql#L71), [grants](../../drizzle/migrations/0008_portal_public_rpc.sql#L143), [older validation](../../drizzle/migrations/0005_security_limits_and_staff_activation.sql#L70), [server caller](../../src/api/portal.functions.ts#L117), [local results](local-approval-results.txt).
 
+**Current status (1 Jan 2027): resolved in the checked-in migrations and verified in the live Shopos Digital Storefront database.** The effective grants for `portal_authorize_public`, `portal_authorize`, and `consume_api_rate_limit` deny both `anon` and `authenticated` while allowing `service_role`. The hardened service-only authorization path and exact-coverage tests are in migrations 0005/0009 and `tests/database/approval-boundary.test.sql`. The old reproduction describes the 17 Nov 2026 revision and is not a current-state finding.
+
 ### F02 · P0 · Approved photo evidence is still deletable below the UI
 
 The inspection screen hides edit/delete controls after authorization, and item-content policies block edits after approval. However, `dvi_media` and storage delete policies only check shop membership and editing permission; they do not require the inspection to be unapproved.
@@ -46,6 +48,8 @@ The inspection screen hides edit/delete controls after authorization, and item-c
 **Action:** protect approved evidence at both metadata and object-storage boundaries. Use immutable evidence versions or append-only replacements with audit trails. Store originals alongside annotations rather than retaining only the flattened annotated JPEG. Verify that cleanup jobs cannot delete evidence under an active approval.
 
 Evidence: [media policies](../../drizzle/migrations/0000_shopos_core_schema.sql#L355), [storage policies](../../drizzle/migrations/0001_shopos_business_functions.sql#L353), [UI lock](../../src/components/ro/InspectionPanel.tsx#L442), [annotation export](../../src/components/ro/PhotoMarkupDialog.tsx#L122), [local results](local-approval-results.txt).
+
+**Current status (1 Jan 2027): resolved in the checked-in migrations and verified in the live Shopos Digital Storefront database.** Live catalog queries found `protect_finding` and `protect_media` on `dvi_items` and `dvi_media`, plus `protect_inspection_object` on `storage.objects`; each trigger calls a guard function whose source contains the published-evidence rejection. The disposable PostgreSQL regression in `tests/database/approval-boundary.test.sql` rejects deletion of published photo metadata and both annotated and original storage objects, including cleanup under `service_role`. The old reproduction describes the 17 Nov 2026 revision and is not a current-state finding.
 
 ### F03 · P0 · Repository migration/release evidence has drifted
 
