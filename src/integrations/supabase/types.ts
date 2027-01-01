@@ -1937,7 +1937,7 @@ export type Database = {
           {
             foreignKeyName: "work_tasks_shop_dvi_item_fkey";
             columns: ["dvi_item_id", "shop_id"];
-            isOneToOne: true;
+            isOneToOne: false;
             referencedRelation: "dvi_items";
             referencedColumns: ["id", "shop_id"];
           },
