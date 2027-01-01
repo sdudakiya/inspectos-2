@@ -116,11 +116,11 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "appointments_bay_id_fkey";
-            columns: ["bay_id"];
+            foreignKeyName: "appointments_shop_bay_fkey";
+            columns: ["bay_id", "shop_id"];
             isOneToOne: false;
             referencedRelation: "bays";
-            referencedColumns: ["id"];
+            referencedColumns: ["id", "shop_id"];
           },
           {
             foreignKeyName: "appointments_collected_by_fkey";
@@ -130,18 +130,18 @@ export type Database = {
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "appointments_customer_id_fkey";
-            columns: ["customer_id"];
+            foreignKeyName: "appointments_shop_customer_fkey";
+            columns: ["customer_id", "shop_id"];
             isOneToOne: false;
             referencedRelation: "customers";
-            referencedColumns: ["id"];
+            referencedColumns: ["id", "shop_id"];
           },
           {
-            foreignKeyName: "appointments_repair_order_id_fkey";
-            columns: ["repair_order_id"];
+            foreignKeyName: "appointments_shop_repair_order_fkey";
+            columns: ["repair_order_id", "shop_id"];
             isOneToOne: false;
             referencedRelation: "repair_orders";
-            referencedColumns: ["id"];
+            referencedColumns: ["id", "shop_id"];
           },
           {
             foreignKeyName: "appointments_shop_id_fkey";
@@ -151,11 +151,11 @@ export type Database = {
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "appointments_vehicle_id_fkey";
-            columns: ["vehicle_id"];
+            foreignKeyName: "appointments_shop_vehicle_fkey";
+            columns: ["vehicle_id", "shop_id"];
             isOneToOne: false;
             referencedRelation: "vehicles";
-            referencedColumns: ["id"];
+            referencedColumns: ["id", "shop_id"];
           },
         ];
       };
@@ -189,11 +189,11 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "audit_events_repair_order_id_fkey";
-            columns: ["repair_order_id"];
+            foreignKeyName: "audit_events_shop_repair_order_fkey";
+            columns: ["repair_order_id", "shop_id"];
             isOneToOne: false;
             referencedRelation: "repair_orders";
-            referencedColumns: ["id"];
+            referencedColumns: ["id", "shop_id"];
           },
           {
             foreignKeyName: "audit_events_shop_id_fkey";
@@ -419,11 +419,11 @@ export type Database = {
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "dvi_inspections_repair_order_id_fkey";
-            columns: ["repair_order_id"];
+            foreignKeyName: "dvi_inspections_shop_repair_order_fkey";
+            columns: ["repair_order_id", "shop_id"];
             isOneToOne: false;
             referencedRelation: "repair_orders";
-            referencedColumns: ["id"];
+            referencedColumns: ["id", "shop_id"];
           },
           {
             foreignKeyName: "dvi_inspections_reviewed_by_fkey";
@@ -447,11 +447,11 @@ export type Database = {
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "dvi_inspections_template_id_fkey";
-            columns: ["template_id"];
+            foreignKeyName: "dvi_inspections_shop_template_fkey";
+            columns: ["template_id", "shop_id"];
             isOneToOne: false;
             referencedRelation: "dvi_templates";
-            referencedColumns: ["id"];
+            referencedColumns: ["id", "shop_id"];
           },
         ];
       };
@@ -497,11 +497,11 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "dvi_items_dvi_id_fkey";
-            columns: ["dvi_id"];
+            foreignKeyName: "dvi_items_shop_inspection_fkey";
+            columns: ["dvi_id", "shop_id"];
             isOneToOne: false;
             referencedRelation: "dvi_inspections";
-            referencedColumns: ["id"];
+            referencedColumns: ["id", "shop_id"];
           },
           {
             foreignKeyName: "dvi_items_shop_id_fkey";
@@ -551,11 +551,11 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "dvi_media_dvi_item_id_fkey";
-            columns: ["dvi_item_id"];
+            foreignKeyName: "dvi_media_shop_item_fkey";
+            columns: ["dvi_item_id", "shop_id"];
             isOneToOne: false;
             referencedRelation: "dvi_items";
-            referencedColumns: ["id"];
+            referencedColumns: ["id", "shop_id"];
           },
           {
             foreignKeyName: "dvi_media_shop_id_fkey";
@@ -634,11 +634,11 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "followups_repair_order_id_fkey";
-            columns: ["repair_order_id"];
+            foreignKeyName: "followups_shop_repair_order_fkey";
+            columns: ["repair_order_id", "shop_id"];
             isOneToOne: false;
             referencedRelation: "repair_orders";
-            referencedColumns: ["id"];
+            referencedColumns: ["id", "shop_id"];
           },
           {
             foreignKeyName: "followups_shop_id_fkey";
@@ -694,11 +694,11 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "invoices_repair_order_id_fkey";
-            columns: ["repair_order_id"];
+            foreignKeyName: "invoices_shop_repair_order_fkey";
+            columns: ["repair_order_id", "shop_id"];
             isOneToOne: false;
             referencedRelation: "repair_orders";
-            referencedColumns: ["id"];
+            referencedColumns: ["id", "shop_id"];
           },
           {
             foreignKeyName: "invoices_shop_id_fkey";
@@ -739,11 +739,11 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "labor_entries_repair_order_id_fkey";
-            columns: ["repair_order_id"];
+            foreignKeyName: "labor_entries_shop_repair_order_fkey";
+            columns: ["repair_order_id", "shop_id"];
             isOneToOne: false;
             referencedRelation: "repair_orders";
-            referencedColumns: ["id"];
+            referencedColumns: ["id", "shop_id"];
           },
           {
             foreignKeyName: "labor_entries_shop_id_fkey";
@@ -809,18 +809,18 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "messages_customer_id_fkey";
-            columns: ["customer_id"];
+            foreignKeyName: "messages_shop_customer_fkey";
+            columns: ["customer_id", "shop_id"];
             isOneToOne: false;
             referencedRelation: "customers";
-            referencedColumns: ["id"];
+            referencedColumns: ["id", "shop_id"];
           },
           {
-            foreignKeyName: "messages_repair_order_id_fkey";
-            columns: ["repair_order_id"];
+            foreignKeyName: "messages_shop_repair_order_fkey";
+            columns: ["repair_order_id", "shop_id"];
             isOneToOne: false;
             referencedRelation: "repair_orders";
-            referencedColumns: ["id"];
+            referencedColumns: ["id", "shop_id"];
           },
           {
             foreignKeyName: "messages_sender_user_id_fkey";
@@ -889,11 +889,11 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "part_requests_repair_order_id_fkey";
-            columns: ["repair_order_id"];
+            foreignKeyName: "part_requests_shop_repair_order_fkey";
+            columns: ["repair_order_id", "shop_id"];
             isOneToOne: false;
             referencedRelation: "repair_orders";
-            referencedColumns: ["id"];
+            referencedColumns: ["id", "shop_id"];
           },
           {
             foreignKeyName: "part_requests_shop_id_fkey";
@@ -903,11 +903,11 @@ export type Database = {
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "part_requests_vendor_id_fkey";
-            columns: ["vendor_id"];
+            foreignKeyName: "part_requests_shop_vendor_fkey";
+            columns: ["vendor_id", "shop_id"];
             isOneToOne: false;
             referencedRelation: "parts_vendors";
-            referencedColumns: ["id"];
+            referencedColumns: ["id", "shop_id"];
           },
         ];
       };
@@ -982,11 +982,11 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "payment_attempts_invoice_id_fkey";
-            columns: ["invoice_id"];
+            foreignKeyName: "payment_attempts_shop_invoice_fkey";
+            columns: ["invoice_id", "shop_id"];
             isOneToOne: false;
             referencedRelation: "invoices";
-            referencedColumns: ["id"];
+            referencedColumns: ["id", "shop_id"];
           },
           {
             foreignKeyName: "payment_attempts_recorded_by_fkey";
@@ -1043,11 +1043,11 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "payment_records_invoice_id_fkey";
-            columns: ["invoice_id"];
+            foreignKeyName: "payment_records_shop_invoice_fkey";
+            columns: ["invoice_id", "shop_id"];
             isOneToOne: false;
             referencedRelation: "invoices";
-            referencedColumns: ["id"];
+            referencedColumns: ["id", "shop_id"];
           },
           {
             foreignKeyName: "payment_records_recorded_by_fkey";
@@ -1225,11 +1225,11 @@ export type Database = {
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "repair_orders_bay_id_fkey";
-            columns: ["bay_id"];
+            foreignKeyName: "repair_orders_shop_bay_fkey";
+            columns: ["bay_id", "shop_id"];
             isOneToOne: false;
             referencedRelation: "bays";
-            referencedColumns: ["id"];
+            referencedColumns: ["id", "shop_id"];
           },
           {
             foreignKeyName: "repair_orders_created_by_fkey";
@@ -1239,11 +1239,11 @@ export type Database = {
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "repair_orders_parts_vendor_id_fkey";
-            columns: ["parts_vendor_id"];
+            foreignKeyName: "repair_orders_shop_parts_vendor_fkey";
+            columns: ["parts_vendor_id", "shop_id"];
             isOneToOne: false;
             referencedRelation: "parts_vendors";
-            referencedColumns: ["id"];
+            referencedColumns: ["id", "shop_id"];
           },
           {
             foreignKeyName: "repair_orders_service_advisor_id_fkey";
@@ -1335,11 +1335,11 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "service_conversations_repair_order_id_fkey";
-            columns: ["repair_order_id"];
+            foreignKeyName: "service_conversations_shop_repair_order_fkey";
+            columns: ["repair_order_id", "shop_id"];
             isOneToOne: false;
             referencedRelation: "repair_orders";
-            referencedColumns: ["id"];
+            referencedColumns: ["id", "shop_id"];
           },
           {
             foreignKeyName: "service_conversations_shop_id_fkey";
@@ -1405,11 +1405,11 @@ export type Database = {
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "service_documents_repair_order_id_fkey";
-            columns: ["repair_order_id"];
+            foreignKeyName: "service_documents_shop_repair_order_fkey";
+            columns: ["repair_order_id", "shop_id"];
             isOneToOne: false;
             referencedRelation: "repair_orders";
-            referencedColumns: ["id"];
+            referencedColumns: ["id", "shop_id"];
           },
           {
             foreignKeyName: "service_documents_shop_id_fkey";
@@ -1450,11 +1450,11 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "service_links_repair_order_id_fkey";
-            columns: ["repair_order_id"];
+            foreignKeyName: "service_links_shop_repair_order_fkey";
+            columns: ["repair_order_id", "shop_id"];
             isOneToOne: false;
             referencedRelation: "repair_orders";
-            referencedColumns: ["id"];
+            referencedColumns: ["id", "shop_id"];
           },
           {
             foreignKeyName: "service_links_shop_id_fkey";
@@ -1502,11 +1502,11 @@ export type Database = {
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "service_updates_repair_order_id_fkey";
-            columns: ["repair_order_id"];
+            foreignKeyName: "service_updates_shop_repair_order_fkey";
+            columns: ["repair_order_id", "shop_id"];
             isOneToOne: false;
             referencedRelation: "repair_orders";
-            referencedColumns: ["id"];
+            referencedColumns: ["id", "shop_id"];
           },
           {
             foreignKeyName: "service_updates_shop_id_fkey";
@@ -1718,11 +1718,11 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "stock_movements_part_request_id_fkey";
-            columns: ["part_request_id"];
+            foreignKeyName: "stock_movements_shop_part_request_fkey";
+            columns: ["part_request_id", "shop_id"];
             isOneToOne: false;
             referencedRelation: "part_requests";
-            referencedColumns: ["id"];
+            referencedColumns: ["id", "shop_id"];
           },
           {
             foreignKeyName: "stock_movements_shop_id_fkey";
@@ -1935,18 +1935,18 @@ export type Database = {
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "work_tasks_dvi_item_id_fkey";
-            columns: ["dvi_item_id"];
+            foreignKeyName: "work_tasks_shop_dvi_item_fkey";
+            columns: ["dvi_item_id", "shop_id"];
             isOneToOne: true;
             referencedRelation: "dvi_items";
-            referencedColumns: ["id"];
+            referencedColumns: ["id", "shop_id"];
           },
           {
-            foreignKeyName: "work_tasks_repair_order_id_fkey";
-            columns: ["repair_order_id"];
+            foreignKeyName: "work_tasks_shop_repair_order_fkey";
+            columns: ["repair_order_id", "shop_id"];
             isOneToOne: false;
             referencedRelation: "repair_orders";
-            referencedColumns: ["id"];
+            referencedColumns: ["id", "shop_id"];
           },
           {
             foreignKeyName: "work_tasks_shop_id_fkey";

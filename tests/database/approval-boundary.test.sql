@@ -55,6 +55,20 @@ SELECT pg_temp.reject(format('INSERT INTO vehicles(shop_id,customer_id,year,make
 SELECT pg_temp.reject(format('INSERT INTO repair_orders(shop_id,customer_id,vehicle_id,ro_number,current_status_id) VALUES (%L,%L,%L,''CROSS-SHOP-CUSTOMER'',%L)', :'b_shop_id', :'a_ro_customer_id', :'b_vehicle_id', :'b_status_id'), '23503', 'repair order cannot reference a customer from another shop');
 SELECT pg_temp.reject(format('INSERT INTO repair_orders(shop_id,customer_id,vehicle_id,ro_number,current_status_id) VALUES (%L,%L,%L,''CROSS-SHOP-VEHICLE'',%L)', :'b_shop_id', :'b_customer_id', :'a_ro_vehicle_id', :'b_status_id'), '23503', 'repair order cannot reference a vehicle from another shop');
 SELECT pg_temp.reject(format('INSERT INTO repair_orders(shop_id,customer_id,vehicle_id,ro_number,current_status_id) VALUES (%L,%L,%L,''CROSS-SHOP-STATUS'',%L)', :'b_shop_id', :'b_customer_id', :'b_vehicle_id', :'a_ro_current_status_id'), '23503', 'repair order cannot reference a status from another shop');
+SELECT pg_temp.reject(format('INSERT INTO appointments(shop_id,repair_order_id,title,phone,kind,starts_at,ends_at) VALUES (%L,%L,''Cross-shop appointment'',''+15550000022'',''service'',now(),now()+interval ''1 hour'')', :'b_shop_id', :'a_order_id'), '23503', 'appointment cannot reference another shop repair order');
+SELECT id AS template_id FROM dvi_templates WHERE shop_id=:'b_shop_id' ORDER BY id LIMIT 1 \gset b_
+SELECT pg_temp.reject(format('INSERT INTO dvi_inspections(shop_id,repair_order_id,template_id) VALUES (%L,%L,%L)', :'b_shop_id', :'a_order_id', :'b_template_id'), '23503', 'inspection cannot reference another shop repair order');
+SELECT pg_temp.reject(format('INSERT INTO dvi_items(shop_id,dvi_id,category,title,condition) VALUES (%L,%L,''Constraint'',''Cross-shop inspection item'',''green'')', :'b_shop_id', :'a_dvi_id'), '23503', 'inspection item cannot reference another shop inspection');
+SELECT pg_temp.reject(format('INSERT INTO messages(shop_id,customer_id,template_key,body) VALUES (%L,%L,''constraint_test'',''Cross-shop customer'')', :'b_shop_id', :'a_ro_customer_id'), '23503', 'message cannot reference another shop customer');
+SELECT pg_temp.reject(format('INSERT INTO part_requests(shop_id,repair_order_id,title,quantity) VALUES (%L,%L,''Cross-shop part'',''1'')', :'b_shop_id', :'a_order_id'), '23503', 'part request cannot reference another shop repair order');
+SELECT pg_temp.reject(format('INSERT INTO work_tasks(shop_id,repair_order_id,title) VALUES (%L,%L,''Cross-shop task'')', :'b_shop_id', :'a_order_id'), '23503', 'work task cannot reference another shop repair order');
+INSERT INTO repair_orders(shop_id,customer_id,vehicle_id,ro_number,current_status_id)
+VALUES (:'b_shop_id',:'b_customer_id',:'b_vehicle_id','SET-NULL-COMPOSITE-TEST',:'b_status_id')
+RETURNING id AS delete_ro_id \gset b_
+INSERT INTO audit_events(shop_id,repair_order_id,event_type,payload)
+VALUES (:'b_shop_id',:'b_delete_ro_id','constraint_test','{}') RETURNING id AS audit_id \gset b_
+DELETE FROM repair_orders WHERE id=:'b_delete_ro_id';
+SELECT pg_temp.assert_true((SELECT repair_order_id IS NULL AND shop_id=:'b_shop_id' FROM audit_events WHERE id=:'b_audit_id'), 'composite SET NULL preserves audit event shop');
 RESET ROLE;
 SET ROLE anon;
 SELECT pg_temp.reject(format('SELECT portal_get(%L)', :'a_token'), '42501', 'anonymous cannot bypass portal server');

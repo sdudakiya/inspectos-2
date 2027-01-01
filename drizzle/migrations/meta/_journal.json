@@ -358,6 +358,13 @@
       "when": 1798765359000,
       "tag": "0051_shop_scoped_core_foreign_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1798765359001,
+      "tag": "0052_shop_scoped_operational_foreign_keys",
+      "breakpoints": true
     }
   ]
 }
