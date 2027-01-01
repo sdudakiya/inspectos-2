@@ -22,7 +22,7 @@
   {
     "function": "appointment_action_idempotent",
     "arguments": "p_request_id uuid, p_appointment uuid, p_action text, p_data jsonb",
-    "sha256": "df9e44005bca04cb7b7cdbbba73d03e42525f5b7fad65144b12c70169be35037"
+    "sha256": "1793542eda2d16601a19b060fe58a48d23e9ae5d4c34143a936beb8afa2c6443"
   },
   {
     "function": "archive_order",

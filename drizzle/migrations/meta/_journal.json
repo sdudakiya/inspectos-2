@@ -344,6 +344,13 @@
       "when": 1798756776736,
       "tag": "0049_offline_appointment_actions",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1798757776736,
+      "tag": "0050_appointment_action_lock_order",
+      "breakpoints": true
     }
   ]
 }

@@ -139,6 +139,98 @@ try {
     ),
   );
   console.log("PASS: concurrent appointments serialize on shop capacity");
+  const lockOrderAppointment = await db.begin(async (tx) => {
+    await auth(tx);
+    const startsAt = new Date(Date.now() + 6 * 24 * 60 * 60 * 1000).toISOString();
+    const endsAt = new Date(Date.now() + 6 * 24 * 60 * 60 * 1000 + 60 * 60 * 1000).toISOString();
+    await tx`SELECT operations_action('appointment',${fixture.order},${tx.json({
+      title: "Appointment lock-order test",
+      phone: "+14155552671",
+      kind: "service",
+      startsAt,
+      endsAt,
+    })}::jsonb)`;
+    return (
+      await tx`SELECT id FROM appointments WHERE shop_id=${shop} AND title='Appointment lock-order test'`
+    )[0].id;
+  });
+  const [{ appointment_action_request: appointmentActionRequest }] =
+    await db`SELECT gen_random_uuid() AS appointment_action_request`;
+  let signalOrderLocked, allowShopAttempt, signalShopLocked, releaseOrderHolder;
+  const orderLocked = new Promise((resolve) => {
+    signalOrderLocked = resolve;
+  });
+  const shopAttempt = new Promise((resolve) => {
+    allowShopAttempt = resolve;
+  });
+  const shopLocked = new Promise((resolve) => {
+    signalShopLocked = resolve;
+  });
+  const releaseOrder = new Promise((resolve) => {
+    releaseOrderHolder = resolve;
+  });
+  const holdOrder = writer.begin(async (tx) => {
+    await auth(tx);
+    await tx.unsafe("SET LOCAL application_name='appointment_lock_order_holder'");
+    await tx`SELECT id FROM repair_orders WHERE id=${fixture.order} FOR UPDATE`;
+    signalOrderLocked();
+    await shopAttempt;
+    await tx.unsafe("SET LOCAL lock_timeout='2s'");
+    await tx`SELECT id FROM shops WHERE id=${shop} FOR UPDATE`;
+    signalShopLocked();
+    await releaseOrder;
+  });
+  holdOrder.catch(() => {});
+  await orderLocked;
+  const appointmentAction = publisher.begin(async (tx) => {
+    await auth(tx);
+    await tx.unsafe("SET LOCAL application_name='appointment_action_lock_order_test'");
+    return tx`SELECT appointment_action_idempotent(
+      ${appointmentActionRequest},${lockOrderAppointment},'appointment_state',
+      ${tx.json({ id: lockOrderAppointment, state: "arrived" })}::jsonb
+    )`;
+  });
+  let actionWaitingOnOrder = false;
+  for (let attempt = 0; attempt < 60; attempt++) {
+    const [{ waiting }] = await db`
+      SELECT EXISTS(SELECT 1 FROM pg_stat_activity
+        WHERE application_name='appointment_action_lock_order_test' AND wait_event_type='Lock') AS waiting`;
+    if (waiting) {
+      actionWaitingOnOrder = true;
+      break;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  allowShopAttempt();
+  let holderFailure;
+  try {
+    await Promise.race([
+      shopLocked,
+      holdOrder.then(() => {
+        throw new Error("order holder finished before acquiring the shop lock");
+      }),
+    ]);
+  } catch (error) {
+    holderFailure = error;
+  } finally {
+    releaseOrderHolder();
+  }
+  const [heldOrderResult, appointmentActionResult] = await Promise.allSettled([
+    holdOrder,
+    appointmentAction,
+  ]);
+  assert.equal(actionWaitingOnOrder, true, "appointment action must wait on the held repair order");
+  assert.equal(holderFailure, undefined, holderFailure?.message);
+  assert.equal(heldOrderResult.status, "fulfilled", JSON.stringify(heldOrderResult));
+  assert.equal(
+    appointmentActionResult.status,
+    "fulfilled",
+    JSON.stringify(appointmentActionResult),
+  );
+  const [{ state: lockedAppointmentState }] =
+    await db`SELECT state FROM appointments WHERE id=${lockOrderAppointment}`;
+  assert.equal(lockedAppointmentState, "arrived");
+  console.log("PASS: offline appointment action follows repair-order then shop lock order");
   const [{ booking_request: bookingRequest }] =
     await db`SELECT gen_random_uuid() AS booking_request`;
   const offlineBooking = {

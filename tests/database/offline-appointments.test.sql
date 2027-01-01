@@ -65,6 +65,10 @@ SELECT pg_temp.reject(format(
  'SELECT appointment_action_idempotent(%L,%L,''appointment'',jsonb_set(%L::jsonb,''{startsAt}'',to_jsonb(now()+interval ''7 days'')))',
  :'action_request',:'appointment',:'reschedule_data'
 ),'appointment action request ID cannot be reused for changed details','IDEMPOTENCY_KEY_REUSED');
+SELECT pg_temp.reject(format(
+ 'SELECT appointment_action_idempotent(%L,%L,NULL,%L::jsonb)',
+ :'action_request',:'appointment',:'reschedule_data'
+),'appointment action requires a non-null action','VALIDATION_FAILED');
 SELECT gen_random_uuid() AS state_request \gset
 SELECT jsonb_build_object('id',:'appointment','state','cancelled') AS state_data \gset
 SELECT appointment_action_idempotent(:'state_request',:'appointment','appointment_state',:'state_data'::jsonb) AS state_result \gset
